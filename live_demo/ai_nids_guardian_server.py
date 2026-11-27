@@ -29,6 +29,9 @@ import warnings
 warnings.filterwarnings("ignore")
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+import nids_encoders
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 GUARDIAN_PORT = int(os.environ.get("GUARDIAN_PORT", 5000))
 GUARDIAN_HOST = os.environ.get("GUARDIAN_HOST", "127.0.0.1")
@@ -124,7 +127,7 @@ def inspect_single_flow(flow_dict):
             row_vals.append(val)
         elif col in categorical_cols:
             raw_str = str(flow_dict.get(col, "-"))
-            mapped = encoder_maps[col].get(raw_str, 0)
+            mapped = encoder_maps[col].get(raw_str, -1)
             row_vals.append(mapped)
 
     # Suy luận siêu tốc bằng LightGBM C++ Booster API (num_threads=1, không overhead đa luồng OpenMP)

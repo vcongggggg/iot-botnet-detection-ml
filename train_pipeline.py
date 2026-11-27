@@ -36,7 +36,7 @@ from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
 import xgboost as xgb
 import lightgbm as lgb
-
+from nids_encoders import SingleColOrdinalWrapper
 
 # 12 chuẩn đặc trưng hành vi luồng mạng (loại bỏ hoàn toàn các định danh tĩnh)
 NUMERIC_FEATURES = [
@@ -47,18 +47,6 @@ CATEGORICAL_FEATURES = ['proto', 'conn_state', 'history']
 ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 MULTICLASS_LABELS = ['Benign', 'PortScan', 'DDoS', 'C&C (Generic)', 'Attack/BruteForce', 'Torii (C&C)']
-
-
-class SingleColOrdinalWrapper:
-    """Wrapper cho từng cột danh mục để tương thích với các module gọi le.classes_ và le.transform."""
-    def __init__(self, categories, unknown_value=-1):
-        self.classes_ = np.array(categories)
-        self.categories_ = np.array(categories)
-        self.unknown_value = unknown_value
-        self._map = {val: idx for idx, val in enumerate(categories)}
-
-    def transform(self, values):
-        return np.array([self._map.get(str(v), self.unknown_value) for v in values], dtype=np.float32)
 
 
 def vectorize_attack_classes(df: pd.DataFrame) -> pd.Series:

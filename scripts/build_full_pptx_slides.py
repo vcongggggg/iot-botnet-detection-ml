@@ -561,11 +561,11 @@ def build_presentation():
 
     headers = ["Mô hình", "Accuracy", "F1-Score", "Thời gian"]
     row_data = [
-        ("Logistic Reg.", "98,84%", "99,36%", "5,66 s"),
-        ("Decision Tree", "99,99%", "100,00%", "24,28 s"),
-        ("Random Forest", "99,89%", "99,94%", "41,53 s"),
-        ("XGBoost", "99,98%", "99,99%", "22,97 s"),
-        ("LightGBM (Chọn)", "99,99%", "100,00%", "15,85 s")
+        ("Logistic Reg.", "98,85%", "99,37%", "77,98 s"),
+        ("Decision Tree", "99,99%", "100,00%", "55,93 s"),
+        ("Random Forest", "99,89%", "99,94%", "70,61 s"),
+        ("XGBoost", "99,98%", "99,99%", "27,58 s"),
+        ("LightGBM (Chọn)", "99,99%", "100,00%", "20,30 s")
     ]
 
     for c, h in enumerate(headers):
@@ -596,13 +596,13 @@ def build_presentation():
 
     # Bullet points lý do chọn LightGBM phía dưới bảng
     pts_why_lgbm = [
-        ("Tốc độ huấn luyện số 1", "Chỉ 15,85 giây trên 4,55 triệu dòng (nhanh gấp 1,5 lần Decision Tree và 2,6 lần Random Forest)."),
+        ("Tốc độ huấn luyện số 1", "Chỉ 20,30 giây trên 4,55 triệu dòng (nhanh gấp 2,7 lần Decision Tree và 3,5 lần Random Forest)."),
         ("Ngang ngửa DT về độ chính xác", "Cả Decision Tree và LightGBM đều đạt 99,99% Accuracy trên tập validation."),
         ("Ngừa quá khớp (Overfitting)", "Tập hợp 100 cây boosting giúp LightGBM có tính khái quát hóa cao, không học vẹt như một cây quyết định đơn lẻ.")
     ]
     add_bullet_points(s7, Inches(7.0), Inches(3.6), Inches(5.533), Inches(2.1), pts_why_lgbm, font_size=Pt(9.5), space_after=Pt(4))
 
-    add_takeaway_card(s7, "Tiêu chí chọn LightGBM không chỉ là độ chính xác (Decision Tree cũng đạt 99,99%), mà LightGBM vượt trội hoàn toàn về tốc độ huấn luyện (15,85s so với 24,28s của DT và 41,53s của RF) và kiến trúc 100 boosting trees giúp mô hình bền vững trước biến động mạng, không bị quá khớp.")
+    add_takeaway_card(s7, "Tiêu chí chọn LightGBM không chỉ là độ chính xác (Decision Tree cũng đạt 99,99%), mà LightGBM vượt trội hoàn toàn về tốc độ huấn luyện (20,30s so với 55,93s của DT và 70,61s của RF) và kiến trúc 100 boosting trees giúp mô hình bền vững trước biến động mạng, không bị quá khớp.")
 
     # =========================================================================
     # SLIDE 8: CHƯƠNG 2 (MA TRẬN NHẦM LẪN & ROC TRÊN 1.14M TEST - 2 HÌNH)
@@ -726,7 +726,7 @@ def build_presentation():
     pts_s13_left = [
         ("Khai phá 100% dữ liệu IoT-23", "Xử lý trọn vẹn 5.696.295 bản ghi bằng quy trình Stratified 80/20 chuẩn quốc tế, bảo đảm không rò rỉ dữ liệu."),
         ("Tối ưu hóa thành công LightGBM", "Đạt Accuracy 99,99%, F1-Score 99,99%, AUC 0,999981, FPR chỉ 0,12% trên hơn 1,14 triệu dòng test độc lập."),
-        ("Thời gian xử lý siêu tốc", "Huấn luyện chỉ 15,85 giây; suy luận chỉ 0,0043 ms/luồng (batch), hoàn toàn đáp ứng yêu cầu giám sát thời gian thực."),
+        ("Thời gian xử lý siêu tốc", "Huấn luyện chỉ 20,30 giây; suy luận chỉ 0,0020 ms/luồng (batch), hoàn toàn đáp ứng yêu cầu giám sát thời gian thực."),
         ("Hệ sinh thái Demo 3 bên trực quan", "Hiện thực hóa trọn vẹn kiến trúc phòng thủ chủ động với giao diện SOC Dashboard hiện đại và IPS Auto-Block."),
         ("Bộ hồ sơ học thuật hoàn chỉnh", "Báo cáo Word chuẩn 16 hình vẽ 300 DPI, slide 16:9 đồng bộ, mã nguồn mở đẩy đủ trên GitHub.")
     ]

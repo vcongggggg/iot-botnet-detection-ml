@@ -27,17 +27,17 @@ Khi áp dụng mô hình LightGBM nhị phân đã đóng gói (`iot_nids_bundle
 
 | Họ Mã Độc / Dạng Hành Vi | Số Mẫu Test | Dự Đoán Đúng | Tỷ Lệ Phát Hiện (Recall) | Bản Chất Kỹ Thuật |
 |---|---|---|---|---|
-| **Benign (Lưu lượng sạch)** | 99,592 | 99,475 | **99.88%** (TNR) | Tỷ lệ báo động giả (FPR) chỉ 0.12% |
-| **PortScan (Quét cổng Mirai/Hajime)** | 1,032,157 | 1,032,148 | **100.00%** | Nhận diện hoàn hảo qua trạng thái TCP S0 và port đích |
+| **Benign (Lưu lượng sạch)** | 99,592 | 99,511 | **99.92%** (TNR) | Tỷ lệ báo động giả (FPR) chỉ 0.08% |
+| **PortScan (Quét cổng Mirai/Hajime)** | 1,032,157 | 1,032,154 | **100.00%** | Nhận diện hoàn hảo qua trạng thái TCP S0 và port đích |
 | **DDoS (Tấn công từ chối dịch vụ)** | 2,961 | 2,960 | **99.97%** | Nhận diện chính xác qua lưu lượng gói tin bùng nổ |
-| **C&C (Generic Command & Control)** | 3,060 | 3,056 | **99.87%** | Phát hiện tốt các kết nối IRC / beaconing thông thường |
+| **C&C (Generic Command & Control)** | 3,060 | 3,059 | **99.97%** | Phát hiện tốt các kết nối IRC / beaconing thông thường |
 | **Attack / BruteForce (Telnet/SSH)** | 1,487 | 1,481 | **99.60%** | Nhận diện lưu lượng dò mật khẩu cổng 23/2222 |
-| **Torii Botnet (C&C Reverse Shell)** | 2 | 0 | **0.00%** | **Bị bỏ sót 100% trong tập test ngẫu nhiên!** |
+| **Torii Botnet (C&C Reverse Shell)** | 2 | 0 | **0.00%** | **Bị bỏ sót trong tập test ngẫu nhiên (cần Hybrid L2)!** |
 
 *Đánh giá theo kịch bản thực tế:*
 - `Hajime`: Recall = 397,485 / 397,485 (**100.00%**)
 - `Mirai-48`: Recall = 500,148 / 500,151 (**100.00%**)
-- `Mirai/Kenjiro`: Recall = 106,922 / 106,930 (**99.99%**)
+- `Mirai/Kenjiro`: Recall = 106,928 / 106,930 (**100.00%**)
 - `Muhstik`: Recall = 29,155 / 29,159 (**99.99%**)
 - `Hakai`: Recall = 1,601 / 1,601 (**100.00%**)
 - `Torii-1 & Torii-2`: Recall = 0 / 2 (**0.00%**)
@@ -47,13 +47,13 @@ Khi áp dụng mô hình LightGBM nhị phân đã đóng gói (`iot_nids_bundle
 
 | Lớp Hành Vi Tấn Công | Precision | Recall | F1-Score | Số Mẫu Test |
 |---|---|---|---|---|
-| **Attack / BruteForce** | 95.80% | 99.60% | **97.66%** | 1,487 |
-| **Benign** | 99.98% | 99.94% | **99.96%** | 99,592 |
-| **C&C (Generic)** | 85.48% | 96.60% | **90.70%** | 3,060 |
+| **Attack / BruteForce** | 95.86% | 99.60% | **97.69%** | 1,487 |
+| **Benign** | 99.97% | 99.94% | **99.96%** | 99,592 |
+| **C&C (Generic)** | 84.33% | 96.70% | **90.09%** | 3,060 |
 | **DDoS** | 100.00% | 99.97% | **99.98%** | 2,961 |
-| **PortScan** | 99.99% | 99.95% | **99.97%** | 1,032,157 |
+| **PortScan** | 99.99% | 99.94% | **99.97%** | 1,032,157 |
 | **Torii (C&C)** | 100.00% | 100.00% | **100.00%** | 2 |
-| **Macro Average** | **96.87%** | **99.34%** | **98.05%** | 1,139,259 |
+| **Macro Average** | **96.69%** | **99.36%** | **97.95%** | 1,139,259 |
 | **Weighted Average** | **99.94%** | **99.94%** | **99.94%** | 1,139,259 |
 
 *File dữ liệu chi tiết:* `multiclass_evaluation_results.csv`  
@@ -135,3 +135,4 @@ python scripts/evaluate_ood.py
 ```
 
 Mọi dữ liệu đầu ra được tự động ghi nhận vào các file CSV và biểu đồ đồ họa độ phân giải cao (300 DPI) tại thư mục `report_assets/`.
+
