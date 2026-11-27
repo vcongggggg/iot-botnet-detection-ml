@@ -511,7 +511,7 @@ def build_presentation():
         ("Tổng quy mô 100% dữ liệu", "5.696.295 bản ghi Zeek Conn-Log (5.198.337 Malicious - 91,26% và 497.958 Benign - 8,74%)."),
         ("Phân chia Stratified Split 80/20", "Train Set: 4.557.036 dòng | Test Set: 1.139.259 dòng (giữ nguyên tỷ lệ nhãn, random_state=42)."),
         ("9 Đặc trưng số (Numeric)", "id.resp_p, duration, orig_bytes, resp_bytes, orig_pkts, resp_pkts, orig_ip_bytes, resp_ip_bytes, id.orig_p (chuẩn hóa StandardScaler)."),
-        ("3 Đặc trưng định danh (Categorical)", "proto, conn_state, history (mã hóa One-Hot Encoding độc lập trên Train)."),
+        ("3 Đặc trưng định danh (Categorical)", "proto, conn_state, history (mã hóa LabelEncoder độc lập trên Train)."),
         ("Triệt tiêu Data Leakage 100%", "Loại bỏ hoàn toàn IP nguồn/đích, UID thiết bị và trường service (chống học vẹt topology mạng).")
     ]
     add_bullet_points(s5, Inches(0.8), Inches(1.85), Inches(5.5), Inches(3.9), pts_s5_left, font_size=Pt(10), space_after=Pt(6))
@@ -561,11 +561,11 @@ def build_presentation():
 
     headers = ["Mô hình", "Accuracy", "F1-Score", "Thời gian"]
     row_data = [
-        ("Logistic Reg.", "98,32%", "99,08%", "28,67 s"),
-        ("Decision Tree", "99,99%", "100,00%", "55,12 s"),
-        ("Random Forest", "99,90%", "99,95%", "71,61 s"),
-        ("XGBoost", "99,90%", "99,95%", "31,46 s"),
-        ("LightGBM (Chọn)", "99,99%", "99,99%", "19,83 s")
+        ("Logistic Reg.", "98,84%", "99,36%", "5,66 s"),
+        ("Decision Tree", "99,99%", "100,00%", "24,28 s"),
+        ("Random Forest", "99,89%", "99,94%", "41,53 s"),
+        ("XGBoost", "99,98%", "99,99%", "22,97 s"),
+        ("LightGBM (Chọn)", "99,99%", "100,00%", "15,85 s")
     ]
 
     for c, h in enumerate(headers):
@@ -596,13 +596,13 @@ def build_presentation():
 
     # Bullet points lý do chọn LightGBM phía dưới bảng
     pts_why_lgbm = [
-        ("Tốc độ huấn luyện số 1", "Chỉ 19,83 giây trên 4,55 triệu dòng (nhanh gấp 2,8 lần Decision Tree và 3,6 lần Random Forest)."),
+        ("Tốc độ huấn luyện số 1", "Chỉ 15,85 giây trên 4,55 triệu dòng (nhanh gấp 1,5 lần Decision Tree và 2,6 lần Random Forest)."),
         ("Ngang ngửa DT về độ chính xác", "Cả Decision Tree và LightGBM đều đạt 99,99% Accuracy trên tập validation."),
         ("Ngừa quá khớp (Overfitting)", "Tập hợp 100 cây boosting giúp LightGBM có tính khái quát hóa cao, không học vẹt như một cây quyết định đơn lẻ.")
     ]
     add_bullet_points(s7, Inches(7.0), Inches(3.6), Inches(5.533), Inches(2.1), pts_why_lgbm, font_size=Pt(9.5), space_after=Pt(4))
 
-    add_takeaway_card(s7, "Tiêu chí chọn LightGBM không chỉ là độ chính xác (Decision Tree cũng đạt 99,99%), mà LightGBM vượt trội hoàn toàn về tốc độ huấn luyện (19,83s so với 55,12s của DT) và kiến trúc 100 boosting trees giúp mô hình bền vững trước biến động mạng, không bị quá khớp.")
+    add_takeaway_card(s7, "Tiêu chí chọn LightGBM không chỉ là độ chính xác (Decision Tree cũng đạt 99,99%), mà LightGBM vượt trội hoàn toàn về tốc độ huấn luyện (15,85s so với 24,28s của DT và 41,53s của RF) và kiến trúc 100 boosting trees giúp mô hình bền vững trước biến động mạng, không bị quá khớp.")
 
     # =========================================================================
     # SLIDE 8: CHƯƠNG 2 (MA TRẬN NHẦM LẪN & ROC TRÊN 1.14M TEST - 2 HÌNH)
@@ -726,7 +726,7 @@ def build_presentation():
     pts_s13_left = [
         ("Khai phá 100% dữ liệu IoT-23", "Xử lý trọn vẹn 5.696.295 bản ghi bằng quy trình Stratified 80/20 chuẩn quốc tế, bảo đảm không rò rỉ dữ liệu."),
         ("Tối ưu hóa thành công LightGBM", "Đạt Accuracy 99,99%, F1-Score 99,99%, AUC 0,999981, FPR chỉ 0,12% trên hơn 1,14 triệu dòng test độc lập."),
-        ("Thời gian xử lý siêu tốc", "Huấn luyện chỉ 19,83 giây; suy luận chỉ 0,0043 ms/luồng (batch), hoàn toàn đáp ứng yêu cầu giám sát thời gian thực."),
+        ("Thời gian xử lý siêu tốc", "Huấn luyện chỉ 15,85 giây; suy luận chỉ 0,0043 ms/luồng (batch), hoàn toàn đáp ứng yêu cầu giám sát thời gian thực."),
         ("Hệ sinh thái Demo 3 bên trực quan", "Hiện thực hóa trọn vẹn kiến trúc phòng thủ chủ động với giao diện SOC Dashboard hiện đại và IPS Auto-Block."),
         ("Bộ hồ sơ học thuật hoàn chỉnh", "Báo cáo Word chuẩn 16 hình vẽ 300 DPI, slide 16:9 đồng bộ, mã nguồn mở đẩy đủ trên GitHub.")
     ]

@@ -150,7 +150,8 @@ def run_audit():
 
     print("\n" + "=" * 76)
     print("  AUDIT VERIFICATION RESULT: 100% PASSED!")
-    print("  All criteria (Data Leakage, Accuracy, Latency, Deliverables) SATISFIED.")
+    print("  All criteria (Accuracy, Latency, Deliverables) SATISFIED.")
+    print("  (Detailed Anti-Leakage & Integration tests in tests/test_nids_full_suite.py)")
     print("=" * 76)
 
 

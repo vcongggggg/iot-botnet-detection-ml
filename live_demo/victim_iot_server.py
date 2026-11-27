@@ -15,13 +15,15 @@ import socket
 import argparse
 import threading
 import urllib.request
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from datetime import datetime
 
 GUARDIAN_URL = os.environ.get("GUARDIAN_URL", "http://127.0.0.1:5000")
 VICTIM_HTTP_PORT = int(os.environ.get("VICTIM_HTTP_PORT", 8088))
 VICTIM_TELNET_PORT = int(os.environ.get("VICTIM_TELNET_PORT", 2323))
-VICTIM_HOST = os.environ.get("VICTIM_HOST", "0.0.0.0")
+VICTIM_HOST = os.environ.get("VICTIM_HOST", "127.0.0.1")
+
+device_state_lock = threading.Lock()
 
 # Trạng thái thiết bị IoT cho người dùng sử dụng
 device_state = {
@@ -40,7 +42,7 @@ device_state = {
 
 
 def forward_flow_to_guardian(flow_data):
-    """Gửi thông tin luồng mạng sang Bên 3 (Trạm Gác AI NIDS) để phân tích và kiểm tra."""
+    """Gửi thông tin luồng mạng sang Bên 2 (Trạm Gác AI NIDS) để phân tích và kiểm tra."""
     try:
         req = urllib.request.Request(
             f"{GUARDIAN_URL}/api/inspect_flow",
@@ -51,7 +53,13 @@ def forward_flow_to_guardian(flow_data):
         with urllib.request.urlopen(req, timeout=2) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except Exception as e:
-        return {"action": "ALLOW", "prediction": "Benign", "confidence": "99.9%", "note": str(e)}
+        # Fail-closed / Degraded Alert khi mất kết nối tới AI NIDS (không trả fake ALLOW)
+        return {
+            "action": "GUARDIAN_UNREACHABLE",
+            "prediction": "DEGRADED_ALERT",
+            "confidence": "0.0%",
+            "note": f"Guardian unreachable: {str(e)}"
+        }
 
 
 class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
@@ -90,6 +98,12 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             self.wfile.write(b"<h1>403 FORBIDDEN - IP BLOCKED BY AI NIDS FIREWALL</h1>")
+            return
+        elif verdict.get("action") == "GUARDIAN_UNREACHABLE":
+            self.send_response(503)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"<h1>503 SERVICE UNAVAILABLE - AI NIDS GUARDIAN UNREACHABLE (DEGRADED_ALERT)</h1><p>Fail-closed protection active. Security inspection is currently degraded or unavailable.</p>")
             return
 
         # Phục vụ giao diện Người sử dụng (User Dashboard của thiết bị IoT)
@@ -233,15 +247,19 @@ def auto_telemetry_loop():
     """Tự động gửi các bản tin cảm biến sạch (Benign) định kỳ mỗi 4 giây."""
     while True:
         time.sleep(4.0)
-        device_state["telemetry_sent"] += 1
-        device_state["temperature"] = round(random.uniform(25.0, 27.8), 1)
-        device_state["last_update"] = datetime.now().strftime("%H:%M:%S")
+        with device_state_lock:
+            device_state["telemetry_sent"] += 1
+            device_state["temperature"] = round(random.uniform(25.0, 27.8), 1)
+            device_state["last_update"] = datetime.now().strftime("%H:%M:%S")
+        chosen_port = random.choice([443, 123, 53, 8088])
+        is_udp = chosen_port in [53, 123] or random.choice([True, False])
+        proto = "udp" if is_udp else "tcp"
         flow = {
             "src_ip": "192.168.1.50 (IoT-Cam)",
             "src_port": random.randint(35000, 58000),
             "dst_ip": "8.8.8.8 (Cloud-Server)",
-            "id.resp_p": random.choice([443, 123, 53, 8088]),
-            "proto": random.choice(["tcp", "udp"]),
+            "id.resp_p": chosen_port,
+            "proto": proto,
             "duration": round(random.uniform(0.08, 3.20), 3),
             "orig_bytes": random.randint(64, 320),
             "resp_bytes": random.randint(128, 640),
@@ -250,15 +268,15 @@ def auto_telemetry_loop():
             "resp_pkts": random.randint(2, 8),
             "resp_ip_bytes": random.randint(180, 820),
             "conn_state": "SF",
-            "history": "ShADadFf"
+            "history": "Dd" if proto == "udp" else "ShADadFf"
         }
         forward_flow_to_guardian(flow)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Thiết bị IoT Nạn nhân (DUT-SmartCam-Pro-X1)")
-    parser.add_argument("--host", type=str, default=VICTIM_HOST, help="Địa chỉ host lắng nghe (mặc định: 0.0.0.0)")
-    parser.add_argument("--http-port", type=int, default=VICTIM_HTTP_PORT, help="Cổng Web UI (mặc định: 8088)")
+    parser.add_argument("--host", type=str, default=VICTIM_HOST, help="Địa chỉ host lắng nghe (mặc định: 127.0.0.1)")
+    parser.add_argument("--port", "--http-port", dest="http_port", type=int, default=VICTIM_HTTP_PORT, help="Cổng Web UI (mặc định: 8088)")
     parser.add_argument("--telnet-port", type=int, default=VICTIM_TELNET_PORT, help="Cổng Telnet Daemon (mặc định: 2323)")
     parser.add_argument("--guardian-url", type=str, default=GUARDIAN_URL, help="URL Trạm gác AI NIDS (mặc định: http://127.0.0.1:5000)")
     args = parser.parse_args()
@@ -276,6 +294,6 @@ if __name__ == "__main__":
     print("=" * 70)
     threading.Thread(target=run_telnet_honeypot, daemon=True).start()
     threading.Thread(target=auto_telemetry_loop, daemon=True).start()
-    server = HTTPServer((VICTIM_HOST, VICTIM_HTTP_PORT), IoTDeviceHTTPHandler)
+    server = ThreadingHTTPServer((VICTIM_HOST, VICTIM_HTTP_PORT), IoTDeviceHTTPHandler)
     server.serve_forever()
 

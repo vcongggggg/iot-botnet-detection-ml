@@ -5,9 +5,8 @@ Phục vụ Chương 3 (Mục 3.2.1 - Chức năng Người Quản Trị Admin):
 - Phân tích từng luồng mạng theo thời gian thực (Real-time Flow Inspection).
 - Phân loại chi tiết hành vi Botnet (Mirai Port Scan, Telnet Brute-Force, Torii C&C, Hajime DDoS Flood).
 - Cung cấp Giao diện Quản trị viên (Admin SOC Dashboard) tại cổng 5000 với cơ chế IPS tự động khóa IP kẻ tấn công.
-
-LƯU Ý AN NINH: Hệ thống được thiết kế phục vụ môi trường phòng Lab / Demo kiểm thử xâm nhập.
-Admin REST API không có cơ chế xác thực JWT/Token (CORS *), chỉ triển khai trong mạng nội bộ tin cậy.
+- Hỗ trợ phòng thủ Hybrid 2 tầng (ML-Only vs Hybrid-L2) có báo cáo đối sánh riêng biệt.
+- Bảo mật xác thực lớp học X-SOC-Token cho các endpoint quản trị /api/admin/*.
 """
 
 import os
@@ -16,13 +15,15 @@ import csv
 import io
 import time
 import json
+import hmac
+import secrets
 import argparse
 import joblib
+import threading
 import numpy as np
-import pandas as pd
 from datetime import datetime
 from urllib.parse import parse_qs, urlparse
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 import warnings
 warnings.filterwarnings("ignore")
@@ -30,11 +31,18 @@ warnings.filterwarnings("ignore")
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 GUARDIAN_PORT = int(os.environ.get("GUARDIAN_PORT", 5000))
-GUARDIAN_HOST = os.environ.get("GUARDIAN_HOST", "0.0.0.0")
+GUARDIAN_HOST = os.environ.get("GUARDIAN_HOST", "127.0.0.1")
+
+# Quản trị Token xác thực lớp học X-SOC-Token
+SOC_ADMIN_TOKEN = os.environ.get("SOC_ADMIN_TOKEN")
+if not SOC_ADMIN_TOKEN:
+    SOC_ADMIN_TOKEN = secrets.token_hex(16)
+print(f"[+] Token xác thực quản trị X-SOC-Token: {SOC_ADMIN_TOKEN}")
 
 print(f"[*] Đang nạp mô hình AI NIDS từ: {BUNDLE_PATH} ...")
 bundle = joblib.load(BUNDLE_PATH)
 model = bundle["model"]
+booster = model.booster_
 encoders = bundle["encoders"]
 scaler = bundle["scaler"]
 features = bundle["features"]
@@ -52,16 +60,26 @@ scaler_scales = dict(zip(numeric_cols, scaler.scale_))
 
 print(f"[+] Nạp thành công mô hình {model.__class__.__name__} với {len(features)} đặc trưng!")
 
+# Khóa luồng bảo vệ trạng thái SOC
+soc_lock = threading.Lock()
+
+# Lịch sử cổng quét trượt (Sliding Window): src_ip -> list of (timestamp, dst_port)
+ip_port_history = {}
+
 # Bộ nhớ trạng thái của hệ thống Admin SOC
 soc_state = {
     "auto_block_enabled": True,
+    "hybrid_l2_enabled": False,
     "total_flows": 0,
     "benign_count": 0,
     "malicious_count": 0,
     "blocked_requests": 0,
+    "ml_only_blocked": 0,
+    "hybrid_l2_blocked": 0,
+    "l2_triggered_count": 0,
     "avg_inference_ms": 0.0,
     "blocked_ips": {},  # ip -> {"reason": ..., "time": ..., "count": ...}
-    "flow_logs": []     # Lưu tối đa 150 luồng gần nhất để hiển thị Real-time
+    "flow_logs": []     # Lưu tối đa 150 luồng gần nhất
 }
 
 
@@ -74,8 +92,8 @@ def classify_botnet_behavior(flow_dict, pred_label):
     orig_pkts = int(flow_dict.get("orig_pkts", 1))
     orig_bytes = int(flow_dict.get("orig_bytes", 0))
 
-    # Phân loại thuần túy bằng 12 đặc trưng luồng mạng thực tế (không dùng gợi ý)
-    if dst_port in [4444, 6667, 8443, 9001]:
+    # Căn cứ dữ liệu IoT-23: C&C Torii cổng 4444, 8443; IRC Botnet cổng 6667
+    if dst_port in [4444, 6667, 8443]:
         return "Torii Botnet - C&C Beaconing & Reverse Shell"
     if orig_pkts > 20 or orig_bytes > 5000:
         return "Hajime/Mirai - DDoS SYN/UDP Flood"
@@ -90,6 +108,7 @@ def inspect_single_flow(flow_dict):
     """Đưa 1 luồng mạng qua mô hình LightGBM và trả về kết quả phân loại + hành động IPS."""
     t0 = time.perf_counter()
     src_ip = str(flow_dict.get("src_ip", "127.0.0.1"))
+    dst_p = int(flow_dict.get("id.resp_p", 0))
 
     # Chuẩn bị vector 12 đặc trưng đúng thứ tự features như khi huấn luyện LGBMClassifier
     row_vals = []
@@ -108,64 +127,111 @@ def inspect_single_flow(flow_dict):
             mapped = encoder_maps[col].get(raw_str, 0)
             row_vals.append(mapped)
 
-    X_input = pd.DataFrame([row_vals], columns=features)
-    pred = int(model.predict(X_input)[0])
-    proba = model.predict_proba(X_input)[0]
-    confidence = float(np.max(proba) * 100.0)
+    # Suy luận siêu tốc bằng LightGBM C++ Booster API (num_threads=1, không overhead đa luồng OpenMP)
+    X_arr = np.array([row_vals], dtype=np.float32)
+    prob_malicious = float(booster.predict(X_arr, num_threads=1)[0])
+    pred = 1 if prob_malicious >= 0.5 else 0
+    confidence = float(max(prob_malicious, 1.0 - prob_malicious) * 100.0)
 
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
-    # Cập nhật thống kê
-    soc_state["total_flows"] += 1
-    if soc_state["total_flows"] == 1:
-        soc_state["avg_inference_ms"] = round(elapsed_ms, 2)
-    else:
-        soc_state["avg_inference_ms"] = round(0.85 * soc_state["avg_inference_ms"] + 0.15 * elapsed_ms, 2)
+    # Đánh giá tầng Hybrid L2 (nếu bật)
+    l2_triggered = False
+    l2_reason = ""
+    with soc_lock:
+        hybrid_enabled = soc_state.get("hybrid_l2_enabled", False)
+
+    if hybrid_enabled:
+        # Luật L2.1: Cổng C&C nhạy cảm dựa trên căn cứ IoT-23 (Torii: 4444, 8443; IRC: 6667)
+        if dst_p in [4444, 6667, 8443]:
+            l2_triggered = True
+            l2_reason = f"Hybrid-L2: Known Botnet C&C Port ({dst_p})"
+        else:
+            # Luật L2.2: Quét cổng trượt (Sliding-window) >= 5 distinct dst ports / 60s
+            now_ts = time.time()
+            with soc_lock:
+                port_hist = ip_port_history.setdefault(src_ip, [])
+                port_hist.append((now_ts, dst_p))
+                # Prune older than 60s
+                port_hist = [(ts, p) for ts, p in port_hist if now_ts - ts <= 60.0]
+                ip_port_history[src_ip] = port_hist
+                distinct_ports = len(set(p for _, p in port_hist))
+            if distinct_ports >= 5:
+                l2_triggered = True
+                l2_reason = f"Hybrid-L2: Rapid Port Scan (>=5 distinct ports in 60s: {distinct_ports})"
 
     behavior_detail = classify_botnet_behavior(flow_dict, pred)
-    action = "ALLOW"
+    if l2_triggered and pred == 0:
+        behavior_detail = l2_reason
 
-    # Kiểm tra nếu IP đã nằm trong Blacklist của Admin/IPS
-    if src_ip in soc_state["blocked_ips"] and pred == 1:
-        action = "BLOCK"
-        soc_state["blocked_requests"] += 1
-        soc_state["blocked_ips"][src_ip]["count"] += 1
+    # Cập nhật thống kê và quyết định IPS dưới lock an toàn
+    with soc_lock:
+        soc_state["total_flows"] += 1
+        if soc_state["total_flows"] == 1:
+            soc_state["avg_inference_ms"] = round(elapsed_ms, 2)
+        else:
+            soc_state["avg_inference_ms"] = round(0.85 * soc_state["avg_inference_ms"] + 0.15 * elapsed_ms, 2)
 
-    if pred == 1:
-        soc_state["malicious_count"] += 1
-        if soc_state["auto_block_enabled"]:
+        # 1. Kiểm tra Blacklist trước: IP đã bị khóa thì LUÔN LUÔN BLOCK (triệt tiêu bypass)
+        is_already_blocked = src_ip in soc_state["blocked_ips"]
+        action = "ALLOW"
+
+        if is_already_blocked:
             action = "BLOCK"
-            if src_ip not in soc_state["blocked_ips"]:
-                soc_state["blocked_ips"][src_ip] = {
-                    "reason": behavior_detail,
-                    "time": datetime.now().strftime("%H:%M:%S"),
-                    "count": 1
-                }
+            soc_state["blocked_requests"] += 1
+            soc_state["blocked_ips"][src_ip]["count"] += 1
+            if pred == 1:
+                soc_state["malicious_count"] += 1
             else:
-                soc_state["blocked_ips"][src_ip]["count"] += 1
-    else:
-        soc_state["benign_count"] += 1
+                soc_state["benign_count"] += 1
+        elif pred == 1 or (hybrid_enabled and l2_triggered):
+            soc_state["malicious_count"] += 1
+            if soc_state["auto_block_enabled"]:
+                action = "BLOCK"
+                soc_state["blocked_requests"] += 1
+                if src_ip not in soc_state["blocked_ips"]:
+                    soc_state["blocked_ips"][src_ip] = {
+                        "reason": behavior_detail,
+                        "time": datetime.now().strftime("%H:%M:%S"),
+                        "count": 1
+                    }
+                else:
+                    soc_state["blocked_ips"][src_ip]["count"] += 1
+        else:
+            soc_state["benign_count"] += 1
 
-    log_entry = {
-        "id": soc_state["total_flows"],
-        "time": datetime.now().strftime("%H:%M:%S"),
-        "src_ip": src_ip,
-        "dst_port": int(flow_dict.get("id.resp_p", 0)),
-        "proto": str(flow_dict.get("proto", "tcp")).upper(),
-        "conn_state": str(flow_dict.get("conn_state", "SF")),
-        "history": str(flow_dict.get("history", "S")),
-        "orig_bytes": int(flow_dict.get("orig_bytes", 0)),
-        "resp_bytes": int(flow_dict.get("resp_bytes", 0)),
-        "prediction": "Malicious (Độc hại)" if pred == 1 else "Benign (Sạch)",
-        "is_malicious": pred == 1,
-        "behavior": behavior_detail,
-        "confidence": f"{confidence:.1f}%",
-        "latency_ms": f"{elapsed_ms:.2f}ms",
-        "action": action
-    }
-    soc_state["flow_logs"].insert(0, log_entry)
-    if len(soc_state["flow_logs"]) > 120:
-        soc_state["flow_logs"].pop()
+        # Cập nhật thống kê riêng biệt 2 cột ML-Only vs Hybrid-L2
+        if pred == 1 and action == "BLOCK":
+            soc_state["ml_only_blocked"] += 1
+        if action == "BLOCK":
+            soc_state["hybrid_l2_blocked"] += 1
+        if l2_triggered:
+            soc_state["l2_triggered_count"] += 1
+
+        flow_id = soc_state["total_flows"]
+
+        log_entry = {
+            "id": flow_id,
+            "time": datetime.now().strftime("%H:%M:%S"),
+            "src_ip": src_ip,
+            "dst_port": dst_p,
+            "proto": str(flow_dict.get("proto", "tcp")).upper(),
+            "conn_state": str(flow_dict.get("conn_state", "SF")),
+            "history": str(flow_dict.get("history", "S")),
+            "orig_bytes": int(flow_dict.get("orig_bytes", 0)),
+            "resp_bytes": int(flow_dict.get("resp_bytes", 0)),
+            "prediction": "Malicious (Độc hại)" if (pred == 1 or (hybrid_enabled and l2_triggered)) else "Benign (Sạch)",
+            "ml_only_pred": "Malicious" if pred == 1 else "Benign",
+            "is_malicious": (pred == 1 or (hybrid_enabled and l2_triggered)),
+            "l2_triggered": l2_triggered,
+            "behavior": behavior_detail,
+            "confidence": f"{confidence:.1f}%",
+            "latency_ms": f"{elapsed_ms:.2f}ms",
+            "action": action
+        }
+        soc_state["flow_logs"].insert(0, log_entry)
+        if len(soc_state["flow_logs"]) > 120:
+            soc_state["flow_logs"].pop()
 
     return log_entry
 
@@ -178,20 +244,47 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-SOC-Token")
         self.end_headers()
         self.wfile.write(json.dumps(data, ensure_ascii=False).encode("utf-8"))
+
+    def _check_admin_auth(self):
+        """Xác thực token lớp học X-SOC-Token bằng hmac.compare_digest."""
+        token = self.headers.get("X-SOC-Token", "")
+        if not token:
+            parsed = urlparse(self.path)
+            token = parse_qs(parsed.query).get("token", [""])[0]
+        if not hmac.compare_digest(str(token), SOC_ADMIN_TOKEN):
+            self._send_json({"error": "Unauthorized", "message": "Invalid or missing X-SOC-Token"}, status=401)
+            return False
+        return True
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-SOC-Token")
+        self.end_headers()
 
     def do_GET(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/stats":
-            self._send_json(soc_state)
+            with soc_lock:
+                data = dict(soc_state)
+                data["blocked_ips"] = dict(soc_state["blocked_ips"])
+                data["flow_logs"] = list(soc_state["flow_logs"])
+            self._send_json(data)
             return
 
         if parsed.path == "/api/admin/export_csv":
+            if not self._check_admin_auth():
+                return
+            with soc_lock:
+                logs_snapshot = list(soc_state["flow_logs"])
             output = io.StringIO()
             writer = csv.writer(output)
             writer.writerow(["ID", "Time", "Source_IP", "Proto", "Dst_Port", "Conn_State", "Orig_Bytes", "Resp_Bytes", "Prediction", "Botnet_Behavior", "Confidence", "Action"])
-            for row in soc_state["flow_logs"]:
+            for row in logs_snapshot:
                 writer.writerow([
                     row["id"], row["time"], row["src_ip"], row["proto"], row["dst_port"],
                     row["conn_state"], row["orig_bytes"], row["resp_bytes"],
@@ -209,96 +302,105 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
-        html = """<!DOCTYPE html>
+        html = f"""<!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
     <title>AI IoT-NIDS SOC Dashboard - Giao Diện Người Quản Trị (Admin)</title>
     <style>
-        * { box-sizing: border-box; }
-        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #090d16; color: #e2e8f0; margin: 0; padding: 20px; }
-        .top-bar { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-        .title-box h1 { margin: 0; font-size: 22px; color: #38bdf8; display: flex; align-items: center; gap: 10px; }
-        .title-box p { margin: 4px 0 0 0; font-size: 13px; color: #94a3b8; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 18px; }
-        .kpi-card { background: #111827; border: 1px solid #1f2937; padding: 16px; border-radius: 10px; }
-        .kpi-label { font-size: 12px; color: #94a3b8; text-transform: uppercase; font-weight: 600; }
-        .kpi-val { font-size: 28px; font-weight: 800; margin-top: 6px; }
-        .main-grid { display: grid; grid-template-columns: 2.3fr 1fr; gap: 18px; }
-        .panel { background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 18px; }
-        .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid #1f2937; padding-bottom: 10px; }
-        .panel-header h2 { margin: 0; font-size: 16px; color: #f8fafc; }
-        table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th { text-align: left; padding: 10px 8px; background: #1e293b; color: #94a3b8; font-weight: 600; }
-        td { padding: 9px 8px; border-bottom: 1px solid #1f2937; }
-        .row-mal { background: rgba(239, 68, 68, 0.14); }
-        .row-ben { background: rgba(16, 185, 129, 0.06); }
-        .tag-mal { background: #ef4444; color: white; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }
-        .tag-ben { background: #10b981; color: #052e16; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }
-        .tag-block { background: #dc2626; color: white; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11px; }
-        .tag-allow { background: #0ea5e9; color: #082f49; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11px; }
-        .btn { padding: 8px 14px; border-radius: 7px; border: none; font-weight: 600; cursor: pointer; font-size: 12px; }
-        .btn-blue { background: #2563eb; color: white; }
-        .btn-red { background: #dc2626; color: white; }
-        .btn-green { background: #059669; color: white; }
-        .btn-gray { background: #374151; color: #e5e7eb; }
-        .input-ip { background: #1f2937; border: 1px solid #374151; color: white; padding: 8px 10px; border-radius: 6px; width: 65%; }
-        .blacklist-item { display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #ef4444; }
+        * {{ box-sizing: border-box; }}
+        body {{ font-family: 'Segoe UI', Tahoma, sans-serif; background: #090d16; color: #e2e8f0; margin: 0; padding: 20px; }}
+        .top-bar {{ background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }}
+        .title-box h1 {{ margin: 0; font-size: 22px; color: #38bdf8; display: flex; align-items: center; gap: 10px; }}
+        .title-box p {{ margin: 4px 0 0 0; font-size: 13px; color: #94a3b8; }}
+        .kpi-grid {{ display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 18px; }}
+        .kpi-card {{ background: #111827; border: 1px solid #1f2937; padding: 16px; border-radius: 10px; }}
+        .kpi-label {{ font-size: 12px; color: #94a3b8; text-transform: uppercase; font-weight: 600; }}
+        .kpi-val {{ font-size: 26px; font-weight: 800; margin-top: 6px; }}
+        .main-grid {{ display: grid; grid-template-columns: 2.3fr 1fr; gap: 18px; }}
+        .panel {{ background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 18px; }}
+        .panel-header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid #1f2937; padding-bottom: 10px; }}
+        .panel-header h2 {{ margin: 0; font-size: 16px; color: #f8fafc; }}
+        table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
+        th {{ text-align: left; padding: 10px 8px; background: #1e293b; color: #94a3b8; font-weight: 600; }}
+        td {{ padding: 9px 8px; border-bottom: 1px solid #1f2937; }}
+        .row-mal {{ background: rgba(239, 68, 68, 0.14); }}
+        .row-ben {{ background: rgba(16, 185, 129, 0.06); }}
+        .tag-mal {{ background: #ef4444; color: white; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }}
+        .tag-ben {{ background: #10b981; color: #052e16; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }}
+        .tag-block {{ background: #dc2626; color: white; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11px; }}
+        .tag-allow {{ background: #0ea5e9; color: #082f49; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11px; }}
+        .tag-l2 {{ background: #f59e0b; color: #000; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 10px; margin-left: 4px; }}
+        .btn {{ padding: 8px 14px; border-radius: 7px; border: none; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; }}
+        .btn-blue {{ background: #2563eb; color: white; }}
+        .btn-red {{ background: #dc2626; color: white; }}
+        .btn-green {{ background: #059669; color: white; }}
+        .btn-orange {{ background: #d97706; color: white; }}
+        .btn-gray {{ background: #374151; color: #e5e7eb; }}
+        .input-ip {{ background: #1f2937; border: 1px solid #374151; color: white; padding: 8px 10px; border-radius: 6px; width: 65%; }}
+        .blacklist-item {{ display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #ef4444; }}
     </style>
 </head>
 <body>
     <div class="top-bar">
         <div class="title-box">
             <h1>🛡️ TRUNG TÂM GIÁM SÁT AN NINH MẠNG AI IoT-NIDS (ADMIN SOC DASHBOARD)</h1>
-            <p>Mô hình: <b>LightGBM Classifier (Huấn luyện trên 4,557,036 luồng IoT-23)</b> | Độ chính xác kiểm thử: <b>99.99%</b> | Nhóm 4: Nguyễn Công Minh & Ngô Văn Công</p>
+            <p>Mô hình: <b>LightGBM Classifier (Huấn luyện trên 4,557,036 luồng IoT-23)</b> | Độ chính xác: <b>99.99%</b> | Nhóm 4: Nguyễn Công Minh & Ngô Văn Công</p>
         </div>
         <div style="display:flex; gap:10px; align-items:center;">
             <button id="autoblockBtn" class="btn btn-green" onclick="toggleAutoBlock()">IPS Auto-Block: ĐANG BẬT</button>
-            <a href="/api/admin/export_csv" class="btn btn-blue" style="text-decoration:none;">📥 Xuất Báo Cáo CSV</a>
+            <button id="l2Btn" class="btn btn-gray" onclick="toggleHybridL2()">Hybrid L2: ĐANG TẮT</button>
+            <a id="exportBtn" href="/api/admin/export_csv?token={SOC_ADMIN_TOKEN}" class="btn btn-blue" style="text-decoration:none;">📥 Xuất Báo Cáo CSV</a>
             <button class="btn btn-gray" onclick="clearLogs()">🗑️ Xóa Nhật Ký</button>
         </div>
     </div>
 
     <div class="kpi-grid">
         <div class="kpi-card">
-            <div class="kpi-label">Tổng Luồng Mạng Đã Quét</div>
+            <div class="kpi-label">Tổng Luồng Kiểm Tra</div>
             <div class="kpi-val" id="kpi-total" style="color:#38bdf8;">0</div>
         </div>
         <div class="kpi-card">
-            <div class="kpi-label">Lưu Lượng Hợp Lệ (Benign)</div>
+            <div class="kpi-label">Lưu Lượng Sạch (Benign)</div>
             <div class="kpi-val" id="kpi-ben" style="color:#4ade80;">0</div>
         </div>
         <div class="kpi-card">
-            <div class="kpi-label">Phát Hiện Mã Độc Botnet</div>
+            <div class="kpi-label">Mã Độc Botnet (Malicious)</div>
             <div class="kpi-val" id="kpi-mal" style="color:#f87171;">0</div>
         </div>
         <div class="kpi-card">
-            <div class="kpi-label">Số IP Đang Bị Khóa (Firewall)</div>
-            <div class="kpi-val" id="kpi-blk" style="color:#fbbf24;">0</div>
+            <div class="kpi-label">Yêu Cầu Đã Chặn (IPS)</div>
+            <div class="kpi-val" id="kpi-blk" style="color:#fb7185;">0</div>
         </div>
         <div class="kpi-card">
-            <div class="kpi-label">Tốc Độ Suy Luận AI Trung Bình</div>
-            <div class="kpi-val" id="kpi-lat" style="color:#c084fc;">0.42 ms</div>
+            <div class="kpi-label">IP Đang Khóa (Blacklist)</div>
+            <div class="kpi-val" id="kpi-ips" style="color:#f43f5e;">0</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Độ Trễ AI Trung Bình</div>
+            <div class="kpi-val" id="kpi-lat" style="color:#c084fc;">-- ms</div>
         </div>
     </div>
 
     <div class="main-grid">
         <div class="panel">
             <div class="panel-header">
-                <h2>📡 Giám Sát Phân Loại Luồng Mạng Thời Gian Thực (Live Flow Stream)</h2>
-                <span style="font-size:12px; color:#94a3b8;">Tự động làm mới mỗi 1.0 giây</span>
+                <h2>📡 Giám Sát Luồng Mạng Thời Gian Thực (Real-time Flow Inspection)</h2>
+                <div style="font-size:12px; color:#94a3b8;">
+                    Chế độ phòng thủ: <span id="defense-mode" style="font-weight:700; color:#38bdf8;">ML-Only</span>
+                </div>
             </div>
             <table>
                 <thead>
                     <tr>
                         <th>#ID</th>
-                        <th>Thời gian</th>
-                        <th>IP Nguồn</th>
-                        <th>Cổng Đích</th>
-                        <th>Cờ TCP</th>
-                        <th>Bytes (Gửi/Nhận)</th>
-                        <th>Kết Luận Của AI</th>
-                        <th>Phân Loại Hành Vi Botnet</th>
+                        <th>Thời Gian</th>
+                        <th>IP Nguồn (Src IP)</th>
+                        <th>Giao Thức / Cổng</th>
+                        <th>Trạng Thái TCP</th>
+                        <th>Lưu Lượng</th>
+                        <th>Kết Luận AI</th>
+                        <th>Phân Loại Hành Vi</th>
                         <th>Độ Tin Cậy</th>
                         <th>Phản Ứng IPS</th>
                     </tr>
@@ -320,86 +422,141 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
     </div>
 
     <script>
-        async function fetchStats() {
-            const res = await fetch('/api/stats');
-            const d = await res.json();
-            document.getElementById('kpi-total').innerText = d.total_flows.toLocaleString();
-            document.getElementById('kpi-ben').innerText = d.benign_count.toLocaleString();
-            document.getElementById('kpi-mal').innerText = d.malicious_count.toLocaleString();
-            document.getElementById('kpi-blk').innerText = Object.keys(d.blocked_ips).length;
-            document.getElementById('kpi-lat').innerText = d.avg_inference_ms + ' ms';
+        const SOC_TOKEN = "{SOC_ADMIN_TOKEN}";
 
-            const abBtn = document.getElementById('autoblockBtn');
-            if (d.auto_block_enabled) {
-                abBtn.innerText = 'IPS Auto-Block: ĐANG BẬT (ACTIVE)';
-                abBtn.className = 'btn btn-green';
-            } else {
-                abBtn.innerText = 'IPS Auto-Block: ĐANG TẮT (MONITOR ONLY)';
-                abBtn.className = 'btn btn-red';
-            }
+        function escapeHtml(str) {{
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }}
 
-            // Render bảng luồng mạng
-            const tbody = document.getElementById('flow-tbody');
-            tbody.innerHTML = d.flow_logs.slice(0, 18).map(r => `
-                <tr class="${r.is_malicious ? 'row-mal' : 'row-ben'}">
-                    <td>#${r.id}</td>
-                    <td>${r.time}</td>
-                    <td style="font-weight:600;">${r.src_ip}</td>
-                    <td>${r.proto}/${r.dst_port}</td>
-                    <td><code>${r.conn_state} (${r.history})</code></td>
-                    <td>${r.orig_bytes} B / ${r.resp_bytes} B</td>
-                    <td><span class="${r.is_malicious ? 'tag-mal' : 'tag-ben'}">${r.prediction}</span></td>
-                    <td style="font-weight:600; color:${r.is_malicious ? '#fca5a5' : '#86efac'};">${r.behavior}</td>
-                    <td><b>${r.confidence}</b></td>
-                    <td><span class="${r.action === 'BLOCK' ? 'tag-block' : 'tag-allow'}">${r.action}</span></td>
-                </tr>
-            `).join('');
+        async function fetchStats() {{
+            try {{
+                const res = await fetch('/api/stats');
+                const d = await res.json();
+                document.getElementById('kpi-total').innerText = d.total_flows.toLocaleString();
+                document.getElementById('kpi-ben').innerText = d.benign_count.toLocaleString();
+                document.getElementById('kpi-mal').innerText = d.malicious_count.toLocaleString();
+                document.getElementById('kpi-blk').innerText = (d.blocked_requests || 0).toLocaleString();
+                document.getElementById('kpi-ips').innerText = Object.keys(d.blocked_ips || {{}}).length;
+                document.getElementById('kpi-lat').innerText = d.total_flows > 0 ? (d.avg_inference_ms + ' ms') : '-- ms';
 
-            // Render danh sách Blacklist IP
-            const blkBox = document.getElementById('blacklist-box');
-            const ips = Object.entries(d.blocked_ips);
-            if (ips.length === 0) {
-                blkBox.innerHTML = '<p style="color:#64748b; font-size:13px;">Chưa có địa chỉ IP nào bị khóa.</p>';
-            } else {
-                blkBox.innerHTML = ips.map(([ip, info]) => `
-                    <div class="blacklist-item">
-                        <div>
-                            <div style="font-weight:700; color:#f87171; font-size:14px;">🚫 ${ip} <span style="font-size:11px; color:#cbd5e1;">(${info.count} lần vi phạm)</span></div>
-                            <div style="font-size:12px; color:#94a3b8;">Lý do: ${info.reason} | Lúc: ${info.time}</div>
-                        </div>
-                        <button class="btn btn-gray" onclick="unblockIp('${ip}')">Mở khóa</button>
-                    </div>
+                const abBtn = document.getElementById('autoblockBtn');
+                if (d.auto_block_enabled) {{
+                    abBtn.innerText = 'IPS Auto-Block: ĐANG BẬT';
+                    abBtn.className = 'btn btn-green';
+                }} else {{
+                    abBtn.innerText = 'IPS Auto-Block: ĐANG TẮT';
+                    abBtn.className = 'btn btn-red';
+                }}
+
+                const l2Btn = document.getElementById('l2Btn');
+                const defMode = document.getElementById('defense-mode');
+                if (d.hybrid_l2_enabled) {{
+                    l2Btn.innerText = 'Hybrid L2: ĐANG BẬT';
+                    l2Btn.className = 'btn btn-orange';
+                    defMode.innerText = 'Hybrid ML + L2 Heuristic';
+                    defMode.style.color = '#f59e0b';
+                }} else {{
+                    l2Btn.innerText = 'Hybrid L2: ĐANG TẮT';
+                    l2Btn.className = 'btn btn-gray';
+                    defMode.innerText = 'ML-Only (Pure Model)';
+                    defMode.style.color = '#38bdf8';
+                }}
+
+                // Render bảng luồng mạng với escapeHtml triệt để phòng chống XSS
+                const tbody = document.getElementById('flow-tbody');
+                tbody.innerHTML = (d.flow_logs || []).slice(0, 18).map(r => `
+                    <tr class="${{r.is_malicious ? 'row-mal' : 'row-ben'}}">
+                        <td>#${{r.id}}</td>
+                        <td>${{escapeHtml(r.time)}}</td>
+                        <td style="font-weight:600;">${{escapeHtml(r.src_ip)}}</td>
+                        <td>${{escapeHtml(r.proto)}}/${{r.dst_port}}</td>
+                        <td><code>${{escapeHtml(r.conn_state)}} (${{escapeHtml(r.history)}})</code></td>
+                        <td>${{r.orig_bytes}} B / ${{r.resp_bytes}} B</td>
+                        <td>
+                            <span class="${{r.is_malicious ? 'tag-mal' : 'tag-ben'}}">${{escapeHtml(r.prediction)}}</span>
+                            ${{r.l2_triggered ? '<span class="tag-l2">L2</span>' : ''}}
+                        </td>
+                        <td style="font-weight:600; color:${{r.is_malicious ? '#fca5a5' : '#86efac'}};">${{escapeHtml(r.behavior)}}</td>
+                        <td><b>${{escapeHtml(r.confidence)}}</b></td>
+                        <td><span class="${{r.action === 'BLOCK' ? 'tag-block' : 'tag-allow'}}">${{escapeHtml(r.action)}}</span></td>
+                    </tr>
                 `).join('');
-            }
-        }
 
-        async function toggleAutoBlock() {
-            await fetch('/api/admin/toggle_autoblock', {method: 'POST'});
-            fetchStats();
-        }
-        async function unblockIp(ip) {
-            await fetch('/api/admin/unblock_ip', {
+                // Render danh sách Blacklist IP an toàn
+                const blkBox = document.getElementById('blacklist-box');
+                const ips = Object.entries(d.blocked_ips || {{}});
+                if (ips.length === 0) {{
+                    blkBox.innerHTML = '<p style="color:#64748b; font-size:13px;">Chưa có địa chỉ IP nào bị khóa.</p>';
+                }} else {{
+                    blkBox.innerHTML = ips.map(([ip, info]) => `
+                        <div class="blacklist-item">
+                            <div>
+                                <div style="font-weight:700; color:#f87171; font-size:14px;">🚫 ${{escapeHtml(ip)}} <span style="font-size:11px; color:#cbd5e1;">(${{info.count}} lần vi phạm)</span></div>
+                                <div style="font-size:12px; color:#94a3b8;">Lý do: ${{escapeHtml(info.reason)}} | Lúc: ${{escapeHtml(info.time)}}</div>
+                            </div>
+                            <button class="btn btn-gray btn-unblock" data-ip="${{escapeHtml(ip)}}">Mở khóa</button>
+                        </div>
+                    `).join('');
+
+                    document.querySelectorAll('.btn-unblock').forEach(btn => {{
+                        btn.onclick = () => unblockIp(btn.getAttribute('data-ip'));
+                    }});
+                }}
+            }} catch (err) {{
+                console.error("Fetch stats error:", err);
+            }}
+        }}
+
+        async function toggleAutoBlock() {{
+            await fetch('/api/admin/toggle_autoblock', {{
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ip})
-            });
+                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}}
+            }});
             fetchStats();
-        }
-        async function manualBlock() {
+        }}
+
+        async function toggleHybridL2() {{
+            await fetch('/api/admin/toggle_l2', {{
+                method: 'POST',
+                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}}
+            }});
+            fetchStats();
+        }}
+
+        async function unblockIp(ip) {{
+            await fetch('/api/admin/unblock_ip', {{
+                method: 'POST',
+                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}},
+                body: JSON.stringify({{ip}})
+            }});
+            fetchStats();
+        }}
+
+        async function manualBlock() {{
             const ip = document.getElementById('manualIp').value.trim();
             if (!ip) return;
-            await fetch('/api/admin/block_ip', {
+            await fetch('/api/admin/block_ip', {{
                 method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ip, reason: 'Quản trị viên (Admin) khóa thủ công'})
-            });
+                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}},
+                body: JSON.stringify({{ip, reason: 'Quản trị viên (Admin) khóa thủ công'}})
+            }});
             document.getElementById('manualIp').value = '';
             fetchStats();
-        }
-        async function clearLogs() {
-            await fetch('/api/admin/clear_logs', {method: 'POST'});
+        }}
+
+        async function clearLogs() {{
+            await fetch('/api/admin/clear_logs', {{
+                method: 'POST',
+                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}}
+            }});
             fetchStats();
-        }
+        }}
 
         fetchStats();
         setInterval(fetchStats, 1000);
@@ -421,41 +578,62 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             self._send_json(result)
             return
 
+        # Mọi endpoint quản trị /api/admin/* đều phải qua xác thực X-SOC-Token
+        if not self._check_admin_auth():
+            return
+
         if self.path == "/api/admin/toggle_autoblock":
-            soc_state["auto_block_enabled"] = not soc_state["auto_block_enabled"]
-            self._send_json({"auto_block_enabled": soc_state["auto_block_enabled"]})
+            with soc_lock:
+                soc_state["auto_block_enabled"] = not soc_state["auto_block_enabled"]
+                val = soc_state["auto_block_enabled"]
+            self._send_json({"auto_block_enabled": val})
+            return
+
+        if self.path == "/api/admin/toggle_l2":
+            with soc_lock:
+                soc_state["hybrid_l2_enabled"] = not soc_state.get("hybrid_l2_enabled", False)
+                val = soc_state["hybrid_l2_enabled"]
+            self._send_json({"hybrid_l2_enabled": val})
             return
 
         if self.path == "/api/admin/unblock_ip":
             ip = payload.get("ip", "")
-            soc_state["blocked_ips"].pop(ip, None)
+            with soc_lock:
+                soc_state["blocked_ips"].pop(ip, None)
             self._send_json({"status": "unblocked", "ip": ip})
             return
 
         if self.path == "/api/admin/block_ip":
             ip = payload.get("ip", "")
             if ip:
-                soc_state["blocked_ips"][ip] = {
-                    "reason": payload.get("reason", "Admin Manual Block"),
-                    "time": datetime.now().strftime("%H:%M:%S"),
-                    "count": 1
-                }
+                with soc_lock:
+                    soc_state["blocked_ips"][ip] = {
+                        "reason": payload.get("reason", "Admin Manual Block"),
+                        "time": datetime.now().strftime("%H:%M:%S"),
+                        "count": 1
+                    }
             self._send_json({"status": "blocked", "ip": ip})
             return
 
         if self.path == "/api/admin/clear_logs":
-            soc_state["flow_logs"].clear()
-            soc_state["total_flows"] = 0
-            soc_state["benign_count"] = 0
-            soc_state["malicious_count"] = 0
-            soc_state["blocked_requests"] = 0
+            with soc_lock:
+                soc_state["flow_logs"].clear()
+                soc_state["total_flows"] = 0
+                soc_state["benign_count"] = 0
+                soc_state["malicious_count"] = 0
+                soc_state["blocked_requests"] = 0
+                soc_state["ml_only_blocked"] = 0
+                soc_state["hybrid_l2_blocked"] = 0
+                soc_state["l2_triggered_count"] = 0
             self._send_json({"status": "cleared"})
             return
+
+        self._send_json({"error": "Endpoint not found"}, status=404)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Trạm Gác AI NIDS - Admin SOC Dashboard")
-    parser.add_argument("--host", type=str, default=GUARDIAN_HOST, help="Địa chỉ host lắng nghe (mặc định: 0.0.0.0)")
+    parser.add_argument("--host", type=str, default=GUARDIAN_HOST, help="Địa chỉ host lắng nghe (mặc định: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=GUARDIAN_PORT, help="Cổng dịch vụ (mặc định: 5000)")
     parser.add_argument("--victim-url", type=str, default="http://127.0.0.1:8088", help="URL thiết bị IoT nạn nhân")
     args = parser.parse_args()
@@ -469,5 +647,5 @@ if __name__ == "__main__":
     print(f" - API nhận luồng kiểm tra         : http://{listen_host}:{listen_port}/api/inspect_flow")
     print(f" - Target Victim IoT URL           : {args.victim_url}")
     print("=" * 72)
-    server = HTTPServer((listen_host, listen_port), GuardianSOCHandler)
+    server = ThreadingHTTPServer((listen_host, listen_port), GuardianSOCHandler)
     server.serve_forever()
