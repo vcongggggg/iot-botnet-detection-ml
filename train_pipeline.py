@@ -64,7 +64,7 @@ def vectorize_attack_classes(df: pd.DataFrame) -> pd.Series:
 
     conditions = [is_benign, is_torii, is_cnc, is_ddos, is_portscan, is_attack]
     choices = ['Benign', 'Torii (C&C)', 'C&C (Generic)', 'DDoS', 'PortScan', 'Attack/BruteForce']
-    return pd.Series(np.select(conditions, choices, default='Other_Malicious'), index=df.index)
+    return pd.Series(np.select(conditions, choices, default='Attack/BruteForce'), index=df.index)
 
 
 def get_git_head(base_dir: str) -> str:
@@ -354,7 +354,7 @@ def main():
     multi_bundle = {
         "model": clf_multi,
         "target_encoder": target_encoder,
-        "class_names": MULTICLASS_LABELS,
+        "class_names": [str(c) for c in target_encoder.classes_],
         "encoders": encoder_dict,
         "ordinal_encoder": ordinal_encoder,
         "scaler": scaler,
