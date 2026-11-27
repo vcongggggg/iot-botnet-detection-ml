@@ -44,7 +44,7 @@ Hệ sinh thái Internet vạn vật (IoT) bùng nổ với hàng tỷ thiết b
 - `fig19_attack_class_profiles.png`: Hồ sơ 6 lớp hành vi trên toàn bộ `4.55M` luồng Train (thang `symlog`).
 - `fig20_missing_pattern_eda.png`: Tỷ lệ giá trị khuyết `'-'` trên toàn bộ `4.55M` luồng Train (`service`, `local_orig`, `local_resp` khuyết >99% nên bị loại bỏ).
 - `fig21_scenario_sublabel_matrix.png`: Ma trận `11 scenario_tag x 11 detailed-label` trên toàn bộ `5,696,295` bản ghi.
-- `fig22_threshold_tuning_pr.png`: Đường cong đánh đổi ngưỡng (`0.01` – `0.95`, bao phủ vùng `< 0.047`) trên `100,000` mẫu validation phân tầng.
+- `fig22_threshold_tuning_pr.png`: Đường cong đánh đổi ngưỡng (`0.01` – `0.95`, bao phủ vùng `< 0.047`) trên `100,000` mẫu validation phân tầng (*validation split lấy từ train (in-sample với deployed bundle)*).
 - `fig23_loso_ood_matrix.png`: Ma trận kết quả Clean 4-Scenario LOSO OOD (`Hakai`, `Muhstik`, `Mirai-Var`, `Torii`) trên Fixed `50,000` Benign Hold-out Pool.
 - `fig24_shap_summary.png`: Xếp hạng Mean Absolute SHAP Value (`|SHAP|`) bằng Native TreeSHAP trên `10,000` mẫu Test phân tầng.
 - `figure_multiclass_confusion_matrix.png`, `figure_ablation_study.png`, `figure_ood_pr_roc_curve.png`: Các biểu đồ đánh giá nâng cao cho Báo cáo & Slide.
@@ -72,10 +72,12 @@ Số liệu chuẩn từ `benchmark_results.csv` và `roc_auc_results.csv` (hu�
 - **Tốc độ suy luận (Inference Latency):**
   - Đo batch trên `1,139,259` dòng test: `1.525s` (~**`0.00134 ms/luồng`**).
   - Đo đơn luồng qua **C++ Booster API (`num_threads=1`)**: **`0.1232 ms/luồng`** (và ~`0.10–0.12 ms/luồng` trong kiểm định nhanh `< 0.5 ms`).
-  - Thực chiến qua Guardian Live Server (`demo_results_summary.json`): Guardian AI EMA ~**`0.34–0.35 ms/luồng`**, HTTP End-to-End `/api/inspect_flow` mean **`8.53 ms`** (P95 **`24.12 ms`**).
-- **Hiệu năng Live 3-Tier Demo (3 vòng reset Blacklist sạch):**
-  - **ML-Only:** Chặn `27/28 (96.4%)` luồng độc hại (`Torii C&C`: `3/4 = 75.0%`), `0/4 (0.0% FP)` trên Benign.
-  - **Hybrid-L2:** Chặn **`28/28 (100.0%)`** luồng độc hại (`Torii C&C`: `4/4 = 100.0%`), `0/4 (0.0% FP)` trên Benign.
+  - Thực chiến qua Guardian Live Server (`demo_results_summary.json`): Guardian AI EMA **`0.56–0.63 ms/luồng`** (dao động `0.33–0.63 ms`), HTTP End-to-End `/api/inspect_flow` mean **`9.72 ms`** (P95 **`26.67 ms`**).
+- **Hiệu năng Live 3-Tier Demo (3 vòng reset Blacklist sạch — `demo_results_summary.json`):**
+  - **ML trực tiếp (LightGBM, `pred==1`):** Bắt **`21/28 (75.0%)`** (`Benign 0/4 = 0.0% FP`, `Mirai Scan 4/8 = 50.0%`, `Telnet Brute-Force 6/6 = 100.0%`, `Torii C&C 1/4 = 25.0%` tại cổng `6667`, `Hajime DDoS 10/10 = 100.0%`).
+  - **Hệ thống (`ML + IP-Blacklist`, không L2):** Chặn **`27/28 (96.4%)`** (`21` ML + `6` luồng bị chặn thêm qua IP-Blacklist gồm `4` Mirai + `2` Torii sau luồng đầu tiên; `Torii C&C: 3/4 = 75.0%`), `0/4 (0.0% FP)` trên Benign.
+  - **Hệ thống Hybrid-L2:** Chặn **`28/28 (100.0%)`** (`21` ML + `1` L2-only trên luồng Torii cổng `4444` đầu tiên + `6` IP-Blacklist; `Torii C&C: 4/4 = 100.0%`), `0/4 (0.0% FP)` trên Benign.
+  - *Công bố minh bạch về profile Torii demo:* Việc mức hệ thống không L2 cải thiện `24/28 -> 27/28` khi KHÔNG retrain hoàn toàn do sửa kịch bản Torii giả lập sang hành vi thực tế (`SF`, `ShADadFf`, phiên dài thay cho `S0`/1-gói mâu thuẫn), không phải mô hình ML tự mạnh lên; năng lực khoa học thật trên Torii vẫn đo qua OOD (`11/30` Deployed Overlap, `0/30` Strict OOD).
 
 ---
 

@@ -583,7 +583,7 @@ def build_complete_word_report():
         ("Hình 2.11", "Hồ sơ đặc trưng lưu lượng (median thang symlog) của 6 lớp hành vi trên toàn bộ 4,55M Train"),
         ("Hình 2.12", "Tỷ lệ giá trị khuyết thiếu ('-') trong Zeek Conn-Log trên 4,55M luồng Train"),
         ("Hình 2.13", "Ma trận 11 kịch bản (scenario_tag) x 11 nhãn chi tiết (detailed-label) trên 5.696.295 bản ghi"),
-        ("Hình 2.14", "Đường cong đánh đổi ngưỡng quyết định (0,01–0,95) trên 100.000 mẫu Validation phân tầng"),
+        ("Hình 2.14", "Đường cong đánh đổi ngưỡng quyết định (0,01–0,95) trên 100.000 mẫu validation split lấy từ train (in-sample với deployed bundle)"),
         ("Hình 2.15", "Đối sánh F1-Score và thời gian huấn luyện 5 mô hình ML (benchmark_results.csv)"),
         ("Hình 2.16", "Đối sánh thời gian huấn luyện và thời gian suy luận Full Test Set của 5 mô hình ML"),
         ("Hình 2.17", "Ma trận nhầm lẫn của LightGBM Canonical trên 1.139.259 luồng kiểm thử độc lập"),
@@ -599,7 +599,7 @@ def build_complete_word_report():
         ("Hình 3.1", "Ảnh chụp thực tế giao diện Quản trị viên Admin SOC Dashboard (Cổng 5000)"),
         ("Hình 3.2", "Ảnh chụp thực tế giao diện Thiết bị IoT Nạn nhân Victim Portal (Cổng 8088)"),
         ("Hình 3.3", "Ảnh chụp thực tế giao diện Kẻ tấn công Red Team Botnet Console (Cổng 9090)"),
-        ("Hình 3.4", "Đối sánh tỷ lệ chặn thực tế ML-Only vs Hybrid-L2 qua 3 lượt reset sạch trên Demo 3 bên"),
+        ("Hình 3.4", "Đối sánh 3 lớp phòng thủ (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2) qua 3 lượt reset sạch"),
     ]
     add_styled_table(
         doc,
@@ -627,7 +627,7 @@ def build_complete_word_report():
         ("Bảng 2.10", "Xếp hạng mức độ quan trọng đặc trưng theo Permutation Importance phân tầng (50.000 mẫu Test)"),
         ("Bảng 2.11", "Kết quả kiểm thử ngoài miền (4-Scenario LOSO & Torii Raw OOD) với Fixed 50k Benign Pool"),
         ("Bảng 3.1", "Cấu hình cổng dịch vụ và vai trò của 3 phân hệ trong hệ thống giả lập"),
-        ("Bảng 3.2", "Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng (ML-Only vs Hybrid-L2)"),
+        ("Bảng 3.2", "Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2)"),
     ]
     add_styled_table(
         doc,
@@ -711,7 +711,7 @@ def build_complete_word_report():
     add_body_para(doc, "Báo cáo gồm 3 chương chính, phần Mở đầu, Kết luận và Tài liệu tham khảo:")
     add_bullet_para(doc, "Chương 1 - Cơ sở lý thuyết: ", "Trình bày tổng quan đề tài, đặc thù bề mặt tấn công IoT, giải phẫu 3 họ Botnet (Mirai, Hajime, Torii), kiến trúc Zeek NIDS và nguyên lý 5 thuật toán học máy cùng bộ chỉ số đánh giá.")
     add_bullet_para(doc, "Chương 2 - Đề xuất mô hình và thực nghiệm: ", "Mô tả bộ dữ liệu Stratosphere IoT-23, quy trình tiền xử lý 12 đặc trưng chống rò rỉ (Option A), EDA chuyên sâu, kết quả đối sánh 5 mô hình trên Full Test Set và các phân tích nâng cao (SHAP, Multiclass, True Retrain Ablation, Permutation Importance, 4-Scenario LOSO OOD & PR-AUC).")
-    add_bullet_para(doc, "Chương 3 - Xây dựng hệ thống phát hiện và phân loại mã độc Botnet IoT: ", "Trình bày môi trường công nghệ, kiến trúc 3 phân hệ bảo mật (ThreadingHTTPServer, X-SOC-Token, chống XSS, Hybrid-L2, Multiclass), các chức năng cho Admin/User/Red Team và kết quả kiểm thử thực chiến ML-Only vs Hybrid-L2.")
+    add_bullet_para(doc, "Chương 3 - Xây dựng hệ thống phát hiện và phân loại mã độc Botnet IoT: ", "Trình bày môi trường công nghệ, kiến trúc 3 phân hệ bảo mật (ThreadingHTTPServer, X-SOC-Token, chống XSS, Hybrid-L2, Multiclass), các chức năng cho Admin/User/Red Team và kết quả kiểm thử thực chiến 3 lớp (ML Trực tiếp, ML + IP-Blacklist và Hybrid-L2).")
 
     doc.add_page_break()
 
@@ -929,7 +929,7 @@ def build_complete_word_report():
         "với Torii C&C (duration = 2,64s, orig_pkts = 3,00, orig_ip_bytes = 180,00 B) và Attack/BruteForce (duration = 3,41s, orig_pkts = 14,00, orig_ip_bytes = 1.273,00 B, resp_bytes = 1.601,00 B); "
         "(5) Kiểm tra tỷ lệ khuyết thiếu '-' (Hình 2.12) xác nhận service (98,8% Benign / 99,8% Malicious), local_orig và local_resp (100,0%) bị khuyết gần như tuyệt đối nên bị loại bỏ hoàn toàn; "
         "(6) Ma trận 11 kịch bản x 11 nhãn chi tiết trên 5.696.295 dòng (Hình 2.13) cho thấy mất cân bằng kép nghiêm trọng khi >90% mẫu Malicious là PortScan còn Torii chỉ có tổng cộng 30 luồng; "
-        "và (7) Đường cong đánh đổi ngưỡng 0,01–0,95 trên 100.000 mẫu Validation phân tầng (Hình 2.14) cho thấy tại ngưỡng mặc định 0,50, LightGBM đạt F1 > 99,99% với FPR cực thấp, "
+        "và (7) Đường cong đánh đổi ngưỡng 0,01–0,95 trên 100.000 mẫu validation split lấy từ train (in-sample với deployed bundle, Hình 2.14) cho thấy tại ngưỡng mặc định 0,50, LightGBM đạt F1 > 99,99% với FPR cực thấp, "
         "trong khi vùng ngưỡng thấp (<0,047) giúp tăng độ nhạy OOD nhưng đánh đổi bằng tăng báo động giả."
     )
 
@@ -945,7 +945,7 @@ def build_complete_word_report():
     add_figure_with_caption(doc, "fig19_attack_class_profiles.png", "Hình 2.11: Hồ sơ đặc trưng lưu lượng (median thang symlog) của 6 lớp hành vi trên toàn bộ 4,55M Train", width_inches=6.0)
     add_figure_with_caption(doc, "fig20_missing_pattern_eda.png", "Hình 2.12: Tỷ lệ giá trị khuyết thiếu ('-') trong Zeek Conn-Log trên 4,55M luồng Train", width_inches=5.7)
     add_figure_with_caption(doc, "fig21_scenario_sublabel_matrix.png", "Hình 2.13: Ma trận 11 kịch bản (scenario_tag) x 11 nhãn chi tiết (detailed-label) trên 5.696.295 bản ghi", width_inches=5.9)
-    add_figure_with_caption(doc, "fig22_threshold_tuning_pr.png", "Hình 2.14: Đường cong đánh đổi ngưỡng quyết định (0,01–0,95) trên 100.000 mẫu Validation phân tầng", width_inches=5.8)
+    add_figure_with_caption(doc, "fig22_threshold_tuning_pr.png", "Hình 2.14: Đường cong đánh đổi ngưỡng quyết định (0,01–0,95) trên 100.000 mẫu validation split lấy từ train (in-sample với deployed bundle)", width_inches=5.8)
 
     add_heading_custom(doc, "2.3. Kịch bản thực nghiệm và Thiết lập môi trường huấn luyện", level=2)
     add_body_para(
@@ -1234,7 +1234,9 @@ def build_complete_word_report():
         "(1) Khi họ Botnet mới có cấu trúc hành vi tương đồng với dữ liệu đã học (như Muhstik với các dòng quét/brute-force), mô hình vẫn tổng quát hóa tốt (Recall = 84,70%, F1 = 91,19%, PR-AUC = 0,9480); "
         "(2) Ngược lại, khi vắng hoàn toàn các họ mang chữ ký cổng/hành vi khác biệt (LOSO_Hakai: F1 = 0,00%, PR-AUC = 0,0202; LOSO_Mirai-Var: Recall = 0,48%, F1 = 0,95%, PR-AUC = 0,2840; LOSO_Torii: Recall = 0,00%, PR-AUC = 0,0191), "
         "mô hình nhị phân bị tụt giảm nghiêm trọng dù Accuracy vẫn đạt 91,98%–99,85% và ROC-AUC trên Torii đạt tới 0,9783 — minh chứng trực diện cho cái bẫy của Accuracy và ROC-AUC trên tập mất cân bằng cực đoan, "
-        "trong khi PR-AUC phản ánh trung thực mức độ sụt giảm; "
+        "trong khi PR-AUC phản ánh trung thực mức độ sụt giảm. "
+        "Cụ thể với LOSO_Hakai (ROC-AUC = 0,00004), toàn bộ 1.601/1.601 (100%) luồng Hakai trong Test đều nhắm duy nhất cổng id.resp_p = 50 (tcp, S0, S) với 0,00% mã unknown (-1), nhưng trong 4.548.655 dòng fold train, cổng 50 chỉ xuất hiện 5 lần và 0/5 (0,00%) là Malicious (100% Benign); "
+        "hệ quả là 1.601/1.601 (100%) mẫu Hakai rơi xuống P(mal) < 1e-5 (so với 4/50.000 ở Benign, trung vị 0,000036) dưới giá trị SHAP trung bình id.resp_p = -19,6929 và orig_ip_bytes = -5,1986; "
         "(3) Trên 6.495 luồng Torii thô, ngay cả Deployed Bundle (có giao thoa 28/30 mẫu Torii trong Train) cũng chỉ đạt Recall 11/30 (36,67%, F1 = 53,66%) tại ngưỡng 0,5, còn Strict OOD bỏ sót 30/30 mẫu (0,00%). "
         "Kết quả này là luận cứ thực nghiệm trực tiếp dẫn tới kiến trúc Phòng thủ Đa tầng Hybrid-L2 ở Chương 3."
     )
@@ -1269,7 +1271,7 @@ def build_complete_word_report():
 
     arch_nodes_rows = [
         ("Bên 1: Kẻ tấn công (Red Team Console)", "live_demo/attacker_botnet_console.py", "TCP 9090 (Web UI & CLI --auto-demo)", "Kiểm thử viên xâm nhập (Red Team)", "Phát động 4 kịch bản tấn công Botnet + 1 luồng Benign đối chứng, kết nối TCP thật tới cổng Telnet 2323 của Victim"),
-        ("Bên 2: Trạm gác AI NIDS (Admin SOC)", "live_demo/ai_nids_guardian_server.py", "TCP 5000 (SOC UI & REST API)", "Quản trị viên An ninh mạng (Admin)", "Nạp LightGBM Binary + Multiclass 6 lớp, suy luận C++ Booster (~0,34–0,35 ms EMA), chạy Hybrid-L2, xác thực X-SOC-Token và chống XSS"),
+        ("Bên 2: Trạm gác AI NIDS (Admin SOC)", "live_demo/ai_nids_guardian_server.py", "TCP 5000 (SOC UI & REST API)", "Quản trị viên An ninh mạng (Admin)", "Nạp LightGBM Binary + Multiclass 6 lớp, suy luận C++ Booster (0,56–0,63 ms EMA), chạy Hybrid-L2, xác thực X-SOC-Token và chống XSS"),
         ("Bên 3: Thiết bị IoT Nạn nhân (Victim)", "live_demo/victim_iot_server.py", "TCP 8088 (Web UI) & TCP 2323 (Telnet)", "Người sử dụng cuối (User) & IoT Device", "Giả lập Camera DUT-SmartCam-Pro-X1, gửi telemetry hợp lệ định kỳ, mở Telnet 2323 và thực thi Fail-Closed 403/503"),
     ]
     add_styled_table(
@@ -1315,46 +1317,46 @@ def build_complete_word_report():
     )
     add_figure_with_caption(doc, "attacker_console.png", "Hình 3.3: Ảnh chụp thực tế giao diện Kẻ tấn công Red Team Botnet Console (Cổng 9090)", width_inches=6.0, folder=SLIDE_FIG_DIR)
 
-    add_heading_custom(doc, "3.3. Kết quả kiểm thử thực chiến 5 kịch bản tấn công - phòng thủ (ML-Only vs Hybrid-L2)", level=2)
+    add_heading_custom(doc, "3.3. Kết quả kiểm thử thực chiến 5 kịch bản tấn công - phòng thủ (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2)", level=2)
     add_body_para(
         doc,
         "Để đảm bảo tính khách quan 100%, script scripts/run_demo_and_capture.py thực hiện reset sạch toàn bộ nhật ký và Blacklist (/api/admin/clear_logs kèm clear_blacklist=True) "
-        "trước mỗi lượt chạy, đo tách biệt 3 lượt ở chế độ ML-Only và 3 lượt ở chế độ Hybrid-L2 (32 luồng/lượt: 28 tấn công + 4 sạch), không dùng bất kỳ cờ gợi ý nào. "
-        "Kết quả thực tế từ demo_results_summary.json được tổng hợp tại Bảng 3.2 và Hình 3.4."
+        "trước mỗi lượt chạy, đo tách biệt 3 lượt ở chế độ không L2 và 3 lượt ở chế độ Hybrid-L2 (32 luồng/lượt: 28 tấn công + 4 sạch), không dùng bất kỳ cờ gợi ý nào, "
+        "đồng thời tách bạch rõ 3 lớp phát hiện/chặn trong demo_results_summary.json: ML Trực tiếp (LightGBM), Hệ thống ML + IP-Blacklist (không L2) và Hybrid-L2 (Bảng 3.2, Hình 3.4)."
     )
 
     live_test_rows = [
-        ("0", "Benign SmartHome Traffic", "443, 123, 53, 8088 (SF)", "0/4 (0,0% FP)", "0/4 (0,0% FP)", "100% ALLOW hợp lệ ở cả 2 chế độ"),
-        ("1", "Mirai Port Scan (S0)", "23, 2323, 22, 80, 5555, 8080, 7547, 37215", "8/8 (100,0%)", "8/8 (100,0%)", "Mô hình Option A bắt trọn 8/8 cổng quét S0"),
-        ("2", "Credential Brute-Force", "2323 x 6 (S0 / REJ)", "6/6 (100,0%)", "6/6 (100,0%)", "Chặn tuyệt đối 100% + tự động đưa IP vào Blacklist"),
-        ("3", "Torii C&C Reverse Shell", "4444 (x2), 6667, 8443", "3/4 (75,0%)", "4/4 (100,0%)", "ML-Only sót 1 luồng C&C tinh vi; Hybrid-L2 khóa trọn 4/4"),
-        ("4", "Hajime DDoS SYN Flood", "80 x 10 (S0, orig_ip_bytes=40)", "10/10 (100,0%)", "10/10 (100,0%)", "Chặn tuyệt đối 100% + Multiclass phân loại DDoS"),
-        ("TỔNG", "Tổng hợp 28 luồng tấn công", "5 kịch bản (3 lượt reset sạch)", "27/28 (96,4%)", "28/28 (100,0%)", "0/4 FP; AI EMA ~0,34–0,35 ms; HTTP E2E mean 8,53 ms"),
+        ("0", "Benign SmartHome Traffic", "443, 123, 53, 8088 (SF)", "0/4\n(0,0% FP)", "0/4\n(0,0% FP)", "0/4\n(0,0% FP)", "100% ALLOW hợp lệ ở cả 3 lớp"),
+        ("1", "Mirai Port Scan (S0)", "23, 2323, 22, 80, 5555, 8080, 7547, 37215", "4/8\n(50,0%)", "8/8\n(100,0%)", "8/8\n(100,0%)", "ML bắt 4/8 cổng; gate IP-Blacklist re-block 4 luồng sau"),
+        ("2", "Credential Brute-Force", "2323 x 6 (S0 / REJ)", "6/6\n(100,0%)", "6/6\n(100,0%)", "6/6\n(100,0%)", "ML chặn 6/6 + tự động đưa IP vào Blacklist"),
+        ("3", "Torii C&C Reverse Shell", "4444 (x2), 6667, 8443 (SF, ShADadFf)", "1/4\n(25,0%)", "3/4\n(75,0%)", "4/4\n(100,0%)", "ML bắt cổng 6667; gate re-block 2 luồng sau; L2 chặn nốt 4444 đầu"),
+        ("4", "Hajime DDoS SYN Flood", "80 x 10 (S0, orig_ip_bytes=40)", "10/10\n(100,0%)", "10/10\n(100,0%)", "10/10\n(100,0%)", "ML chặn 10/10 + Multiclass phân loại DDoS"),
+        ("TỔNG", "Tổng hợp 28 luồng tấn công", "5 kịch bản (3 lượt reset sạch)", "21/28\n(75,0%)", "27/28\n(96,4%)", "28/28\n(100,0%)", "0/4 FP; ML+BL: 21 ML + 6 re-block; Hybrid-L2: 21 ML + 1 L2 + 6 re-block"),
     ]
     add_styled_table(
         doc,
-        ["TT", "Kịch bản diễn tập", "Cổng đích & Trạng thái", "ML-Only", "Hybrid-L2", "Phân tích hành vi hệ thống"],
+        ["TT", "Kịch bản diễn tập", "Cổng đích & Trạng thái", "ML Trực tiếp", "ML + Blacklist", "Hybrid-L2", "Phân tích cơ chế hệ thống"],
         live_test_rows,
-        caption_text="Bảng 3.2: Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng (ML-Only vs Hybrid-L2)",
-        col_widths=[0.9, 3.2, 3.1, 2.0, 2.0, 4.8],
-        center_cols={0, 3, 4},
+        caption_text="Bảng 3.2: Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2)",
+        col_widths=[1.25, 2.65, 2.50, 1.95, 2.05, 1.95, 3.65],
+        center_cols={0, 3, 4, 5},
     )
 
     add_body_para(
         doc,
-        "Đánh giá hiệu năng thực chiến: Với mô hình Canonical Option A, chế độ ML-Only đã nâng tỷ lệ chặn lên 27/28 luồng độc hại (96,4%, chỉ sót 1 luồng Torii C&C ẩn), "
-        "và khi bật tầng Hybrid-L2, hệ thống đạt tỷ lệ chặn tuyệt đối 28/28 (100,0%) mà vẫn giữ 0/4 báo động giả (0,0% FP). "
-        "Nhờ loại bỏ hoàn toàn pandas.DataFrame đơn luồng để chuyển sang mảng NumPy np.float32 kết hợp LightGBM C++ Booster API (num_threads=1), "
-        "độ trễ suy luận AI trung bình (EMA) trên SOC Dashboard đạt 0,35 ms ở chế độ ML-Only và 0,34 ms ở chế độ Hybrid-L2; "
-        "đo kiểm độc lập 100 yêu cầu HTTP End-to-End tới /api/inspect_flow ghi nhận độ trễ trung bình 8,53 ms (P95 = 24,12 ms)."
+        "Đánh giá hiệu năng thực chiến: Bảng 3.2 tách bạch rõ ML Trực tiếp (LightGBM) đạt 21/28 (75,0%: 4/8 Mirai Scan, 6/6 Brute-Force, 1/4 Torii cổng 6667, 10/10 Hajime). "
+        "Chế độ ML + IP-Blacklist (không L2) đạt 27/28 (96,4%: 21 ML + 6 gate re-block trên IP đã khóa gồm 4 cổng Mirai Scan sau & 2 luồng Torii sau cổng 4444/8443), vẫn lọt luồng Torii 4444 đầu tiên. "
+        "Khi bật Hybrid-L2, tầng L2 chặn nốt luồng Torii 4444 đầu tiên (21 ML + 1 L2-only + 6 gate re-block), đạt 28/28 (100,0%) với 0/4 FP (0,0%). "
+        "Guardian AI EMA đạt 0,56–0,63 ms (dao động 0,33–0,63 ms qua các vòng); HTTP E2E /api/inspect_flow đạt mean 9,72 ms (P95 = 26,67 ms). "
+        "Minh bạch khoa học: mức tăng hệ thống 24/28 -> 27/28 khi không retrain xuất phát từ việc chuẩn hóa kịch bản Torii sang hành vi thực tế (SF, ShADadFf, phiên dài) thay cấu hình S0/1-gói mâu thuẫn trước đó — không phải ML tự mạnh lên; năng lực OOD thật trên Torii vẫn là 11/30 (Deployed Bundle trùng lặp) và 0/30 (Strict OOD)."
     )
-    add_figure_with_caption(doc, "demo_scenarios.png", "Hình 3.4: Đối sánh tỷ lệ chặn thực tế ML-Only vs Hybrid-L2 qua 3 lượt reset sạch trên Demo 3 bên", width_inches=5.9, folder=SLIDE_FIG_DIR)
+    add_figure_with_caption(doc, "demo_scenarios.png", "Hình 3.4: Đối sánh 3 lớp phòng thủ (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2) qua 3 lượt reset sạch trên Demo 3 bên", width_inches=4.9, folder=SLIDE_FIG_DIR)
 
     add_heading_custom(doc, "3.4. Kết chương 3", level=2)
     add_body_para(
         doc,
         "Chương 3 đã trình bày kiến trúc triển khai, các cải tiến bảo mật và hiệu năng của 3 phân hệ (Admin SOC :5000, Victim IoT :8088/:2323, Red Team :9090), "
-        "cùng kết quả đối sánh thực chiến ML-Only (96,4%) và Hybrid-L2 (100,0%) hoàn toàn minh bạch."
+        "cùng kết quả đối sánh thực chiến minh bạch giữa ML Trực tiếp (75,0%), ML + IP-Blacklist (96,4%) và Hybrid-L2 (100,0%)."
     )
 
     doc.add_page_break()
@@ -1367,7 +1369,7 @@ def build_complete_word_report():
     add_heading_custom(doc, "1. Kết quả đạt được", level=2)
     add_bullet_para(doc, "Xử lý dữ liệu lớn chuẩn mực Anti-Leakage (Option A): ", "Hoàn thành tái lập (scripts/build_combined_dataset.py) và chia tách phân tầng Stratified 80/20 trên 5.696.295 bản ghi Zeek Conn-Log của Stratosphere IoT-23 (4.557.036 Train / 1.139.259 Test), chỉ fit OrdinalEncoder(unknown_value=-1) và StandardScaler (shape (9,)) trên tập Train.")
     add_bullet_para(doc, "Đối sánh và kiểm định đa chiều: ", "Đánh giá công bằng 5 thuật toán trên toàn bộ 1.139.259 dòng Test, lựa chọn LightGBM với Accuracy 99,99%, F1-Score 99,9955%, ROC-AUC 0,999992, PR-AUC 0,999999, FPR = 0,08% (TN=99.511, FP=81, FN=13, TP=1.039.654), thời gian huấn luyện nhanh nhất 20,30s, batch 0,00134 ms/luồng và đơn luồng C++ Booster 0,1232 ms/luồng; đồng thời hoàn tất Native TreeSHAP, Multiclass 6 lớp (Macro F1 = 97,95%), True Retrain Ablation, Permutation Importance và 4-Scenario LOSO OOD.")
-    add_bullet_para(doc, "Hệ thống mô phỏng 3 bên bảo mật & thực chiến: ", "Xây dựng hoàn chỉnh 3 phân hệ trên ThreadingHTTPServer (Red Team :9090, Admin SOC :5000, Victim IoT :8088/:2323 với Fail-Closed 403/503), tích hợp trực tiếp LightGBM Binary + Multiclass 6 lớp, Hybrid-L2 (chặn 28/28 = 100%, 0% FP, AI EMA ~0,34–0,35 ms, HTTP E2E mean 8,53 ms), xác thực X-SOC-Token, escapeHtml() chống XSS và cầu nối live_demo/live_pcap_bridge.py.")
+    add_bullet_para(doc, "Hệ thống mô phỏng 3 bên bảo mật & thực chiến: ", "Xây dựng hoàn chỉnh 3 phân hệ trên ThreadingHTTPServer (Red Team :9090, Admin SOC :5000, Victim IoT :8088/:2323 với Fail-Closed 403/503), tích hợp trực tiếp LightGBM Binary + Multiclass 6 lớp, Hybrid-L2 (nâng mức chặn từ 21/28 = 75,0% ML trực tiếp và 27/28 = 96,4% ML + IP-Blacklist lên 28/28 = 100%, 0% FP, AI EMA 0,56–0,63 ms, HTTP E2E mean 9,72 ms / P95 26,67 ms), xác thực X-SOC-Token, escapeHtml() chống XSS và cầu nối live_demo/live_pcap_bridge.py.")
 
     add_heading_custom(doc, "2. Hạn chế của đề tài", level=2)
     add_bullet_para(doc, "Khả năng khái quát hóa Zero-day thuần túy ở lớp ML-Only: ", "Thực nghiệm 4-Scenario LOSO OOD chỉ ra khi loại bỏ hoàn toàn các họ Botnet mang dấu hiệu cổng/hành vi khác biệt khỏi tập Train (Hakai F1 = 0,00%, Mirai-Var F1 = 0,95%, Torii F1 = 0,00%), mô hình nhị phân ML-Only ở ngưỡng 0,5 gặp khó khăn do phụ thuộc nặng vào id.resp_p (1.522 splits, SHAP = 1,8130) — đòi hỏi phải có tầng Hybrid-L2 bổ trợ.")

@@ -34,6 +34,7 @@ import docx
 import joblib
 import pandas as pd
 from pptx import Presentation
+from pypdf import PdfReader
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -77,6 +78,19 @@ def _assert_all_present(text: str, required_tokens: Iterable[str], source_label:
     for token in required_tokens:
         if token not in text:
             errors.append(f"[{source_label}] missing canonical marker: '{token}'")
+    return errors
+
+
+def _assert_any_groups_present(
+    text: str,
+    marker_groups: Sequence[Tuple[str, ...]],
+    source_label: str,
+) -> List[str]:
+    """Ensure at least one alternative from each marker group appears in text."""
+    errors: List[str] = []
+    for alternatives in marker_groups:
+        if not any(alt in text for alt in alternatives):
+            errors.append(f"[{source_label}] missing canonical marker (expected one of {alternatives})")
     return errors
 
 
@@ -257,20 +271,79 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
         errors.append("demo_results_summary.json missing valid 'e2e_http_latency_ms' dict with mean & p95")
 
     for mode, expected_blocked in [("ml_only", 27), ("hybrid_l2", 28)]:
-        runs = demo_data.get(mode, {}).get("runs", [])
+        mode_data = demo_data.get(mode)
+        if not isinstance(mode_data, dict):
+            errors.append(f"demo_results_summary.json missing '{mode}' object")
+            continue
+
+        for key in ("ml_direct_detections", "ml_direct_total", "ml_direct_rate_pct"):
+            if key not in mode_data or mode_data[key] is None:
+                errors.append(f"demo_results_summary.json '{mode}' missing top-level '{key}'")
+        if mode_data.get("ml_direct_total") != 28:
+            errors.append(
+                f"demo_results_summary.json '{mode}' ml_direct_total={mode_data.get('ml_direct_total')}, expected 28"
+            )
+
+        runs = mode_data.get("runs", [])
         if len(runs) != 3:
             errors.append(f"demo_results_summary.json '{mode}' expected 3 runs, got {len(runs)}")
-            continue
-        for idx, run in enumerate(runs, start=1):
-            if run.get("blocked") != expected_blocked or run.get("total") != 28:
-                errors.append(
-                    f"demo_results_summary.json '{mode}' run {idx}: blocked={run.get('blocked')}/{run.get('total')}, "
-                    f"expected {expected_blocked}/28"
-                )
-            if run.get("benign_blocked") != 0:
-                errors.append(
-                    f"demo_results_summary.json '{mode}' run {idx}: benign_blocked={run.get('benign_blocked')}, expected 0"
-                )
+        else:
+            req_run_keys = (
+                "ml_direct_detections",
+                "ml_direct_total",
+                "l2_only_blocked",
+                "gate_reblocked",
+                "dashboard_malicious_count",
+                "dashboard_blocked_requests",
+                "benign_ml_direct_fp",
+            )
+            for idx, run in enumerate(runs, start=1):
+                if run.get("blocked") != expected_blocked or run.get("total") != 28:
+                    errors.append(
+                        f"demo_results_summary.json '{mode}' run {idx}: blocked={run.get('blocked')}/{run.get('total')}, "
+                        f"expected {expected_blocked}/28"
+                    )
+                if run.get("benign_blocked") != 0:
+                    errors.append(
+                        f"demo_results_summary.json '{mode}' run {idx}: benign_blocked={run.get('benign_blocked')}, expected 0"
+                    )
+                missing_keys = [k for k in req_run_keys if k not in run or run[k] is None]
+                if missing_keys:
+                    errors.append(
+                        f"demo_results_summary.json '{mode}' run {idx}: missing keys {missing_keys}"
+                    )
+                    continue
+                if run["ml_direct_total"] != 28:
+                    errors.append(
+                        f"demo_results_summary.json '{mode}' run {idx}: ml_direct_total={run['ml_direct_total']}, expected 28"
+                    )
+                if run["benign_ml_direct_fp"] != 0:
+                    errors.append(
+                        f"demo_results_summary.json '{mode}' run {idx}: benign_ml_direct_fp={run['benign_ml_direct_fp']}, expected 0"
+                    )
+                expected_ml_direct = run["dashboard_malicious_count"] - run["l2_only_blocked"]
+                if run["ml_direct_detections"] != expected_ml_direct:
+                    errors.append(
+                        f"demo_results_summary.json '{mode}' run {idx}: "
+                        f"ml_direct_detections={run['ml_direct_detections']} != "
+                        f"dashboard_malicious_count({run['dashboard_malicious_count']}) - l2_only_blocked({run['l2_only_blocked']})"
+                    )
+
+        per_scenario = mode_data.get("per_scenario")
+        if not isinstance(per_scenario, dict) or not per_scenario:
+            errors.append(f"demo_results_summary.json '{mode}' missing non-empty 'per_scenario' dict")
+        else:
+            for scen_name, scen_data in per_scenario.items():
+                if not isinstance(scen_data, dict):
+                    errors.append(
+                        f"demo_results_summary.json '{mode}' per_scenario['{scen_name}'] is not a dict"
+                    )
+                    continue
+                for key in ("mean_ml_direct_detections", "ml_direct_rate_pct"):
+                    if key not in scen_data or scen_data[key] is None:
+                        errors.append(
+                            f"demo_results_summary.json '{mode}' per_scenario['{scen_name}'] missing '{key}'"
+                        )
 
     return errors
 
@@ -399,8 +472,12 @@ def verify_docx(base_dir: str) -> List[str]:
         "Hybrid-L2",
         "90,87%",
         "99,5554",
+        "OrdinalEncoder",
+        "21/28",
+        "in-sample",
     ]
     errors.extend(_assert_all_present(full_text, canonical_docx, "DOCX"))
+    errors.extend(_assert_any_groups_present(full_text, [("IP-Blacklist", "IP-blacklist")], "DOCX"))
 
     banned_docx = [
         "15,85s",
@@ -411,6 +488,7 @@ def verify_docx(base_dir: str) -> List[str]:
         "0,5296",
         "1.598",
         "Zero-out",
+        "LabelEncoder",
     ]
     for hit in _find_banned_tokens(full_text, banned_docx):
         errors.append(f"[Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx] {hit}")
@@ -462,8 +540,11 @@ def verify_pptx(base_dir: str) -> List[str]:
         "0,08%",
         "Hybrid-L2",
         "90,87%",
+        "OrdinalEncoder",
+        "21/28",
     ]
     errors.extend(_assert_all_present(pptx_text, canonical_pptx, "PPTX"))
+    errors.extend(_assert_any_groups_present(pptx_text, [("IP-Blacklist", "IP-blacklist")], "PPTX"))
 
     banned_pptx = [
         "683.556",
@@ -472,6 +553,7 @@ def verify_pptx(base_dir: str) -> List[str]:
         "0,12%",
         "19,83",
         "15,85",
+        "LabelEncoder",
     ]
     regex_banned_pptx = [("756", r"(?<!\d)756(?!\d)")]
     for hit in _find_banned_tokens(pptx_text, banned_pptx, regex_banned_pptx):
@@ -481,18 +563,22 @@ def verify_pptx(base_dir: str) -> List[str]:
 
 
 def verify_pdfs(base_dir: str) -> List[str]:
-    """Verify exported report and slide PDFs exist and exceed 50 KB."""
+    """Verify exported report and slide PDFs exist, exceed 50 KB, and match expected page counts."""
     errors: List[str] = []
     min_bytes = 50 * 1024
-    for pdf_name in (
-        "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf",
-        "Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf",
-    ):
+    expected_pages = {
+        "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf": 50,
+        "Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf": 14,
+    }
+    for pdf_name, exp_pages in expected_pages.items():
         pdf_path = os.path.join(base_dir, pdf_name)
         _require_file(pdf_path, pdf_name)
         size = os.path.getsize(pdf_path)
         if size <= min_bytes:
             errors.append(f"[{pdf_name}] size={size} bytes, expected > {min_bytes} bytes (50 KB)")
+        page_count = len(PdfReader(pdf_path).pages)
+        if page_count != exp_pages:
+            errors.append(f"[{pdf_name}] page_count={page_count}, expected {exp_pages}")
     return errors
 
 
@@ -539,11 +625,13 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
             ("0.08%", "0,08%"),
             ("97.95%", "97,95%"),
             ("Hybrid-L2",),
+            ("21/28",),
         ],
         "HUONG_DAN_DEMO_VA_BAO_VE.md": [
             ("20.30", "20,30"),
             ("99.99", "99,99"),
             ("Hybrid-L2",),
+            ("21/28",),
         ],
         "AUDIT_CHECKLIST.md": [
             ("20.30", "20,30"),
@@ -555,11 +643,21 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
             ("97.95%", "97,95%"),
             ("99.5554", "99,5554", "99.56%"),
             ("LOSO",),
+            ("21/28",),
+            ("ROC-AUC = 0.00004",),
+            ("-19.69",),
         ],
         os.path.join("figures_slide", "MANIFEST.md"): [
             ("20.30", "20,30"),
             ("0.08%", "0,08%"),
             ("Hybrid-L2",),
+            ("21/28",),
+        ],
+    }
+
+    per_file_regex_banned: dict[str, Sequence[Tuple[str, str]]] = {
+        "HUONG_DAN_DEMO_VA_BAO_VE.md": [
+            ("co y de lot / cố ý để lọt", r"(?i)(?:co y de lot|cố ý để lọt)"),
         ],
     }
 
@@ -571,12 +669,10 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
             content = f.read()
         combined_md_parts.append(content)
 
-        for hit in _find_banned_tokens(content, banned_md):
+        for hit in _find_banned_tokens(content, banned_md, per_file_regex_banned.get(rel_path, ())):
             errors.append(f"[{rel_path}] {hit}")
 
-        for alternatives in per_file_canonical.get(rel_path, ()):
-            if not any(alt in content for alt in alternatives):
-                errors.append(f"[{rel_path}] missing canonical marker (expected one of {alternatives})")
+        errors.extend(_assert_any_groups_present(content, per_file_canonical.get(rel_path, ()), rel_path))
 
     combined_md = "\n".join(combined_md_parts)
     global_md_markers: Sequence[Tuple[str, ...]] = [
@@ -587,9 +683,7 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
         ("90.87%", "90,87%"),
         ("Hybrid-L2",),
     ]
-    for alternatives in global_md_markers:
-        if not any(alt in combined_md for alt in alternatives):
-            errors.append(f"[Markdown Docs] missing global canonical marker (expected one of {alternatives})")
+    errors.extend(_assert_any_groups_present(combined_md, global_md_markers, "Markdown Docs"))
 
     return errors
 
@@ -624,7 +718,7 @@ def verify_all(check_git_clean: bool = False) -> bool:
         ("2. Joblib bundles", lambda: verify_bundles(base_dir)),
         ("3. DOCX binary & XML", lambda: verify_docx(base_dir)),
         ("4. PPTX binary & text", lambda: verify_pptx(base_dir)),
-        ("5. Exported PDFs (>50 KB)", lambda: verify_pdfs(base_dir)),
+        ("5. Exported PDFs (>50 KB & page counts)", lambda: verify_pdfs(base_dir)),
         ("6. Markdown docs & Guardian server", lambda: verify_markdown_and_server(base_dir)),
     ]
     if check_git_clean:

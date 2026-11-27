@@ -670,16 +670,16 @@ def build_presentation():
     # Right: Kết quả 5 kịch bản thử nghiệm
     add_card(s11, Inches(7.2), Inches(1.35), Inches(5.533), Inches(4.55), "Nhật ký Kiểm thử 5 Kịch bản (32 Luồng/Vòng)")
     pts_s11 = [
-        ("1. Lưu lượng Hợp lệ (Normal)", "4 luồng cảm biến MQTT (1883) & HTTP -> AI: Benign -> ALLOW (0/4 False Positive ở cả 2 chế độ)."),
-        ("2. Mirai Horizontal Port Scan", "8 luồng SYN tới các cổng 23, 2323, 80, 5555... (S0) -> AI: Malicious -> BLOCK 8/8 (100%)."),
-        ("3. Telnet Brute-force Dictionary", "6 luồng thử mật khẩu (root:vizxv, admin:admin) cổng 2323 -> BLOCK 6/6 (100%) + Blacklist IP."),
-        ("4. Torii C&C Beaconing (4 luồng)", "ML-Only chặn 3/4 (75%, lọt 1 luồng C&C ẩn); bật Hybrid-L2 nâng tỷ lệ chặn lên 4/4 (100%)."),
-        ("5. Hajime SYN Flood DDoS", "10 luồng bão gói tin gây quá tải -> AI: Malicious + Multiclass phân lớp DDoS -> BLOCK 10/10 (100%)."),
-        ("Hiệu năng thực tế đo được", "ML-Only: 27/28 (96,4%); Hybrid-L2: 28/28 (100%). AI Guardian EMA ~0,34 ms; HTTP E2E mean 8,53 ms (P95 24,12 ms).")
+        ("1. Lưu lượng Hợp lệ (Normal)", "4 luồng cảm biến MQTT (1883) & HTTP -> AI: Benign -> ALLOW (0/4 False Positive ở cả 3 tầng đánh giá)."),
+        ("2. Mirai Horizontal Port Scan (8 luồng)", "ML trực tiếp: 4/8 (50,0%); ML + IP-Blacklist (không L2): chặn 8/8 (100,0%, +4 luồng qua khóa IP); Hybrid-L2: 8/8."),
+        ("3. Telnet Brute-force & 5. Hajime DDoS", "Telnet Brute-force: ML trực tiếp 6/6 (100,0%); Hajime DDoS: ML trực tiếp 10/10 (100,0%) + Multiclass phân lớp DDoS."),
+        ("4. Torii C&C Beaconing (4 luồng)", "ML trực tiếp: 1/4 (25,0%, cổng 6667); ML + IP-Blacklist: 3/4 (75,0%, +2 IP-Blacklist); Hybrid-L2: 4/4 (100,0%, +1 L2 cổng 4444)."),
+        ("Tổng hợp 3 tầng & Độ trễ thực tế", "ML trực tiếp: 21/28 (75,0%); ML + IP-Blacklist (không L2): 27/28 (96,4%); Hybrid-L2: 28/28 (100,0%). Guardian EMA 0,56–0,63 ms (0,33–0,63 ms); HTTP E2E mean 9,72 ms (P95 26,67 ms)."),
+        ("Minh bạch profile Torii demo", "Mức hệ thống tăng 24/28 -> 27/28 không retrain ML do sửa kịch bản Torii giả lập sang hành vi thực tế (SF, ShADadFf, phiên dài); năng lực OOD thật đo trên Torii Raw là 11/30 (Overlap) và 0/30 (Strict OOD).")
     ]
-    add_bullet_points(s11, Inches(7.4), Inches(1.85), Inches(5.133), Inches(3.9), pts_s11, font_size=Pt(9.0), space_after=Pt(4))
+    add_bullet_points(s11, Inches(7.38), Inches(1.80), Inches(5.18), Inches(4.02), pts_s11, font_size=Pt(8.5), space_after=Pt(3))
 
-    add_takeaway_card(s11, "Kiểm thử 3 vòng reset sạch cho thấy ML-Only chặn 27/28 luồng độc hại (96,4%, lọt 1 luồng Torii C&C tinh vi), và phòng tuyến Hybrid-L2 bắt trọn 28/28 (100,0%) với 0 cảnh báo giả.")
+    add_takeaway_card(s11, "Qua 3 vòng reset sạch: ML trực tiếp (LightGBM) bắt 21/28 (75,0%), kết hợp IP-Blacklist đạt 27/28 (96,4%), và Hybrid-L2 đạt 28/28 (100,0%) với 0/4 FP; mã hóa bằng OrdinalEncoder, độ trễ E2E mean 9,72 ms (P95 26,67 ms).")
 
     # =========================================================================
     # SLIDE 12: CHƯƠNG 3 (KỊCH BẢN TRIỂN KHAI 1 LAPTOP / 2 LAPTOP)
@@ -726,8 +726,8 @@ def build_presentation():
     pts_s13_left = [
         ("Khai phá 100% dữ liệu IoT-23", "Xử lý trọn vẹn 5.696.295 bản ghi bằng quy trình Stratified 80/20 chuẩn quốc tế, bảo đảm không rò rỉ dữ liệu."),
         ("Tối ưu hóa thành công LightGBM", "Đạt Accuracy 99,99%, F1 99,9955%, ROC-AUC 0,999992, PR-AUC 0,999999, FPR chỉ 0,08% (81/99.592) trên 1,14 triệu dòng test; Multiclass 6 lớp đạt Macro F1 = 97,95%."),
-        ("Thời gian xử lý siêu tốc", "Huấn luyện chỉ 20,30s; batch 0,00134 ms/luồng; đơn luồng C++ Booster ~0,12 ms; HTTP E2E mean 8,53 ms."),
-        ("Hệ sinh thái Demo 3 bên bảo mật", "Tích hợp IPS Auto-Block + Hybrid-L2, phân loại Multiclass thời gian thực, xác thực X-SOC-Token và chống XSS."),
+        ("Thời gian xử lý siêu tốc", "Huấn luyện chỉ 20,30s; batch 0,00134 ms/luồng; đơn luồng C++ Booster ~0,12 ms; Guardian EMA 0,56–0,63 ms; HTTP E2E mean 9,72 ms (P95 26,67 ms)."),
+        ("Hệ sinh thái Demo 3 bên bảo mật", "ML trực tiếp 21/28 (75,0%), ML + IP-Blacklist 27/28 (96,4%), Hybrid-L2 28/28 (100,0%, 0/4 FP), phân loại Multiclass, X-SOC-Token & chống XSS."),
         ("Bộ hồ sơ học thuật hoàn chỉnh", "Báo cáo Word chuẩn 27 hình vẽ 300 DPI (cùng SHAP & 4-Scenario LOSO OOD), slide 16:9 đồng bộ, mã nguồn mở GitHub.")
     ]
     add_bullet_points(s13, Inches(0.8), Inches(1.85), Inches(5.5), Inches(3.9), pts_s13_left, font_size=Pt(10), space_after=Pt(6))

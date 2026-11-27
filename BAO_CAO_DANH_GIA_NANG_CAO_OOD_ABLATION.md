@@ -133,6 +133,13 @@ Thay vì thay giá trị bằng `0` lúc suy luận, mỗi kịch bản Ablation
 | **`Deployed_Bundle_on_Torii_Raw`** *(Overlap 28/30)* | 4,557,036 | 30 / 6,465 | 99.71% | 100.00% | **36.67%** (`11/30`) | **53.66%** | 1.0000 | **1.0000** | 0.00% | 63.33% |
 | **`Strict_OOD_on_Torii_Raw`** *(Zero Torii)* | 4,551,801 | 30 / 6,465 | 99.54% | 0.00% | **0.00%** (`0/30`) | **0.00%** | 0.9998 | **0.9432** | 0.00% | 100.00% |
 
+#### Giải phẫu Thực nghiệm Hiện tượng `LOSO_Hakai` (`ROC-AUC = 0.00004`, `FNR = 100.00%`)
+Để lý giải cơ chế khiến `LOSO_Hakai` đạt `ROC-AUC = 0.00004` (`PR-AUC = 0.0202`, `FNR = 100.00%`) — thấp hơn cả ngưỡng ngẫu nhiên `0.5` — nhóm đã kiểm tra trực tiếp phân phối dữ liệu đầu vào, phân phối xác suất `P(mal)` và giá trị Signed TreeSHAP của fold `LOSO_Hakai`:
+- **Tính đồng nhất tuyệt đối về cổng và kích thước gói của Hakai:** Toàn bộ `1,601 / 1,601 (100.00%)` luồng Hakai độc hại trong `test_set.csv` đều nhắm duy nhất cổng `id.resp_p = 50` (`proto = tcp`, `conn_state = S0`, `history = S`, `orig_ip_bytes = 60` trên `1,196` mẫu hoặc `180` trên `405` mẫu, `orig_pkts = 1` trên `1,196` mẫu hoặc `3` trên `405` mẫu).
+- **Không do `unknown (-1)` mà do nghịch đảo nhãn tại cổng `50`:** Tỷ lệ category `unknown (-1)` là `0.00%` ở cả `proto`, `conn_state`, `history` và `0.00%` cổng `id.resp_p` chưa xuất hiện trong fold train; tuy nhiên trong `fold_tr` (`4,548,655` dòng), cổng `id.resp_p = 50` chỉ xuất hiện `5` lần và **`0/5 (0.00%)` mang nhãn Malicious (`100%` Benign)**.
+- **Phân phối xác suất `P(mal)` tách biệt hoàn toàn về phía âm:** `1,601 / 1,601 (100%)` luồng Hakai rơi trọn vào bin `[0, 1e-5)` (toàn bộ phân vị từ min đến max đều `< 1e-5`), trong khi trên Benign Hold-out (`N = 50,000`) chỉ có `4/50,000` mẫu rơi vào `[0, 1e-5)` (`39,146` mẫu trong `[1e-5, 1e-4)`, `9,328` mẫu trong `[1e-4, 1e-3)`, `1,187` mẫu trong `[1e-3, 1e-2)`, trung vị = `0.000036`).
+- **Định lượng bằng Signed TreeSHAP (`base_value = +9.6777`):** Trung bình đóng góp SHAP trên tập Hakai cho thấy `id.resp_p = -19.6929` và `orig_ip_bytes = -5.1986` kéo xác suất dự đoán của Hakai xuống thấp hơn **99.996%** tập Benign, trực tiếp giải thích kết quả `ROC-AUC = 0.00004`, `PR-AUC = 0.0202`, `FNR = 100.00%`.
+
 ### 4.3. Phân tích Bản chất Hiện tượng OOD và Vai trò của Hybrid-L2:
 1. **Sự phân hóa giữa họ đồng dạng và họ hoàn toàn mới:**
    - Với `LOSO_Muhstik`, các hành vi quét/lây nhiễm có độ tương đồng cấu trúc cao với Mirai/Hajime nên ngay cả khi loại bỏ hoàn toàn Muhstik khỏi Train, mô hình vẫn khái quát hóa đạt `F1 = 91.19%` (`Recall = 84.70%`, `PR-AUC = 0.9480`).
@@ -142,7 +149,11 @@ Thay vì thay giá trị bằng `0` lúc suy luận, mỗi kịch bản Ablation
    - Đồng thời, kết quả `Deployed_Bundle_on_Torii_Raw` (`Recall = 11/30 = 36.67%`, `F1 = 53.66%`) được công bố minh bạch kèm ghi chú **OOD Overlap Limitation** (`28/30` mẫu Torii có mặt trong `train_set.csv` do Stratified 80/20).
 3. **Luận cứ khoa học bảo vệ kiến trúc Phòng thủ Đa tầng (Hybrid ML + L2 Heuristic):**
    - Việc công bố trung thực giới hạn OOD là đóng góp học thuật cốt lõi, chứng minh **Supervised ML đơn lẻ không đủ để bắt Zero-Day C&C**.
-   - Trong hệ thống triển khai thực tế (`ai_nids_guardian_server.py`), tầng **ML-Only** chặn `27/28 (96.4%)` luồng tấn công demo (Torii `3/4 = 75.0%`), và khi bật tầng **Hybrid-L2** (giám sát cổng C&C `4444, 6667, 8443` và luật Sliding Window `>= 5` cổng khác nhau trong `60s`), tỷ lệ phát hiện đạt **28/28 (100.0%)** với **0/4 (0.0%) False Positive**.
+   - Trong hệ thống triển khai thực tế (`ai_nids_guardian_server.py`, số liệu `demo_results_summary.json`):
+     * **ML trực tiếp (LightGBM, `pred==1`):** Phát hiện `21/28 (75.0%)` luồng độc hại (`Benign 0/4 = 0.0% FP`, `Mirai Scan 4/8 = 50.0%`, `Telnet Brute-Force 6/6 = 100.0%`, `Torii C&C 1/4 = 25.0%` tại cổng `6667`, `Hajime DDoS 10/10 = 100.0%`).
+     * **Hệ thống (`ML + IP-Blacklist`, không L2):** Chặn `27/28 (96.4%)` (`21` luồng bắt trực tiếp bởi ML + `6` luồng bị chặn thêm qua cổng khóa IP-Blacklist gồm `4` Mirai + `2` Torii sau luồng đầu tiên; `Benign 0/4 = 0.0% FP`).
+     * **Hệ thống Hybrid-L2:** Chặn **`28/28 (100.0%)`** (`21` ML + `1` L2-only trên luồng Torii cổng `4444` đầu tiên + `6` IP-Blacklist; `Torii 4/4 = 100.0%`, `Benign 0/4 = 0.0% FP`). Độ trễ Guardian AI EMA `0.56–0.63 ms` (dao động `0.33–0.63 ms`), HTTP E2E `/api/inspect_flow` mean `9.72 ms` (`P95 = 26.67 ms`).
+     * *Công bố minh bạch về profile Torii demo:* Việc mức hệ thống không L2 tăng từ `24/28 -> 27/28` khi KHÔNG retrain hoàn toàn là do sửa kịch bản Torii giả lập sang hành vi thực tế (`SF`, `ShADadFf`, phiên dài thay cho `S0`/1-gói mâu thuẫn), không phải mô hình ML tự mạnh lên; năng lực khoa học thật trên Torii vẫn đo qua OOD (`11/30` Deployed Overlap, `0/30` Strict OOD).
 
 *File dữ liệu chi tiết:* `ood_evaluation_results.csv`
 *Biểu đồ đối sánh:* `report_assets/fig23_loso_ood_matrix.png`, `report_assets/figure_ood_pr_roc_curve.png`, `figures_slide/ood_results.png`
