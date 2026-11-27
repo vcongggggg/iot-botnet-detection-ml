@@ -341,8 +341,8 @@ def generate_fig22(train_df: pd.DataFrame):
 
     ax1.set_title(
         "ĐƯỜNG CONG ĐÁNH ĐỔI NGƯỠNG TRÊN VALIDATION SPLIT PHÂN TẦNG (100,000 MẪU TRAIN)\n"
-        "(Quét 0.01–0.95 gồm vùng <0.047; ngưỡng 0.50 đạt F1>99.99% và FPR cực thấp)",
-        fontsize=11, fontweight='bold', pad=14, color='#0f172a'
+        "(Quét 0.01–0.95 gồm vùng <0.047; lưu ý: validation split lấy từ train — in-sample với deployed bundle)",
+        fontsize=10.5, fontweight='bold', pad=14, color='#0f172a'
     )
 
     plt.tight_layout()
@@ -353,17 +353,25 @@ def generate_fig22(train_df: pd.DataFrame):
 
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="Generate advanced EDA figures fig17..fig22")
+    parser.add_argument("--only-fig22", action="store_true", help="Only regenerate fig22_threshold_tuning_pr.png")
+    args = parser.parse_args()
+
     print("=" * 84)
-    print(" BẮT ĐẦU TÁI SINH 6 BIỂU ĐỒ EDA CHUYÊN SÂU (fig17..fig22) CHUẨN PHÂN TẦNG / TOÀN TẬP")
+    print(" BẮT ĐẦU TÁI SINH BIỂU ĐỒ EDA CHUYÊN SÂU (fig17..fig22) CHUẨN PHÂN TẦNG / TOÀN TẬP")
     print("=" * 84)
     train_df_full = pd.read_csv(TRAIN_CSV, low_memory=False)
-    test_df_full = pd.read_csv(TEST_CSV, low_memory=False)
-    generate_fig17(train_df_full)
-    generate_fig18(test_df_full)
-    generate_fig19(train_df_full)
-    generate_fig20(train_df_full)
-    generate_fig21(train_df_full, test_df_full)
-    generate_fig22(train_df_full)
+    if args.only_fig22:
+        generate_fig22(train_df_full)
+    else:
+        test_df_full = pd.read_csv(TEST_CSV, low_memory=False)
+        generate_fig17(train_df_full)
+        generate_fig18(test_df_full)
+        generate_fig19(train_df_full)
+        generate_fig20(train_df_full)
+        generate_fig21(train_df_full, test_df_full)
+        generate_fig22(train_df_full)
     print("=" * 84)
-    print(" HOÀN THÀNH 100% 6 BIỂU ĐỒ EDA NÂNG CẤP TRONG report_assets/!")
+    print(" HOÀN THÀNH BIỂU ĐỒ EDA NÂNG CẤP TRONG report_assets/!")
     print("=" * 84)

@@ -155,6 +155,14 @@ def run_mode_suite(mode_name: str, l2_enabled: bool, n_runs: int = 3):
     print("=" * 78)
     set_hybrid_l2(l2_enabled)
 
+    scenario_by_src_ip = {
+        "192.168.1.20 (SmartHome-User)": "Benign SmartHome Traffic",
+        "192.168.1.105 (Attacker-Mirai)": "Mirai Port Scan (S0)",
+        "192.168.1.106 (Attacker-Brute)": "Credential Brute-Force",
+        "192.168.1.107 (Infected-Torii)": "Torii C&C Reverse Shell",
+        "192.168.1.108 (Attacker-DDoS)": "Hajime DDoS SYN Flood",
+    }
+
     rows = []
     per_run_malicious = []
     for run_idx in range(1, n_runs + 1):
@@ -167,22 +175,76 @@ def run_mode_suite(mode_name: str, l2_enabled: bool, n_runs: int = 3):
         assert res.returncode == 0, f"Attacker auto-demo failed: {res.stderr}"
         sc_stats = parse_scenario_results_from_output(res.stdout)
         stats_api = requests.get(f"{GUARDIAN_BASE}/api/stats", timeout=3).json()
+        flow_logs = stats_api.get("flow_logs", [])
+
+        # Đếm chính xác ML-direct detection & action từ /api/stats flow_logs theo từng kịch bản
+        logs_by_sc = {v: [] for v in scenario_by_src_ip.values()}
+        for f in flow_logs:
+            sc_label = scenario_by_src_ip.get(f.get("src_ip"))
+            if sc_label is not None:
+                logs_by_sc[sc_label].append(f)
+
+        for sc_name, sc_flows in logs_by_sc.items():
+            assert sc_name in sc_stats and len(sc_flows) == sc_stats[sc_name]["total"], (
+                f"Mismatch flow count for {sc_name}: flow_logs={len(sc_flows)} vs stdout={sc_stats.get(sc_name)}"
+            )
+            sc_ml_direct = sum(1 for f in sc_flows if f.get("ml_only_pred") == "Malicious")
+            sc_blocked = sum(1 for f in sc_flows if f.get("action") == "BLOCK")
+            sc_stats[sc_name]["ml_direct"] = sc_ml_direct
+            assert sc_blocked == sc_stats[sc_name]["blocked"], (
+                f"Mismatch blocked count for {sc_name}: {sc_blocked} vs {sc_stats[sc_name]['blocked']}"
+            )
 
         mal_total = sum(v["total"] for k, v in sc_stats.items() if not k.startswith("Benign"))
         mal_blk = sum(v["blocked"] for k, v in sc_stats.items() if not k.startswith("Benign"))
+        mal_ml_direct = sum(v["ml_direct"] for k, v in sc_stats.items() if not k.startswith("Benign"))
         ben_blk = sc_stats.get("Benign SmartHome Traffic", {}).get("blocked", 0)
+        ben_ml_fp = sc_stats.get("Benign SmartHome Traffic", {}).get("ml_direct", 0)
         ben_tot = sc_stats.get("Benign SmartHome Traffic", {}).get("total", 0)
-        per_run_malicious.append({"run": run_idx, "blocked": mal_blk, "total": mal_total, "benign_blocked": ben_blk})
-        print(f"  [{mode_name} Run #{run_idx}] Malicious Blocked: {mal_blk}/{mal_total} ({mal_blk/mal_total*100:.1f}%) | Benign Blocked: {ben_blk}/{ben_tot} | EMA AI Latency: {stats_api.get('avg_inference_ms')} ms")
+
+        l2_only_blk = int(stats_api.get("hybrid_l2_blocked", 0))
+        dash_mal_count = int(stats_api.get("malicious_count", 0))
+        dash_blk_reqs = int(stats_api.get("blocked_requests", 0))
+        gate_reblocked = mal_blk - mal_ml_direct - l2_only_blk
+
+        # Đối khớp tuyệt đối với bộ đếm của Guardian Dashboard: malicious_count = #{pred==1} + l2_only_blocked
+        all_flow_ml_direct = sum(1 for f in flow_logs if f.get("ml_only_pred") == "Malicious")
+        assert all_flow_ml_direct == dash_mal_count - l2_only_blk, (
+            f"ML-direct mismatch: flow_logs={all_flow_ml_direct} vs malicious_count({dash_mal_count})-l2_only({l2_only_blk})"
+        )
+        assert mal_ml_direct == all_flow_ml_direct and ben_ml_fp == 0, (
+            f"Unexpected ML-direct count: mal={mal_ml_direct}, all={all_flow_ml_direct}, ben_fp={ben_ml_fp}"
+        )
+
+        per_run_malicious.append({
+            "run": run_idx,
+            "blocked": mal_blk,
+            "total": mal_total,
+            "benign_blocked": ben_blk,
+            "ml_direct_detections": mal_ml_direct,
+            "ml_direct_total": mal_total,
+            "l2_only_blocked": l2_only_blk,
+            "gate_reblocked": gate_reblocked,
+            "dashboard_malicious_count": dash_mal_count,
+            "dashboard_blocked_requests": dash_blk_reqs,
+            "benign_ml_direct_fp": ben_ml_fp,
+        })
+        print(
+            f"  [{mode_name} Run #{run_idx}] ML Direct: {mal_ml_direct}/{mal_total} ({mal_ml_direct/mal_total*100:.1f}%) | "
+            f"System Blocked: {mal_blk}/{mal_total} ({mal_blk/mal_total*100:.1f}%) [L2-only={l2_only_blk}, Gate-reblock={gate_reblocked}] | "
+            f"Benign Blocked: {ben_blk}/{ben_tot} | EMA AI Latency: {stats_api.get('avg_inference_ms')} ms"
+        )
 
         for sc_name, sc_data in sc_stats.items():
             tot = sc_data["total"]
             blk = sc_data["blocked"]
+            mld = sc_data["ml_direct"]
             rows.append({
                 "Mode": mode_name,
                 "Run": run_idx,
                 "Scenario": sc_name,
                 "Total_Flows": tot,
+                "ML_Direct_Flows": mld,
                 "Blocked_Flows": blk,
                 "Block_Rate_Pct": (blk / tot * 100.0) if tot > 0 else 0.0
             })
@@ -239,71 +301,94 @@ def run_demo_and_capture():
             "Torii C&C Reverse Shell",
             "Hajime DDoS SYN Flood"
         ]
-        g_ml = df_ml.groupby("Scenario").agg({"Total_Flows": "first", "Blocked_Flows": "mean"}).reindex(scenarios_ordered)
-        g_l2 = df_l2.groupby("Scenario").agg({"Total_Flows": "first", "Blocked_Flows": "mean"}).reindex(scenarios_ordered)
+        g_ml = df_ml.groupby("Scenario").agg({"Total_Flows": "first", "ML_Direct_Flows": "mean", "Blocked_Flows": "mean"}).reindex(scenarios_ordered)
+        g_l2 = df_l2.groupby("Scenario").agg({"Total_Flows": "first", "ML_Direct_Flows": "mean", "Blocked_Flows": "mean"}).reindex(scenarios_ordered)
 
         demo_fig = os.path.join(SLIDE_FIG_DIR, "demo_scenarios.png")
-        plt.figure(figsize=(12, 6.4), dpi=300)
+        plt.figure(figsize=(12.2, 6.8), dpi=300)
         plt.style.use('default')
         ax = plt.gca()
         ax.set_facecolor('white')
         plt.grid(axis='x', linestyle='--', alpha=0.3, color='#94a3b8')
 
         y = np.arange(len(scenarios_ordered))
-        h = 0.36
+        h = 0.25
+        mld_rates = (g_ml["ML_Direct_Flows"] / g_ml["Total_Flows"] * 100.0).values
         ml_rates = (g_ml["Blocked_Flows"] / g_ml["Total_Flows"] * 100.0).values
         l2_rates = (g_l2["Blocked_Flows"] / g_l2["Total_Flows"] * 100.0).values
 
-        bars_ml = plt.barh(y - h / 2, ml_rates, height=h, color='#38bdf8', edgecolor='#0369a1', label='ML-Only (Pure LightGBM)')
-        bars_l2 = plt.barh(y + h / 2, l2_rates, height=h, color='#1e3a8a', edgecolor='#0f172a', label='Hybrid ML + L2 Heuristic')
+        plt.barh(y - h, mld_rates, height=h, color='#64748b', edgecolor='#334155', label='LightGBM Trực tiếp (ML Direct)')
+        plt.barh(y, ml_rates, height=h, color='#38bdf8', edgecolor='#0369a1', label='ML + IP-Blacklist (không L2)')
+        plt.barh(y + h, l2_rates, height=h, color='#1e3a8a', edgecolor='#0f172a', label='Hybrid ML + L2 Heuristic')
 
         plt.yticks(y, scenarios_ordered, fontsize=10.5, fontweight='bold', color='#1e293b')
-        plt.xlabel('Tỷ lệ Chặn (% Blocked Flows — Trung bình 3 vòng reset sạch Blacklist)', fontsize=11, fontweight='bold', labelpad=10)
-        plt.xlim(0, 134)
+        plt.xlabel('Tỷ lệ Phát hiện / Chặn (% Flows — Trung bình 3 vòng reset sạch Blacklist)', fontsize=10.8, fontweight='bold', labelpad=10)
+        plt.xlim(0, 105)
         plt.title(
-            'ĐỐI SÁNH DIỄN TẬP LIVE DEMO 3 BÊN: ML-ONLY VS HYBRID-L2 (RESET BLACKLIST MỖI VÒNG)\n'
-            '(Benign giữ 0.0% báo động giả; Hybrid-L2 bổ sung khóa 100% các kênh ẩn Torii C&C)',
-            fontsize=11.8, fontweight='bold', color='#0f172a', pad=14
+            'ĐỐI SÁNH DIỄN TẬP LIVE DEMO 3 BÊN: ML TRỰC TIẾP VS ML + IP-BLACKLIST VS HYBRID-L2\n'
+            '(Benign giữ 0.0% báo động giả; IP-Blacklist + Hybrid-L2 bù đắp phần ML trực tiếp bỏ sót)',
+            fontsize=11.5, fontweight='bold', color='#0f172a', pad=14
         )
         plt.gca().invert_yaxis()
-        plt.legend(loc='lower right', fontsize=10, frameon=True)
+        ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.14), ncol=3, fontsize=9.8, frameon=True)
+
+        def _fmt_cnt(v, tot):
+            return f"{int(round(v))}/{tot}" if abs(v - round(v)) < 1e-6 else f"{v:.2f}/{tot}"
 
         for idx, sc in enumerate(scenarios_ordered):
             tot = int(g_ml.loc[sc, "Total_Flows"])
-            b_ml = float(g_ml.loc[sc, "Blocked_Flows"])
-            b_l2 = float(g_l2.loc[sc, "Blocked_Flows"])
-            r_ml = ml_rates[idx]
-            r_l2 = l2_rates[idx]
-            fmt_ml = f"{int(round(b_ml))}/{tot}" if abs(b_ml - round(b_ml)) < 1e-6 else f"{b_ml:.2f}/{tot}"
-            fmt_l2 = f"{int(round(b_l2))}/{tot}" if abs(b_l2 - round(b_l2)) < 1e-6 else f"{b_l2:.2f}/{tot}"
-            plt.text(r_ml + 1.2, y[idx] - h / 2, f"{fmt_ml} ({r_ml:.1f}%)", va='center', fontsize=8.8, fontweight='bold', color='#0369a1')
-            plt.text(r_l2 + 1.2, y[idx] + h / 2, f"{fmt_l2} ({r_l2:.1f}%)", va='center', fontsize=8.8, fontweight='bold', color='#1e3a8a')
+            series = [
+                (y[idx] - h, float(g_ml.loc[sc, "ML_Direct_Flows"]), mld_rates[idx], '#334155'),
+                (y[idx], float(g_ml.loc[sc, "Blocked_Flows"]), ml_rates[idx], '#0369a1'),
+                (y[idx] + h, float(g_l2.loc[sc, "Blocked_Flows"]), l2_rates[idx], '#1e3a8a'),
+            ]
+            for ypos, val_cnt, rate, txt_color in series:
+                lbl = f"{_fmt_cnt(val_cnt, tot)} ({rate:.1f}%)"
+                if rate >= 28.0:
+                    plt.text(rate - 1.5, ypos, lbl, va='center', ha='right', fontsize=8.4, fontweight='bold', color='white')
+                else:
+                    plt.text(rate + 1.2, ypos, lbl, va='center', ha='left', fontsize=8.4, fontweight='bold', color=txt_color)
 
         plt.tight_layout()
         plt.savefig(demo_fig, dpi=300, facecolor='white', bbox_inches='tight')
         plt.close()
         print(f"[+] Đã xuất biểu đồ so sánh 2 chế độ vào: {demo_fig}")
 
+        ml_direct_mean = float(np.mean([r["ml_direct_detections"] for r in runs_ml]))
+        l2_ml_direct_mean = float(np.mean([r["ml_direct_detections"] for r in runs_l2]))
+        ml_direct_int = int(round(ml_direct_mean))
+        l2_ml_direct_int = int(round(l2_ml_direct_mean))
+
         # Lưu file JSON tổng hợp đầy đủ số liệu thật
         summary_out = {
             "e2e_http_latency_ms": {"mean": round(e2e_mean_ms, 3), "p95": round(e2e_p95_ms, 3)},
             "ml_only": {
+                "ml_direct_detections": ml_direct_int if abs(ml_direct_mean - ml_direct_int) < 1e-6 else round(ml_direct_mean, 2),
+                "ml_direct_total": 28,
+                "ml_direct_rate_pct": round(ml_direct_mean / 28.0 * 100.0, 2),
                 "runs": runs_ml,
                 "guardian_avg_inference_ms": stats_ml.get("avg_inference_ms"),
                 "per_scenario": {
                     sc: {
                         "total": int(g_ml.loc[sc, "Total_Flows"]),
+                        "mean_ml_direct_detections": float(g_ml.loc[sc, "ML_Direct_Flows"]),
+                        "ml_direct_rate_pct": float(g_ml.loc[sc, "ML_Direct_Flows"] / g_ml.loc[sc, "Total_Flows"] * 100.0),
                         "mean_blocked": float(g_ml.loc[sc, "Blocked_Flows"]),
                         "block_rate_pct": float(g_ml.loc[sc, "Blocked_Flows"] / g_ml.loc[sc, "Total_Flows"] * 100.0)
                     } for sc in scenarios_ordered
                 }
             },
             "hybrid_l2": {
+                "ml_direct_detections": l2_ml_direct_int if abs(l2_ml_direct_mean - l2_ml_direct_int) < 1e-6 else round(l2_ml_direct_mean, 2),
+                "ml_direct_total": 28,
+                "ml_direct_rate_pct": round(l2_ml_direct_mean / 28.0 * 100.0, 2),
                 "runs": runs_l2,
                 "guardian_avg_inference_ms": stats_l2.get("avg_inference_ms"),
                 "per_scenario": {
                     sc: {
                         "total": int(g_l2.loc[sc, "Total_Flows"]),
+                        "mean_ml_direct_detections": float(g_l2.loc[sc, "ML_Direct_Flows"]),
+                        "ml_direct_rate_pct": float(g_l2.loc[sc, "ML_Direct_Flows"] / g_l2.loc[sc, "Total_Flows"] * 100.0),
                         "mean_blocked": float(g_l2.loc[sc, "Blocked_Flows"]),
                         "block_rate_pct": float(g_l2.loc[sc, "Blocked_Flows"] / g_l2.loc[sc, "Total_Flows"] * 100.0)
                     } for sc in scenarios_ordered
