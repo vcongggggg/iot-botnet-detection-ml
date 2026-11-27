@@ -540,6 +540,7 @@ def build_complete_word_report():
         ("JSON", "JavaScript Object Notation", "Định dạng trao đổi dữ liệu có cấu trúc"),
         ("LAN", "Local Area Network", "Mạng cục bộ"),
         ("LightGBM", "Light Gradient Boosting Machine", "Thuật toán học máy tăng cường độ dốc nhẹ"),
+        ("LOSO", "Leave-One-Scenario-Out", "Chiến lược kiểm thử loại bỏ luân phiên từng kịch bản ngoài miền"),
         ("ML", "Machine Learning", "Học máy"),
         ("NIDS", "Network Intrusion Detection System", "Hệ thống phát hiện xâm nhập cấp độ mạng"),
         ("OOD", "Out-of-Distribution", "Kiểm thử ngoài miền phân phối dữ liệu huấn luyện"),
@@ -547,6 +548,7 @@ def build_complete_word_report():
         ("PR-AUC", "Precision-Recall Area Under Curve", "Diện tích dưới đường cong Precision-Recall"),
         ("RCE", "Remote Code Execution", "Lỗ hổng thực thi mã từ xa"),
         ("ROC", "Receiver Operating Characteristic", "Đường cong đặc trưng hoạt động bộ thu"),
+        ("SHAP", "SHapley Additive exPlanations", "Phương pháp giải thích đóng góp đặc trưng dựa trên lý thuyết trò chơi"),
         ("SOC", "Security Operations Center", "Trung tâm giám sát và vận hành an ninh mạng"),
         ("SYN", "Synchronize Sequence Numbers", "Cờ đồng bộ khởi tạo kết nối TCP"),
         ("TCP/UDP", "Transmission Control / User Datagram Protocol", "Giao thức tầng giao vận"),
@@ -558,7 +560,7 @@ def build_complete_word_report():
         doc,
         ["TỪ VIẾT TẮT", "TIẾNG ANH", "TIẾNG VIỆT"],
         abbrev_rows,
-        caption_text="Bảng 0.1: Danh mục 35 từ viết tắt sử dụng trong báo cáo",
+        caption_text="Bảng 0.1: Danh mục 37 từ viết tắt sử dụng trong báo cáo",
         col_widths=[2.8, 6.4, 6.8],
         center_cols={0},
     )
@@ -576,25 +578,34 @@ def build_complete_word_report():
         ("Hình 2.6", "So sánh tải trọng truyền tải (orig_bytes và resp_bytes) giữa Benign và Malicious"),
         ("Hình 2.7", "Phân bố số lượng gói tin gửi từ nguồn (orig_pkts) minh họa quét cổng SYN 1 gói"),
         ("Hình 2.8", "Tỷ lệ phân bố các kịch bản và họ mã độc Botnet IoT trong dữ liệu mẫu"),
-        ("Hình 2.9", "Đối sánh F1-Score và thời gian huấn luyện 5 mô hình ML (từ benchmark_results.csv)"),
-        ("Hình 2.10", "Đối sánh thời gian huấn luyện và thời gian suy luận validation của 5 mô hình ML"),
-        ("Hình 2.11", "Ma trận nhầm lẫn của LightGBM trên 1.139.259 luồng kiểm thử độc lập"),
-        ("Hình 2.12", "Đường cong ROC và chỉ số AUC thực nghiệm của 5 mô hình trên 50.000 mẫu test"),
-        ("Hình 2.13", "Xếp hạng mức độ đóng góp 12 đặc trưng theo Split Count thực tế trong LightGBM"),
-        ("Hình 2.14", "Phân tích bất đối xứng lưu lượng gói tin gửi (orig_pkts) và nhận (resp_pkts)"),
-        ("Hình 2.15", "Tỷ lệ phát hiện (Recall) của mô hình nhị phân hiện hành theo từng họ mã độc"),
-        ("Hình 2.16", "Ma trận nhầm lẫn chuẩn hóa (%) của mô hình Multiclass LightGBM 6 lớp hành vi"),
-        ("Hình 2.17", "Phân tích độ nhạy đặc trưng (Zero-out Ablation Study) trên 1.139.259 luồng test"),
-        ("Hình 2.18", "Đối sánh ROC-AUC và PR-AUC trong kiểm thử ngoài miền (OOD) trên Botnet Torii"),
+        ("Hình 2.9", "Ma trận tương quan Pearson và điểm Mutual Information trên 100.000 mẫu Train phân tầng"),
+        ("Hình 2.10", "Bản đồ nhiệt tỷ lệ độc hại (%) theo cổng đích x conn_state trên toàn bộ Test Set (Benign S0 = 90,87%)"),
+        ("Hình 2.11", "Hồ sơ đặc trưng lưu lượng (median thang symlog) của 6 lớp hành vi trên toàn bộ 4,55M Train"),
+        ("Hình 2.12", "Tỷ lệ giá trị khuyết thiếu ('-') trong Zeek Conn-Log trên 4,55M luồng Train"),
+        ("Hình 2.13", "Ma trận 11 kịch bản (scenario_tag) x 11 nhãn chi tiết (detailed-label) trên 5.696.295 bản ghi"),
+        ("Hình 2.14", "Đường cong đánh đổi ngưỡng quyết định (0,01–0,95) trên 100.000 mẫu Validation phân tầng"),
+        ("Hình 2.15", "Đối sánh F1-Score và thời gian huấn luyện 5 mô hình ML (benchmark_results.csv)"),
+        ("Hình 2.16", "Đối sánh thời gian huấn luyện và thời gian suy luận Full Test Set của 5 mô hình ML"),
+        ("Hình 2.17", "Ma trận nhầm lẫn của LightGBM Canonical trên 1.139.259 luồng kiểm thử độc lập"),
+        ("Hình 2.18", "Đường cong ROC-AUC và PR-AUC của 5 mô hình trên toàn bộ 1.139.259 luồng Test"),
+        ("Hình 2.19", "Xếp hạng mức độ đóng góp 12 đặc trưng theo Split Count thực tế trong LightGBM"),
+        ("Hình 2.20", "Giải thích mức độ ảnh hưởng đặc trưng với Native TreeSHAP trên 10.000 mẫu Test phân tầng"),
+        ("Hình 2.21", "Phân tích bất đối xứng lưu lượng gói tin gửi (orig_pkts) và nhận (resp_pkts)"),
+        ("Hình 2.22", "Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc"),
+        ("Hình 2.23", "Ma trận nhầm lẫn chuẩn hóa của mô hình Multiclass LightGBM 6 lớp hành vi"),
+        ("Hình 2.24", "Đối sánh True Retrain Ablation Study (F1-Score & PR-AUC) trên 1.139.259 luồng Test"),
+        ("Hình 2.25", "Ma trận 4-Scenario Leave-One-Scenario-Out (LOSO) với Fixed 50k Benign Hold-out Pool"),
+        ("Hình 2.26", "Đối sánh ROC-AUC và PR-AUC trên 6.495 luồng Torii thô (Deployed Overlap vs Strict OOD)"),
         ("Hình 3.1", "Ảnh chụp thực tế giao diện Quản trị viên Admin SOC Dashboard (Cổng 5000)"),
-        ("Hình 3.2", "Ảnh chụp thực tế giao diện Kẻ tấn công Red Team Botnet Console (Cổng 9090)"),
-        ("Hình 3.3", "Thống kê tỷ lệ chặn thực tế qua 3 lượt diễn tập 5 kịch bản trên Demo 3 bên"),
+        ("Hình 3.2", "Ảnh chụp thực tế giao diện Thiết bị IoT Nạn nhân Victim Portal (Cổng 8088)"),
+        ("Hình 3.3", "Ảnh chụp thực tế giao diện Kẻ tấn công Red Team Botnet Console (Cổng 9090)"),
+        ("Hình 3.4", "Đối sánh tỷ lệ chặn thực tế ML-Only vs Hybrid-L2 qua 3 lượt reset sạch trên Demo 3 bên"),
     ]
     add_styled_table(
         doc,
         ["SỐ TT", "TIÊU ĐỀ HÌNH ẢNH"],
         fig_list,
-        caption_text="Bảng 0.2: Danh mục 22 hình ảnh và biểu đồ khoa học 300 DPI",
+        caption_text="Bảng 0.2: Danh mục 31 hình ảnh và biểu đồ khoa học 300 DPI",
         col_widths=[2.8, 13.2],
         center_cols={0},
     )
@@ -606,21 +617,23 @@ def build_complete_word_report():
         ("Bảng 1.1", "Đối sánh đặc điểm kỹ thuật và dấu hiệu mạng của 3 họ Botnet: Mirai, Hajime, Torii"),
         ("Bảng 2.1", "Mô tả 21 trường dữ liệu nguyên bản trong Zeek Conn-Log (Stratosphere IoT-23)"),
         ("Bảng 2.2", "Thống kê phân bố nhãn sau chia tách phân tầng Stratified 80/20 (5.696.295 dòng)"),
-        ("Bảng 2.3", "Kết quả đối sánh định lượng 5 thuật toán Machine Learning (benchmark_results.csv)"),
+        ("Bảng 2.3", "Kết quả đối sánh định lượng 5 thuật toán Machine Learning trên Full Test Set (1.139.259 dòng)"),
         ("Bảng 2.4", "Báo cáo phân loại chi tiết của LightGBM trên 1.139.259 luồng Test độc lập"),
-        ("Bảng 2.5", "Bảng xếp hạng chỉ số ROC-AUC thực nghiệm của 5 mô hình trên 50.000 mẫu test"),
-        ("Bảng 2.6", "Tỷ lệ phát hiện (Recall) của mô hình nhị phân theo từng họ mã độc và kịch bản"),
-        ("Bảng 2.7", "Kết quả đánh giá mô hình Multiclass LightGBM phân loại 6 lớp hành vi"),
-        ("Bảng 2.8", "Kết quả phân tích độ nhạy đặc trưng (Zero-out Ablation) trên 1.139.259 luồng test"),
-        ("Bảng 2.9", "Kết quả kiểm thử ngoài miền (Strict OOD) trên Botnet Torii (Capture 20-1 & 21-1)"),
+        ("Bảng 2.5", "Bảng xếp hạng ROC-AUC và PR-AUC thực nghiệm của 5 mô hình trên Full Test Set (1.139.259 dòng)"),
+        ("Bảng 2.6", "Đối sánh mức độ đóng góp 12 đặc trưng theo Split Count và Native TreeSHAP (10.000 mẫu Test)"),
+        ("Bảng 2.7", "Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc và kịch bản"),
+        ("Bảng 2.8", "Kết quả đánh giá mô hình Multiclass LightGBM phân loại 6 lớp hành vi"),
+        ("Bảng 2.9", "Kết quả phân tích độ nhạy đặc trưng bằng True Retrain Ablation trên 1.139.259 luồng Test"),
+        ("Bảng 2.10", "Xếp hạng mức độ quan trọng đặc trưng theo Permutation Importance phân tầng (50.000 mẫu Test)"),
+        ("Bảng 2.11", "Kết quả kiểm thử ngoài miền (4-Scenario LOSO & Torii Raw OOD) với Fixed 50k Benign Pool"),
         ("Bảng 3.1", "Cấu hình cổng dịch vụ và vai trò của 3 phân hệ trong hệ thống giả lập"),
-        ("Bảng 3.2", "Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng qua Trạm gác AI NIDS/IPS"),
+        ("Bảng 3.2", "Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng (ML-Only vs Hybrid-L2)"),
     ]
     add_styled_table(
         doc,
         ["SỐ TT", "TIÊU ĐỀ BẢNG BIỂU"],
         tbl_list,
-        caption_text="Bảng 0.3: Danh mục 12 bảng biểu số liệu và phân tích kỹ thuật",
+        caption_text="Bảng 0.3: Danh mục 14 bảng biểu số liệu và phân tích kỹ thuật",
         col_widths=[2.8, 13.2],
         center_cols={0},
     )
@@ -676,28 +689,29 @@ def build_complete_word_report():
     add_heading_custom(doc, "2. Mục tiêu của đề tài", level=2)
     add_bullet_para(doc, "Phân tích lý thuyết và hành vi mã độc: ", "Làm rõ kiến trúc mạng IoT, bề mặt tấn công phổ biến và giải phẫu vòng đời hoạt động trên nhật ký Zeek Conn-Log của 3 họ Botnet tiêu biểu: Mirai, Hajime và Torii.")
     add_bullet_para(doc, "Xử lý toàn diện dữ liệu lớn chống rò rỉ: ", "Khai thác 100% tập dữ liệu trích xuất từ Stratosphere IoT-23 (5.696.295 bản ghi), áp dụng chia tách phân tầng Stratified 80/20 (4.557.036 dòng Train / 1.139.259 dòng Test độc lập) và loại bỏ hoàn toàn các trường định danh tĩnh gây học vẹt.")
-    add_bullet_para(doc, "Đối sánh đa thuật toán và kiểm chứng nâng cao: ", "Thực nghiệm khách quan 5 thuật toán (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGBM), mở rộng phân loại đa lớp (6 lớp hành vi), phân tích độ nhạy đặc trưng (Ablation Study) và kiểm thử ngoài miền (Strict OOD) trên họ Torii bằng PR-AUC.")
-    add_bullet_para(doc, "Xây dựng hệ thống thực nghiệm 3 bên: ", "Triển khai mô hình giả lập Tấn công - Phòng thủ 3 phân hệ (Red Team Botnet Console cổng 9090, AI NIDS Admin SOC Dashboard cổng 5000, Victim IoT Smart Camera cổng 8088 & Telnet 2323) hỗ trợ diễn tập trực tiếp trên 1 hoặc 2 máy tính qua mạng LAN/Wi-Fi.")
+    add_bullet_para(doc, "Đối sánh đa thuật toán và kiểm chứng nâng cao: ", "Thực nghiệm khách quan 5 thuật toán (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGBM), mở rộng phân loại đa lớp (6 lớp hành vi), giải thích bằng Native TreeSHAP, phân tích độ nhạy (True Retrain Ablation & Permutation Importance) và kiểm thử ngoài miền 4 kịch bản LOSO (Hakai, Muhstik, Mirai-Var, Torii) bằng PR-AUC.")
+    add_bullet_para(doc, "Xây dựng hệ thống thực nghiệm 3 bên: ", "Triển khai mô hình giả lập Tấn công - Phòng thủ 3 phân hệ (Red Team Botnet Console cổng 9090, AI NIDS Admin SOC Dashboard cổng 5000 tích hợp Hybrid-L2 & Multiclass, Victim IoT Smart Camera cổng 8088 & Telnet 2323) hỗ trợ diễn tập trực tiếp trên 1 hoặc 2 máy tính qua mạng LAN/Wi-Fi.")
 
     add_heading_custom(doc, "3. Phạm vi và đối tượng nghiên cứu", level=2)
     add_bullet_para(doc, "Đối tượng nghiên cứu: ", "Siêu dữ liệu luồng mạng (Network Flow Metadata) trích xuất theo chuẩn Zeek conn.log từ bộ dữ liệu quốc tế Stratosphere IoT-23 (Czech Technical University, 2020) cùng lưu lượng mô phỏng các pha Botnet Kill-Chain.")
-    add_bullet_para(doc, "Phạm vi nghiên cứu: ", "Tập trung vào bài toán phát hiện và phân loại xâm nhập tại cổng mạng biên (IoT Gateway NIDS/IPS) đối với 4 nhóm hành vi chính: Horizontal Port Scan, Telnet/SSH Credential Brute-Force, C&C Beaconing và DDoS SYN/UDP Flood. Hệ thống thực nghiệm Chương 3 được thiết kế dưới dạng Simulation Testbed trong môi trường phòng Lab.")
+    add_bullet_para(doc, "Phạm vi nghiên cứu: ", "Tập trung vào bài toán phát hiện và phân loại xâm nhập tại cổng mạng biên (IoT Gateway NIDS/IPS) đối với 4 nhóm hành vi chính: Horizontal Port Scan, Telnet/SSH Credential Brute-Force, C&C Beaconing và DDoS SYN/UDP Flood. Hệ thống thực nghiệm Chương 3 được thiết kế dưới dạng Simulation Testbed trong môi trường phòng Lab, kèm cầu nối live_demo/live_pcap_bridge.py hỗ trợ đọc luồng Zeek conn.log thời gian thực.")
 
     add_heading_custom(doc, "4. Nội dung thực hiện của đề tài", level=2)
     add_body_para(
         doc,
         "Nhóm thực hiện tuần tự 4 khối công việc chính: (1) Hệ thống hóa cơ sở lý thuyết về an ninh IoT, Zeek Conn-Log "
-        "và 5 thuật toán học máy; (2) Thiết kế pipeline tiền xử lý 12 đặc trưng hành vi, huấn luyện và đánh giá 5 mô hình "
-        "trên 5,69 triệu dòng dữ liệu thông qua 2 Jupyter Notebooks và các script chuẩn hóa; (3) Thực hiện kiểm định chuyên sâu "
-        "(Multiclass 6 lớp, Zero-out Ablation, Leave-One-Scenario-Out OOD trên Torii); và (4) Đóng gói mô hình LightGBM "
-        "(iot_nids_bundle.joblib) vào hệ thống phòng vệ 3 bên thời gian thực."
+        "và 5 thuật toán học máy; (2) Thiết kế pipeline tiền xử lý 12 đặc trưng hành vi chống rò rỉ dữ liệu (train_pipeline.py), "
+        "huấn luyện và đánh giá 5 mô hình trên 5.696.295 dòng dữ liệu hợp nhất từ 11 file .labeled (tái lập qua scripts/build_combined_dataset.py); "
+        "(3) Thực hiện kiểm định chuyên sâu (Native TreeSHAP, Multiclass 6 lớp, True Retrain Ablation, Permutation Importance, 4-Scenario LOSO OOD); "
+        "và (4) Đóng gói hai mô hình LightGBM Binary (iot_nids_bundle.joblib) và Multiclass 6 lớp (iot_nids_multiclass_bundle.joblib) "
+        "vào hệ thống phòng vệ 3 bên đa luồng thời gian thực kèm phòng tuyến Hybrid-L2."
     )
 
     add_heading_custom(doc, "5. Bố cục của báo cáo", level=2)
     add_body_para(doc, "Báo cáo gồm 3 chương chính, phần Mở đầu, Kết luận và Tài liệu tham khảo:")
     add_bullet_para(doc, "Chương 1 - Cơ sở lý thuyết: ", "Trình bày tổng quan đề tài, đặc thù bề mặt tấn công IoT, giải phẫu 3 họ Botnet (Mirai, Hajime, Torii), kiến trúc Zeek NIDS và nguyên lý 5 thuật toán học máy cùng bộ chỉ số đánh giá.")
-    add_bullet_para(doc, "Chương 2 - Đề xuất mô hình và thực nghiệm: ", "Mô tả bộ dữ liệu Stratosphere IoT-23, quy trình tiền xử lý 12 đặc trưng chống rò rỉ, kết quả đối sánh 5 mô hình và các phân tích nâng cao (Feature Importance, Multiclass, Ablation, Strict OOD & PR-AUC).")
-    add_bullet_para(doc, "Chương 3 - Xây dựng hệ thống phát hiện và phân loại mã độc Botnet IoT: ", "Trình bày môi trường công nghệ, kiến trúc 3 phân hệ, các chức năng cho Admin/User/Red Team và kết quả kiểm thử thực chiến minh bạch.")
+    add_bullet_para(doc, "Chương 2 - Đề xuất mô hình và thực nghiệm: ", "Mô tả bộ dữ liệu Stratosphere IoT-23, quy trình tiền xử lý 12 đặc trưng chống rò rỉ (Option A), EDA chuyên sâu, kết quả đối sánh 5 mô hình trên Full Test Set và các phân tích nâng cao (SHAP, Multiclass, True Retrain Ablation, Permutation Importance, 4-Scenario LOSO OOD & PR-AUC).")
+    add_bullet_para(doc, "Chương 3 - Xây dựng hệ thống phát hiện và phân loại mã độc Botnet IoT: ", "Trình bày môi trường công nghệ, kiến trúc 3 phân hệ bảo mật (ThreadingHTTPServer, X-SOC-Token, chống XSS, Hybrid-L2, Multiclass), các chức năng cho Admin/User/Red Team và kết quả kiểm thử thực chiến ML-Only vs Hybrid-L2.")
 
     doc.add_page_break()
 
@@ -843,21 +857,21 @@ def build_complete_word_report():
         ("1", "ts", "Float", "Thời điểm khởi tạo phiên (Unix Timestamp)", "Loại bỏ (tránh học vẹt theo mốc thời gian)"),
         ("2", "uid", "String", "Mã định danh duy nhất của phiên trong Zeek", "Loại bỏ (ID ngẫu nhiên không mang hành vi)"),
         ("3", "id.orig_h", "String", "Địa chỉ IP nguồn", "Loại bỏ khi train (tránh phụ thuộc IP phòng Lab)"),
-        ("4", "id.orig_p", "Integer", "Cổng nguồn (Source Port)", "Giữ lại — Đặc trưng số học (Top 2)"),
+        ("4", "id.orig_p", "Integer", "Cổng nguồn (Source Port)", "Giữ lại — Đặc trưng số học (Top 2 Split Count: 281)"),
         ("5", "id.resp_h", "String", "Địa chỉ IP đích", "Loại bỏ khi train (tránh học vẹt IP đích)"),
-        ("6", "id.resp_p", "Integer", "Cổng đích (Destination Port)", "Giữ lại — Đặc trưng số học (Top 1)"),
-        ("7", "proto", "Categorical", "Giao thức tầng giao vận (tcp, udp, icmp)", "Giữ lại — Mã hóa LabelEncoder"),
-        ("8", "service", "Categorical", "Dịch vụ tầng ứng dụng nhận diện được", "Loại bỏ (>90% khuyết '-' trong luồng quét S0)"),
-        ("9", "duration", "Float", "Thời lượng kết nối (giây)", "Giữ lại — Đặc trưng số học"),
+        ("6", "id.resp_p", "Integer", "Cổng đích (Destination Port)", "Giữ lại — Đặc trưng số học (Top 1 Split Count: 1.522 & SHAP: 1,8130)"),
+        ("7", "proto", "Categorical", "Giao thức tầng giao vận (tcp, udp, icmp)", "Giữ lại — Mã hóa OrdinalEncoder(unknown_value=-1) (Top 2 SHAP: 1,7338)"),
+        ("8", "service", "Categorical", "Dịch vụ tầng ứng dụng nhận diện được", "Loại bỏ (>98,8% khuyết '-' trên Benign & 99,8% trên Malicious)"),
+        ("9", "duration", "Float", "Thời lượng kết nối (giây)", "Giữ lại — Đặc trưng số học (Split Count: 207)"),
         ("10", "orig_bytes", "Integer", "Số byte tải trọng gửi từ nguồn", "Giữ lại — Đặc trưng số học"),
         ("11", "resp_bytes", "Integer", "Số byte tải trọng phản hồi từ đích", "Giữ lại — Đặc trưng số học"),
-        ("12", "conn_state", "Categorical", "Trạng thái kết nối Zeek (S0, SF, REJ...)", "Giữ lại — Mã hóa LabelEncoder (Top 5)"),
-        ("13", "local_orig", "Boolean", "Cờ nguồn nội bộ", "Loại bỏ (giá trị rỗng '-')"),
-        ("14", "local_resp", "Boolean", "Cờ đích nội bộ", "Loại bỏ (giá trị rỗng '-')"),
+        ("12", "conn_state", "Categorical", "Trạng thái kết nối Zeek (S0, SF, REJ...)", "Giữ lại — Mã hóa OrdinalEncoder(unknown_value=-1) (Split Count: 217)"),
+        ("13", "local_orig", "Boolean", "Cờ nguồn nội bộ", "Loại bỏ (100% giá trị rỗng '-')"),
+        ("14", "local_resp", "Boolean", "Cờ đích nội bộ", "Loại bỏ (100% giá trị rỗng '-')"),
         ("15", "missed_bytes", "Integer", "Số byte thất thoát khi bắt gói", "Loại bỏ (phụ thuộc phần cứng capture)"),
-        ("16", "history", "Categorical", "Chuỗi lịch sử cờ TCP (S, ShADadFf...)", "Giữ lại — Mã hóa LabelEncoder (Top 3)"),
+        ("16", "history", "Categorical", "Chuỗi lịch sử cờ TCP (S, ShADadFf...)", "Giữ lại — Mã hóa OrdinalEncoder(unknown_value=-1) (Top 4 SHAP: 0,4791)"),
         ("17", "orig_pkts", "Integer", "Số gói tin gửi từ nguồn", "Giữ lại — Đặc trưng số học"),
-        ("18", "orig_ip_bytes", "Integer", "Tổng byte IP (kèm header) từ nguồn", "Giữ lại — Đặc trưng số học (Top 4)"),
+        ("18", "orig_ip_bytes", "Integer", "Tổng byte IP (kèm header) từ nguồn", "Giữ lại — Đặc trưng số học (Top 3 SHAP: 0,4972)"),
         ("19", "resp_pkts", "Integer", "Số gói tin phản hồi từ đích", "Giữ lại — Đặc trưng số học"),
         ("20", "resp_ip_bytes", "Integer", "Tổng byte IP phản hồi từ đích", "Giữ lại — Đặc trưng số học"),
         ("21", "label / detailed-label", "Target", "Nhãn gốc Benign / Malicious và nhãn chi tiết", "Biến mục tiêu y (Target Variable)"),
@@ -871,16 +885,23 @@ def build_complete_word_report():
         center_cols={0},
     )
 
-    add_heading_custom(doc, "2.2. Đề xuất quy trình tiền xử lý, trích xuất 12 đặc trưng và chia tách Stratified 80/20", level=2)
+    add_heading_custom(doc, "2.2. Đề xuất quy trình tiền xử lý, trích xuất 12 đặc trưng và EDA chuyên sâu", level=2)
     add_body_para(
         doc,
         "Để khắc phục tình trạng chia tập Train/Test theo từng file kịch bản rời rạc khiến tập Train thiếu nhãn Benign, "
-        "script scripts/split_iot23.py hợp nhất toàn bộ 5.696.295 bản ghi và thực hiện chia tách phân tầng Stratified 80/20 "
-        "với random_state=42 (Bảng 2.2). Sau đó, pipeline giữ lại đúng 12 đặc trưng hành vi luồng mạng: 9 đặc trưng số học "
-        "(id.orig_p, id.resp_p, duration, orig_bytes, resp_bytes, orig_pkts, orig_ip_bytes, resp_pkts, resp_ip_bytes) "
-        "và 3 đặc trưng phân loại (proto, conn_state, history), chuyển các giá trị khuyết '-' hoặc '(empty)' sang 0.0 (float32). "
-        "Các biến phân loại được mã hóa bằng LabelEncoder đóng gói trong iot_nids_bundle.joblib (proto: 3 lớp, conn_state: 13 lớp, history: 230 lớp), "
-        "còn StandardScaler được fit sau bước chia tách tập huấn luyện để phục vụ mô hình tuyến tính Logistic Regression."
+        "script scripts/build_combined_dataset.py tái lập tập hợp nhất IoT23_Diverse_Combined_1GB.csv từ 11 file Zeek .labeled gốc, "
+        "sau đó scripts/split_iot23.py thực hiện chia tách phân tầng Stratified 80/20 với random_state=42 (Bảng 2.2): "
+        "Train Set gồm 4.557.036 luồng (4.158.670 Malicious — 91,26%; 398.366 Benign — 8,74%) và Test Set độc lập gồm 1.139.259 luồng "
+        "(1.039.667 Malicious — 91,26%; 99.592 Benign — 8,74%). Pipeline Option A chuẩn hóa chống rò rỉ dữ liệu (train_pipeline.py) "
+        "giữ lại đúng 12 đặc trưng hành vi: 9 đặc trưng số học (id.orig_p, id.resp_p, duration, orig_bytes, resp_bytes, orig_pkts, "
+        "orig_ip_bytes, resp_pkts, resp_ip_bytes) và 3 đặc trưng phân loại (proto, conn_state, history), chuyển các giá trị khuyết '-' hoặc '(empty)' sang 0.0 (float32)."
+    )
+    add_body_para(
+        doc,
+        "Điểm mấu chốt trong quy chuẩn Anti-Leakage Option A: OrdinalEncoder(handle_unknown=\"use_encoded_value\", unknown_value=-1) "
+        "được fit DUY NHẤT trên tập Train (proto: 3 lớp, conn_state: 13 lớp, history: 230 lớp) để xử lý an toàn mọi giá trị lạ ngoài miền mà không chạm vào Test Set; "
+        "còn StandardScaler được fit DUY NHẤT trên 9 cột số học của tập Train (scaler.mean_.shape == (9,)) và chỉ cấp cho mô hình tuyến tính Logistic Regression, "
+        "trong khi 4 mô hình cây (Decision Tree, Random Forest, XGBoost, LightGBM) nhận trực tiếp ma trận [raw_9, encoded_3] dạng np.float32."
     )
 
     split_stats_rows = [
@@ -899,10 +920,17 @@ def build_complete_word_report():
 
     add_body_para(
         doc,
-        "Phân tích khám phá dữ liệu (EDA) trên các mẫu thật từ tập huấn luyện (Hình 2.2 đến Hình 2.8) cho thấy sự khác biệt rõ rệt "
-        "về cấu trúc kết nối: lưu lượng độc hại áp đảo ở trạng thái TCP S0 (>91%), tập trung vào cổng Telnet 23/2323, SSH 22, "
-        "HTTP 80/8080 với thời lượng phiên xấp xỉ 0 giây và đúng 1 gói tin SYN thăm dò (orig_pkts = 1, resp_bytes = 0). "
-        "Tuy nhiên, trạng thái S0 cũng xuất hiện trong một phần lưu lượng sạch bị timeout, đòi hỏi mô hình phải học kết hợp đa đặc trưng."
+        "Phân tích khám phá dữ liệu (EDA) cơ bản (Hình 2.2 đến Hình 2.8) và EDA chuyên sâu toàn tập (Hình 2.9 đến Hình 2.14) chỉ ra các đặc tính cốt lõi của Stratosphere IoT-23: "
+        "(1) Lưu lượng tấn công tập trung vào quét cổng Telnet 23/2323, SSH 22, HTTP 80/8080 với thời lượng phiên 0 giây và 1–2 gói tin SYN; "
+        "(2) Trên toàn bộ 1.139.259 dòng của Test Set (Hình 2.10), tỷ lệ lưu lượng Benign mang trạng thái conn_state = S0 thực tế lên tới 90,87% "
+        "(chủ yếu các truy vấn UDP cổng 53, 123 hoặc kết nối IoT timeout), chứng minh không thể dùng luật tĩnh lọc S0 mà mô hình bắt buộc phải kết hợp cổng đích (id.resp_p), giao thức (proto) và dung lượng byte; "
+        "(3) Phân tích tương quan và Mutual Information trên 100.000 mẫu Train phân tầng (Hình 2.9) cho thấy id.resp_p (MI = 0,290) và id.orig_p (MI = 0,246) mang quan hệ phi tuyến áp đảo; "
+        "(4) Hồ sơ trung vị 6 lớp hành vi trên 4,55 triệu luồng Train thang symlog (Hình 2.11) phơi bày sự đối lập giữa PortScan (duration = 0,00s, orig_pkts = 2,00, orig_ip_bytes = 120,00 B) "
+        "với Torii C&C (duration = 2,64s, orig_pkts = 3,00, orig_ip_bytes = 180,00 B) và Attack/BruteForce (duration = 3,41s, orig_pkts = 14,00, orig_ip_bytes = 1.273,00 B, resp_bytes = 1.601,00 B); "
+        "(5) Kiểm tra tỷ lệ khuyết thiếu '-' (Hình 2.12) xác nhận service (98,8% Benign / 99,8% Malicious), local_orig và local_resp (100,0%) bị khuyết gần như tuyệt đối nên bị loại bỏ hoàn toàn; "
+        "(6) Ma trận 11 kịch bản x 11 nhãn chi tiết trên 5.696.295 dòng (Hình 2.13) cho thấy mất cân bằng kép nghiêm trọng khi >90% mẫu Malicious là PortScan còn Torii chỉ có tổng cộng 30 luồng; "
+        "và (7) Đường cong đánh đổi ngưỡng 0,01–0,95 trên 100.000 mẫu Validation phân tầng (Hình 2.14) cho thấy tại ngưỡng mặc định 0,50, LightGBM đạt F1 > 99,99% với FPR cực thấp, "
+        "trong khi vùng ngưỡng thấp (<0,047) giúp tăng độ nhạy OOD nhưng đánh đổi bằng tăng báo động giả."
     )
 
     add_figure_with_caption(doc, "fig3_conn_state_analysis.png", "Hình 2.2: Phân bố trạng thái kết nối Zeek (conn_state) theo nhãn Benign và Malicious", width_inches=5.7)
@@ -912,72 +940,73 @@ def build_complete_word_report():
     add_figure_with_caption(doc, "fig12_bytes_distribution.png", "Hình 2.6: So sánh tải trọng truyền tải (orig_bytes và resp_bytes) giữa Benign và Malicious", width_inches=6.0)
     add_figure_with_caption(doc, "fig13_packets_distribution.png", "Hình 2.7: Phân bố số lượng gói tin gửi từ nguồn (orig_pkts) minh họa quét cổng SYN 1 gói", width_inches=5.7)
     add_figure_with_caption(doc, "fig14_botnet_family_breakdown.png", "Hình 2.8: Tỷ lệ phân bố các kịch bản và họ mã độc Botnet IoT trong dữ liệu mẫu", width_inches=5.8)
+    add_figure_with_caption(doc, "fig17_correlation_mi_eda.png", "Hình 2.9: Ma trận tương quan Pearson và điểm Mutual Information trên 100.000 mẫu Train phân tầng", width_inches=6.0)
+    add_figure_with_caption(doc, "fig18_port_connstate_heatmap.png", "Hình 2.10: Bản đồ nhiệt tỷ lệ độc hại (%) theo cổng đích x conn_state trên toàn bộ Test Set (Benign S0 = 90,87%)", width_inches=5.8)
+    add_figure_with_caption(doc, "fig19_attack_class_profiles.png", "Hình 2.11: Hồ sơ đặc trưng lưu lượng (median thang symlog) của 6 lớp hành vi trên toàn bộ 4,55M Train", width_inches=6.0)
+    add_figure_with_caption(doc, "fig20_missing_pattern_eda.png", "Hình 2.12: Tỷ lệ giá trị khuyết thiếu ('-') trong Zeek Conn-Log trên 4,55M luồng Train", width_inches=5.7)
+    add_figure_with_caption(doc, "fig21_scenario_sublabel_matrix.png", "Hình 2.13: Ma trận 11 kịch bản (scenario_tag) x 11 nhãn chi tiết (detailed-label) trên 5.696.295 bản ghi", width_inches=5.9)
+    add_figure_with_caption(doc, "fig22_threshold_tuning_pr.png", "Hình 2.14: Đường cong đánh đổi ngưỡng quyết định (0,01–0,95) trên 100.000 mẫu Validation phân tầng", width_inches=5.8)
 
     add_heading_custom(doc, "2.3. Kịch bản thực nghiệm và Thiết lập môi trường huấn luyện", level=2)
     add_body_para(
         doc,
-        "Thực nghiệm được triển khai trên Python 3.12 (LightGBM, XGBoost, Scikit-Learn) thông qua hai luồng kiểm chứng đồng bộ:"
+        "Toàn bộ thực nghiệm được chuẩn hóa theo quy trình Option A (train_pipeline.py) trên Python 3.12 (LightGBM, XGBoost, Scikit-Learn):"
     )
     add_bullet_para(
         doc,
-        "Kịch bản 1 — Đối sánh 5 mô hình chuẩn hóa (train_pipeline.py & benchmark_results.csv): ",
-        "Nạp toàn bộ 4.557.036 dòng của train_set.csv, chia nội bộ 80/20 (3.645.628 dòng train / 911.408 dòng validation, random_state=42) "
-        "với bộ siêu tham số đồng nhất: Logistic Regression (max_iter=200), Decision Tree (max_depth=12), "
-        "Random Forest (n_estimators=25, max_depth=12), XGBoost (n_estimators=100, max_depth=6, learning_rate=0.1, tree_method='hist') "
-        "và LightGBM (n_estimators=100, max_depth=6, learning_rate=0.1). Đồng thời, Notebook 01 (01_IoT23_EDA_and_Training.ipynb) "
-        "huấn luyện trên tỷ lệ 85/15 (3.873.480 dòng train / 683.556 dòng validation) để xuất gói triển khai iot_nids_bundle.joblib."
+        "Kịch bản 1 — Huấn luyện và đối sánh chuẩn hóa trên toàn tập (train_pipeline.py): ",
+        "Huấn luyện trực tiếp cả 5 mô hình trên toàn bộ 4.557.036 dòng của train_set.csv và đánh giá công bằng trên toàn bộ 1.139.259 dòng của test_set.csv "
+        "(0% rò rỉ dữ liệu; OrdinalEncoder & StandardScaler chỉ fit trên Train). Bộ siêu tham số chuẩn hóa: Logistic Regression (max_iter=200), "
+        "Decision Tree (max_depth=12), Random Forest (n_estimators=25, max_depth=12), XGBoost (n_estimators=100, max_depth=6, learning_rate=0.1, tree_method='hist') "
+        "và LightGBM (n_estimators=100, max_depth=6, learning_rate=0.1). Script xuất đồng thời gói nhị phân iot_nids_bundle.joblib và gói đa lớp 6 hành vi iot_nids_multiclass_bundle.joblib."
     )
     add_bullet_para(
         doc,
-        "Kịch bản 2 — Kiểm thử mù độc lập & đánh giá nâng cao: ",
-        "Notebook 02 (02_IoT23_Model_Evaluation_and_Testing.ipynb) kiểm thử trực tiếp iot_nids_bundle.joblib trên 1.139.259 dòng của test_set.csv; "
-        "cùng các script kiểm chứng chuyên sâu trong thư mục scripts/ gồm compute_roc.py (ROC-AUC), evaluate_multiclass.py (phân loại 6 lớp), "
-        "evaluate_ablation.py (độ nhạy đặc trưng) và evaluate_ood.py (kiểm thử ngoài miền trên Botnet Torii)."
+        "Kịch bản 2 — Đánh giá chuyên sâu và kiểm định ngoài miền (scripts/): ",
+        "Bao gồm scripts/compute_roc.py (ROC-AUC và PR-AUC cho cả 5 mô hình trên toàn bộ 1.139.259 dòng Test), scripts/evaluate_shap.py (Native TreeSHAP trên 10.000 mẫu phân tầng), "
+        "scripts/evaluate_multiclass.py (Per-family Recall & Multiclass 6 lớp), scripts/evaluate_ablation.py (True Retrain Ablation trên 1,14M Test & Permutation Importance 50k phân tầng) "
+        "và scripts/evaluate_ood.py (Clean 4-Scenario LOSO OOD với Fixed 50k Benign Hold-out Pool từ test_set.csv)."
     )
 
     add_heading_custom(doc, "2.4. Kết quả thực nghiệm và Đối sánh 5 mô hình Machine Learning", level=2)
     add_body_para(
         doc,
-        "Bảng 2.3 và Hình 2.9 tổng hợp kết quả đo đạc thực tế ghi nhận trong tệp benchmark_results.csv khi chạy train_pipeline.py trên toàn bộ 4.557.036 dòng của train_set.csv (đánh giá trên 911.408 dòng validation):"
+        "Bảng 2.3, Hình 2.15 và Hình 2.16 tổng hợp kết quả đo đạc thực tế ghi nhận trong tệp benchmark_results.csv khi chạy train_pipeline.py "
+        "(huấn luyện trên 4.557.036 dòng Train và suy luận đánh giá trực tiếp trên toàn bộ 1.139.259 dòng Test Set):"
     )
 
     benchmark_rows = [
-        ("1", "Logistic Regression", "98,84%", "99,29%", "99,44%", "99,36%", "5,66s", "0,023s"),
-        ("2", "Decision Tree (CART)", "99,99%", "99,99%", "100,00%", "100,00%", "24,28s", "0,066s"),
-        ("3", "Random Forest", "99,89%", "99,88%", "100,00%", "99,94%", "41,53s", "0,459s"),
-        ("4", "XGBoost (Hist)", "99,98%", "99,98%", "100,00%", "99,99%", "22,97s", "0,655s"),
-        ("5", "LightGBM (Đề xuất)", "99,99%", "99,99%", "100,00%", "100,00%", "15,85s", "1,257s"),
+        ("1", "Logistic Regression", "98,85%", "99,30%", "99,44%", "99,37%", "77,98s", "0,091s"),
+        ("2", "Decision Tree (CART)", "99,99%", "99,99%", "100,00%", "99,9959%", "55,93s", "0,140s"),
+        ("3", "Random Forest", "99,89%", "99,89%", "100,00%", "99,94%", "70,61s", "0,662s"),
+        ("4", "XGBoost (Hist)", "99,98%", "99,98%", "100,00%", "99,99%", "27,58s", "1,009s"),
+        ("5", "LightGBM (Đề xuất)", "99,99%", "99,99%", "100,00%", "99,9955%", "20,30s", "1,525s"),
     ]
     add_styled_table(
         doc,
-        ["TT", "Mô hình ML", "Accuracy", "Precision", "Recall", "F1-Score", "Train", "Infer (Val)"],
+        ["TT", "Mô hình ML", "Accuracy", "Precision", "Recall", "F1-Score", "Train", "Infer (1,14M)"],
         benchmark_rows,
-        caption_text="Bảng 2.3: Kết quả đối sánh định lượng 5 thuật toán Machine Learning (benchmark_results.csv)",
-        col_widths=[0.8, 3.7, 2.0, 2.1, 1.7, 1.8, 1.7, 2.2],
+        caption_text="Bảng 2.3: Kết quả đối sánh định lượng 5 thuật toán Machine Learning trên Full Test Set (1.139.259 dòng)",
+        col_widths=[0.8, 3.6, 1.9, 1.9, 1.8, 2.0, 1.8, 2.2],
         center_cols={0, 2, 3, 4, 5, 6, 7},
     )
 
-    add_figure_with_caption(doc, "fig5_model_benchmark.png", "Hình 2.9: Đối sánh F1-Score và thời gian huấn luyện 5 mô hình ML (từ benchmark_results.csv)", width_inches=6.0)
-    add_figure_with_caption(doc, "fig16_time_comparison.png", "Hình 2.10: Đối sánh thời gian huấn luyện và thời gian suy luận validation của 5 mô hình ML", width_inches=6.0)
+    add_figure_with_caption(doc, "fig5_model_benchmark.png", "Hình 2.15: Đối sánh F1-Score và thời gian huấn luyện 5 mô hình ML (benchmark_results.csv)", width_inches=6.0)
+    add_figure_with_caption(doc, "fig16_time_comparison.png", "Hình 2.16: Đối sánh thời gian huấn luyện và thời gian suy luận Full Test Set của 5 mô hình ML", width_inches=6.0)
 
     add_body_para(
         doc,
-        "Nhận xét đối sánh: Trong nhóm các mô hình cây phi tuyến đạt F1 >= 99,94%, LightGBM có thời gian huấn luyện nhanh nhất (15,85 giây, "
-        "nhanh hơn 1,53 lần so với Decision Tree 24,28 giây, 1,45 lần so với XGBoost 22,97 giây và 2,62 lần so với Random Forest 41,53 giây) "
-        "mà vẫn giữ cơ chế ensemble 100 cây chống quá khớp tốt hơn cây đơn lẻ. Lưu ý rằng ở chế độ batch Python trên ~911 nghìn dòng validation, "
-        "thời gian gọi hàm predict() của LightGBM là 1,257 giây (~0,0014 ms/luồng), chậm hơn cây đơn (0,066s) do phải tổng hợp 100 cây nhưng vẫn rất nhỏ cho tác vụ thời gian thực."
-    )
-    add_body_para(
-        doc,
-        "Khi đưa mô hình đóng gói iot_nids_bundle.joblib kiểm thử độc lập trên toàn bộ 1.139.259 luồng của test_set.csv (Notebook 02), "
-        "tổng thời gian suy luận và xuất xác suất đạt 4,89 giây (tốc độ batch ~232.977 luồng/giây, tương đương 0,0043 ms/luồng). "
-        "Trên tập mẫu kiểm định nhanh 5.000 luồng (sample_test_flows_5000.csv), độ trễ batch đạt 0,0023 ms/luồng với độ chính xác 100,00%."
+        "Nhận xét đối sánh: Trong nhóm các mô hình cây phi tuyến đạt Accuracy >= 99,89%, LightGBM có thời gian huấn luyện nhanh nhất "
+        "(20,30 giây trên 4,55 triệu dòng — nhanh gấp 2,76 lần Decision Tree 55,93 giây, 3,48 lần Random Forest 70,61 giây, 1,36 lần XGBoost 27,58 giây và 3,84 lần Logistic Regression 77,98 giây), "
+        "đồng thời đạt F1-Score 99,9955% (tương đương Decision Tree 99,9959%) nhưng sử dụng cơ chế ensemble 100 cây boosting chống quá khớp tốt hơn cây đơn lẻ. "
+        "Ở chế độ suy luận batch trên toàn bộ 1.139.259 luồng của test_set.csv, LightGBM chỉ mất 1,525 giây (tương đương ~0,00134 ms/luồng, ~747.000 luồng/giây); "
+        "còn khi suy luận đơn luồng theo thời gian thực bằng LightGBM C++ Booster API (num_threads=1) trong hệ thống Gateway, độ trễ đo được đạt 0,1232 ms/luồng."
     )
 
     test_report_rows = [
-        ("Benign (Nhãn 0)", "0,9998 (99,98%)", "0,9988 (99,88%)", "0,9993 (99,93%)", "99.592"),
-        ("Malicious (Nhãn 1)", "0,9999 (99,99%)", "1,0000 (100,00%)", "0,9999 (99,99%)", "1.039.667"),
-        ("Macro Average", "0,9998 (99,98%)", "0,9994 (99,94%)", "0,9996 (99,96%)", "1.139.259"),
+        ("Benign (Nhãn 0)", "0,9999 (99,99%)", "0,9992 (99,92%)", "0,9995 (99,95%)", "99.592"),
+        ("Malicious (Nhãn 1)", "0,9999 (99,9922%)", "1,0000 (99,9987%)", "1,0000 (99,9955%)", "1.039.667"),
+        ("Macro Average", "0,9999 (99,99%)", "0,9996 (99,96%)", "0,9997 (99,97%)", "1.139.259"),
         ("Weighted Average", "0,9999 (99,99%)", "0,9999 (99,99%)", "0,9999 (99,99%)", "1.139.259"),
     ]
     add_styled_table(
@@ -985,183 +1014,240 @@ def build_complete_word_report():
         ["Lớp phân loại", "Precision", "Recall", "F1-Score", "Số mẫu (Support)"],
         test_report_rows,
         caption_text="Bảng 2.4: Báo cáo phân loại chi tiết của LightGBM trên 1.139.259 luồng Test độc lập",
-        col_widths=[4.2, 3.0, 3.0, 3.0, 2.8],
+        col_widths=[4.0, 3.1, 3.1, 3.1, 2.7],
         center_cols={1, 2, 3, 4},
     )
 
     add_body_para(
         doc,
-        "Ma trận nhầm lẫn (Hình 2.11) ghi nhận: True Positives = 1.039.649 / 1.039.667 (Recall = 99,9983%, chỉ bỏ sót FN = 18 luồng) "
-        "và True Negatives = 99.472 / 99.592 (báo động giả FP = 120 luồng, tương ứng FPR = 0,12%)."
+        "Ma trận nhầm lẫn trên 1.139.259 luồng Test độc lập (Hình 2.17) ghi nhận: True Positives = 1.039.654 / 1.039.667 "
+        "(Recall = 99,9987%, Precision = 99,9922%, F1 = 99,9955%, chỉ bỏ sót FN = 13 luồng) và True Negatives = 99.511 / 99.592 "
+        "(TNR = 99,92%, chỉ có FP = 81 luồng báo động giả, tương ứng FPR = 0,08%)."
     )
-    add_figure_with_caption(doc, "fig6_confusion_matrix.png", "Hình 2.11: Ma trận nhầm lẫn của LightGBM trên 1.139.259 luồng kiểm thử độc lập", width_inches=5.5)
+    add_figure_with_caption(doc, "fig6_confusion_matrix.png", "Hình 2.17: Ma trận nhầm lẫn của LightGBM Canonical trên 1.139.259 luồng kiểm thử độc lập", width_inches=5.5)
 
     add_body_para(
         doc,
-        "Bảng 2.5 và Hình 2.12 trình bày chỉ số ROC-AUC trích xuất từ roc_auc_results.csv (chạy bằng scripts/compute_roc.py trên 50.000 mẫu đầu của test_set.csv, "
-        "trong đó 45.622 Malicious và 4.378 Benign). Cần lưu ý minh bạch về thiết lập thí nghiệm của script này: 4 mô hình đối chứng được huấn luyện "
-        "trên 150.000 dòng đầu của train_set.csv, còn LightGBM được nạp trực tiếp từ bundle đã huấn luyện trên 4,55 triệu dòng; "
-        "LightGBM đạt ROC-AUC = 1,000000 trên tập 50.000 mẫu kiểm thử này."
+        "Bảng 2.5 và Hình 2.18 trình bày chỉ số ROC-AUC và PR-AUC trích xuất từ roc_auc_results.csv (chạy bằng scripts/compute_roc.py "
+        "trên toàn bộ 1.139.259 luồng của test_set.csv, với 4 mô hình đối chứng được huấn luyện đầy đủ trên 4.557.036 dòng Train giống hệt LightGBM). "
+        "Kết quả chứng minh LightGBM đạt hiệu năng phân tách xác suất cao nhất ở cả hai đường cong: ROC-AUC = 0,999992 và PR-AUC = 0,999999."
     )
 
     auc_table_rows = [
-        ("1", "Logistic Regression", "0,986937", "50.000 (Train 150K)", "Đường cong tách xa góc trái do ranh giới tuyến tính"),
-        ("2", "Decision Tree (CART)", "0,999363", "50.000 (Train 150K)", "Biên phân tách bậc thang"),
-        ("3", "Random Forest", "0,999977", "50.000 (Train 150K)", "Xếp thứ 2 về khả năng phân tách xác suất"),
-        ("4", "XGBoost (Hist)", "0,999879", "50.000 (Train 150K)", "Rất cao, xấp xỉ ngưỡng hoàn hảo"),
-        ("5", "LightGBM (Bundle)", "1,000000", "50.000 (Train 4,55M)", "Đạt AUC tuyệt đối trên 50.000 mẫu kiểm thử"),
+        ("1", "Logistic Regression", "0,992799", "0,998782", "Ranh giới tuyến tính kém tách biệt ở vùng giao thoa"),
+        ("2", "Decision Tree (CART)", "0,999772", "0,999956", "Biên phân tách bậc thang từ cây đơn lẻ"),
+        ("3", "Random Forest", "0,999969", "0,999997", "Xếp thứ 2 nhờ trung bình hóa 25 cây Bagging"),
+        ("4", "XGBoost (Hist)", "0,999949", "0,999995", "Rất cao, xấp xỉ ngưỡng tối ưu"),
+        ("5", "LightGBM (Đề xuất)", "0,999992", "0,999999", "Dẫn đầu tuyệt đối cả ROC-AUC lẫn PR-AUC trên 1,14M Test"),
     ]
     add_styled_table(
         doc,
-        ["TT", "Mô hình ML", "ROC-AUC", "Quy mô thử nghiệm", "Nhận xét"],
+        ["TT", "Mô hình ML", "ROC-AUC", "PR-AUC", "Nhận xét trên Full Test Set (1.139.259 dòng)"],
         auc_table_rows,
-        caption_text="Bảng 2.5: Bảng xếp hạng chỉ số ROC-AUC thực nghiệm của 5 mô hình trên 50.000 mẫu test",
-        col_widths=[1.0, 3.6, 2.2, 3.6, 5.6],
+        caption_text="Bảng 2.5: Bảng xếp hạng ROC-AUC và PR-AUC thực nghiệm của 5 mô hình trên Full Test Set (1.139.259 dòng)",
+        col_widths=[1.0, 3.6, 2.2, 2.2, 7.0],
         center_cols={0, 2, 3},
     )
-    add_figure_with_caption(doc, "fig15_roc_curves.png", "Hình 2.12: Đường cong ROC và chỉ số AUC thực nghiệm của 5 mô hình trên 50.000 mẫu test", width_inches=5.7)
+    add_figure_with_caption(doc, "fig15_roc_curves.png", "Hình 2.18: Đường cong ROC-AUC và PR-AUC của 5 mô hình trên toàn bộ 1.139.259 luồng Test", width_inches=5.9)
 
-    add_heading_custom(doc, "2.5. Đánh giá chuyên sâu: Feature Importance, Đa lớp, Độ nhạy Đặc trưng và Kiểm thử OOD", level=2)
+    add_heading_custom(doc, "2.5. Đánh giá chuyên sâu: Feature Importance & SHAP, Đa lớp, Ablation và Kiểm thử LOSO OOD", level=2)
 
-    add_heading_custom(doc, "2.5.1. Giải mã mức độ đóng góp đặc trưng (Feature Importance)", level=3)
+    add_heading_custom(doc, "2.5.1. Giải mã đóng góp đặc trưng qua Split Count và Native TreeSHAP", level=3)
     add_body_para(
         doc,
-        "Kiểm tra trực tiếp vector feature_importances_ (Split Count) từ mô hình LightGBM trong iot_nids_bundle.joblib (Hình 2.13) cho thấy: "
-        "cổng đích id.resp_p chiếm ưu thế áp đảo với 1.598 lần phân tách nút (hơn 53% tổng số phép tách của 100 cây), "
-        "theo sau là cổng nguồn id.orig_p (291), lịch sử cờ TCP history (224), tổng byte IP gửi đi orig_ip_bytes (211), "
-        "trạng thái kết nối conn_state (187), thời lượng duration (143), giao thức proto (101) và các đặc trưng gói tin/byte còn lại. "
-        "Điều này lý giải vì sao mô hình bắt cực tốt các mẫu quét cổng quen thuộc nhưng sẽ nhạy cảm nếu gặp cổng đích chưa từng xuất hiện trong tập Train."
+        "Kiểm tra đồng thời tần suất tách nút (Split Count) từ iot_nids_bundle.joblib (tổng 2.998 splits trên 100 cây, Hình 2.19) "
+        "và giá trị Native TreeSHAP trung bình tuyệt đối |SHAP| trên 10.000 mẫu Test phân tầng từ scripts/evaluate_shap.py (Bảng 2.6, Hình 2.20) "
+        "cho thấy sự hội tụ rõ nét ở nhóm đặc trưng dẫn đầu: cổng đích id.resp_p đứng số 1 ở cả Split Count (1.522 splits, ~50,8%) lẫn SHAP (1,8130), "
+        "theo sau ở chiều SHAP là giao thức proto (1,7338), dung lượng IP gửi đi orig_ip_bytes (0,4972) và lịch sử cờ TCP history (0,4791). "
+        "Phân tích bất đối xứng gói tin (Hình 2.21) củng cố kết quả này khi lưu lượng quét Botnet có số gói gửi áp đảo không kèm phản hồi."
     )
-    add_figure_with_caption(doc, "fig4_feature_importance.png", "Hình 2.13: Xếp hạng mức độ đóng góp 12 đặc trưng theo Split Count thực tế trong LightGBM", width_inches=5.8)
-    add_figure_with_caption(doc, "fig7_traffic_asymmetry.png", "Hình 2.14: Phân tích bất đối xứng lưu lượng gói tin gửi (orig_pkts) và nhận (resp_pkts)", width_inches=5.8)
+
+    fi_shap_rows = [
+        ("1", "id.resp_p", "1.522", "1,8130", "Cổng đích dịch vụ (Telnet 23/2323, SSH 22, HTTP 80/8080)"),
+        ("2", "proto", "87", "1,7338", "Giao thức tầng giao vận (TCP/UDP/ICMP) tác động mạnh tới log-odds"),
+        ("3", "orig_ip_bytes", "203", "0,4972", "Tổng byte IP từ nguồn (nhận diện gói thăm dò 40/60 byte)"),
+        ("4", "history", "180", "0,4791", "Chuỗi lịch sử cờ TCP (S, ShADadFf...)"),
+        ("5", "id.orig_p", "281", "0,0481", "Cổng nguồn (dùng nhiều ở các nút lá sâu trong cây)"),
+        ("6", "orig_bytes", "35", "0,0412", "Số byte tải trọng ứng dụng gửi từ nguồn"),
+        ("7", "duration", "207", "0,0317", "Thời lượng kết nối phiên mạng (s)"),
+        ("8", "conn_state", "217", "0,0161", "Trạng thái kết nối Zeek (S0, SF, REJ...)"),
+        ("9", "orig_pkts", "81", "0,0122", "Số gói tin gửi từ nguồn"),
+        ("10", "resp_pkts", "70", "0,0077", "Số gói tin phản hồi từ đích"),
+        ("11", "resp_ip_bytes", "65", "0,0031", "Tổng byte IP phản hồi từ đích"),
+        ("12", "resp_bytes", "50", "0,0009", "Số byte tải trọng phản hồi từ đích"),
+    ]
+    add_styled_table(
+        doc,
+        ["Hạng SHAP", "Đặc trưng", "Split Count", "Mean |SHAP|", "Vai trò phân biệt hành vi"],
+        fi_shap_rows,
+        caption_text="Bảng 2.6: Đối sánh mức độ đóng góp 12 đặc trưng theo Split Count và Native TreeSHAP (10.000 mẫu Test)",
+        col_widths=[1.8, 2.8, 2.2, 2.4, 6.8],
+        center_cols={0, 2, 3},
+    )
+
+    add_figure_with_caption(doc, "fig4_feature_importance.png", "Hình 2.19: Xếp hạng mức độ đóng góp 12 đặc trưng theo Split Count thực tế trong LightGBM", width_inches=5.8)
+    add_figure_with_caption(doc, "fig24_shap_summary.png", "Hình 2.20: Giải thích mức độ ảnh hưởng đặc trưng với Native TreeSHAP trên 10.000 mẫu Test phân tầng", width_inches=5.8)
+    add_figure_with_caption(doc, "fig7_traffic_asymmetry.png", "Hình 2.21: Phân tích bất đối xứng lưu lượng gói tin gửi (orig_pkts) và nhận (resp_pkts)", width_inches=5.8)
 
     add_heading_custom(doc, "2.5.2. Đánh giá Recall theo họ mã độc và Mô hình Đa lớp 6 lớp (Multiclass LightGBM)", level=3)
     add_body_para(
         doc,
-        "Các chỉ số tổng hợp trên toàn tập Test (Accuracy 99,99%) bị chi phối mạnh bởi lớp đa số PortScan (chiếm hơn 90% mẫu độc hại). "
-        "Khi dùng scripts/evaluate_multiclass.py phân rã kết quả của mô hình nhị phân hiện hành trên 1.139.259 luồng Test theo từng họ mã độc (Bảng 2.6, Hình 2.15), "
-        "một điểm yếu nghiêm trọng lộ ra: mô hình phát hiện 100,00% PortScan, 99,97% DDoS, 99,87% C&C chung và 99,60% Attack/BruteForce, "
-        "nhưng bỏ sót 100% các mẫu Torii (C&C) trong tập Test (0/2 mẫu, Recall = 0,00%)."
+        "Các chỉ số tổng hợp trên toàn tập Test (Accuracy 99,99%) bị chi phối mạnh bởi lớp đa số PortScan (chiếm >90% mẫu độc hại). "
+        "Khi dùng scripts/evaluate_multiclass.py phân rã kết quả của mô hình nhị phân trên 1.139.259 luồng Test theo từng họ mã độc (Bảng 2.7, Hình 2.22), "
+        "một điểm yếu quan trọng lộ ra: mô hình đạt 100,00% trên PortScan (1.032.154/1.032.157), 99,97% trên DDoS (2.960/2.961), 99,97% trên C&C Generic (3.059/3.060), "
+        "99,60% trên Attack/BruteForce (1.481/1.487) và 99,92% TNR trên Benign (99.511/99.592, FPR = 0,08%), "
+        "nhưng bỏ sót hoàn toàn các mẫu Torii (C&C) trong tập Test (0/2 mẫu, Recall = 0,00%) do cỡ mẫu quá hiếm."
     )
 
     per_family_rows = [
-        ("Benign (Lưu lượng sạch)", "99.592", "99.475", "99,88% (TNR)", "Tỷ lệ báo động giả FPR = 0,12%"),
-        ("PortScan (Mirai/Hajime)", "1.032.157", "1.032.148", "100,00%", "Nhận diện gần như tuyệt đối nhờ S0 và port đích"),
+        ("Benign (Lưu lượng sạch)", "99.592", "99.511", "99,92% (TNR)", "Tỷ lệ báo động giả FPR = 0,08% (81 mẫu FP)"),
+        ("PortScan (Mirai/Hajime)", "1.032.157", "1.032.154", "100,00%", "Chính xác 99,9997% nhờ tổ hợp cổng đích, S0 và volume"),
         ("DDoS (SYN/UDP Flood)", "2.961", "2.960", "99,97%", "Bắt chính xác nhờ bất thường lưu lượng gói tin"),
-        ("C&C (Generic)", "3.060", "3.056", "99,87%", "Phát hiện tốt kết nối IRC / C&C phổ biến"),
+        ("C&C (Generic)", "3.060", "3.059", "99,97%", "Phát hiện tốt kết nối IRC / C&C phổ biến"),
         ("Attack / BruteForce", "1.487", "1.481", "99,60%", "Nhận diện luồng dò mật khẩu cổng 22/23"),
-        ("Torii (C&C)", "2", "0", "0,00%", "Bị bỏ sót hoàn toàn (FN = 2) do quá hiếm trong dữ liệu"),
+        ("Torii (C&C)", "2", "0", "0,00%", "Bị bỏ sót hoàn toàn (FN = 2) do quá hiếm trong tập Train (28 dòng)"),
     ]
     add_styled_table(
         doc,
         ["Họ mã độc / Hành vi", "Số mẫu Test", "Đoán đúng", "Recall / TNR", "Nhận xét kỹ thuật"],
         per_family_rows,
-        caption_text="Bảng 2.6: Tỷ lệ phát hiện (Recall) của mô hình nhị phân theo từng họ mã độc và kịch bản",
+        caption_text="Bảng 2.7: Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc và kịch bản",
         col_widths=[3.6, 2.2, 2.2, 2.6, 5.4],
         center_cols={1, 2, 3},
     )
 
     add_body_para(
         doc,
-        "Để giải quyết bài toán phân biệt 6 lớp hành vi và khắc phục mất cân bằng lớp, một mô hình Multiclass LightGBM sử dụng trọng số phạt nghịch đảo tần suất "
-        "(inverse-frequency sample_weight) đã được huấn luyện trên 4.557.036 dòng và kiểm định trên 1.139.259 dòng Test (Bảng 2.7, Hình 2.16). "
-        "Mô hình đa lớp đạt Macro Average F1 = 98,05% và Weighted Average F1 = 99,94%; riêng lớp C&C (Generic) đạt Precision 85,48% (Recall 96,60%, F1 90,70%) "
-        "do một phần luồng C&C giao thoa hành vi với Attack/BruteForce. Với lớp Torii (C&C), mô hình bắt trúng 2/2 mẫu trên tập Test, tuy nhiên nhóm lưu ý "
-        "cỡ mẫu kiểm thử N = 2 quá nhỏ để khẳng định khả năng khái quát hóa ngoài miền — điều này sẽ được kiểm chứng nghiêm ngặt ở mục 2.5.4."
+        "Để phân loại chi tiết 6 lớp hành vi và khắc phục mất cân bằng lớp, mô hình Multiclass LightGBM (iot_nids_multiclass_bundle.joblib) "
+        "sử dụng trọng số phạt nghịch đảo tần suất (inverse-frequency sample_weight) đã được huấn luyện trên 4.557.036 dòng và kiểm định trên 1.139.259 dòng Test (Bảng 2.8, Hình 2.23). "
+        "Mô hình đa lớp đạt Overall Accuracy (Weighted) = 99,94% và Macro Average F1 = 97,95% (Macro Precision = 96,69%, Macro Recall = 99,36%); "
+        "riêng lớp C&C (Generic) đạt Precision 84,33%, Recall 96,70%, F1 = 90,09% do một phần luồng C&C giao thoa hành vi với Attack/BruteForce. "
+        "Với lớp Torii (C&C), mô hình đa lớp bắt trúng 2/2 mẫu trên tập Test (100,00%), tuy nhiên nhóm lưu ý cỡ mẫu N = 2 quá nhỏ để kết luận khả năng tổng quát hóa ngoài miền — nội dung này được kiểm chứng độc lập ở mục 2.5.4."
     )
 
     multiclass_rows = [
-        ("Attack / BruteForce", "95,80%", "99,60%", "97,66%", "1.487"),
-        ("Benign", "99,98%", "99,94%", "99,96%", "99.592"),
-        ("C&C (Generic)", "85,48%", "96,60%", "90,70%", "3.060"),
+        ("Attack / BruteForce", "95,86%", "99,60%", "97,69%", "1.487"),
+        ("Benign", "99,97%", "99,94%", "99,96%", "99.592"),
+        ("C&C (Generic)", "84,33%", "96,70%", "90,09%", "3.060"),
         ("DDoS", "100,00%", "99,97%", "99,98%", "2.961"),
-        ("PortScan", "99,99%", "99,95%", "99,97%", "1.032.157"),
+        ("PortScan", "99,99%", "99,94%", "99,97%", "1.032.157"),
         ("Torii (C&C)", "100,00%", "100,00%", "100,00%", "2 (Cỡ mẫu rất nhỏ)"),
-        ("Macro Average", "96,87%", "99,34%", "98,05%", "1.139.259"),
-        ("Weighted Average", "99,94%", "99,94%", "99,94%", "1.139.259"),
+        ("Macro Average", "96,69%", "99,36%", "97,95%", "1.139.259"),
+        ("Weighted / Overall Acc", "—", "—", "99,94% (Acc)", "1.139.259"),
     ]
     add_styled_table(
         doc,
         ["Lớp hành vi", "Precision", "Recall", "F1-Score", "Số mẫu Test"],
         multiclass_rows,
-        caption_text="Bảng 2.7: Kết quả đánh giá mô hình Multiclass LightGBM phân loại 6 lớp hành vi",
+        caption_text="Bảng 2.8: Kết quả đánh giá mô hình Multiclass LightGBM phân loại 6 lớp hành vi",
         col_widths=[4.0, 2.8, 2.8, 2.8, 3.6],
         center_cols={1, 2, 3, 4},
     )
 
-    add_figure_with_caption(doc, "per_family_recall.png", "Hình 2.15: Tỷ lệ phát hiện (Recall) của mô hình nhị phân hiện hành theo từng họ mã độc", width_inches=5.8, folder=SLIDE_FIG_DIR)
-    add_figure_with_caption(doc, "figure_multiclass_confusion_matrix.png", "Hình 2.16: Ma trận nhầm lẫn chuẩn hóa (%) của mô hình Multiclass LightGBM 6 lớp hành vi", width_inches=5.5)
+    add_figure_with_caption(doc, "per_family_recall.png", "Hình 2.22: Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc", width_inches=5.8, folder=SLIDE_FIG_DIR)
+    add_figure_with_caption(doc, "figure_multiclass_confusion_matrix.png", "Hình 2.23: Ma trận nhầm lẫn chuẩn hóa của mô hình Multiclass LightGBM 6 lớp hành vi", width_inches=5.5)
 
-    add_heading_custom(doc, "2.5.3. Phân tích độ nhạy đặc trưng (Feature Sensitivity / Zero-out Ablation)", level=3)
+    add_heading_custom(doc, "2.5.3. Phân tích độ nhạy đặc trưng bằng True Retrain Ablation và Permutation Importance", level=3)
     add_body_para(
         doc,
-        "Thí nghiệm trong scripts/evaluate_ablation.py đo độ nhạy của mô hình LightGBM đã đóng gói bằng phương pháp gán bằng 0 (zero-masking perturbation) "
-        "lên từng nhóm đặc trưng tại thời điểm suy luận trên toàn bộ 1.139.259 luồng Test (Bảng 2.8, Hình 2.17). "
-        "Lưu ý kỹ thuật: khi gán 0 lên các cột phân loại đã mã hóa LabelEncoder (như history=0 tương ứng giá trị mã hóa 'Aa'), cây quyết định bị đẩy sang một nhánh hợp lệ cố định "
-        "thay vì loại bỏ đặc trưng rồi huấn luyện lại (retrain ablation); tuy nhiên phép thử này cho thấy rõ mức độ nhạy cảm của ranh giới quyết định đã học."
+        "Thay vì phương pháp gán 0 tại thời điểm suy luận vốn dễ làm sai lệch nhánh mã hóa danh mục, scripts/evaluate_ablation.py thực hiện True Retrain Ablation: "
+        "loại bỏ hoàn toàn từng nhóm đặc trưng và huấn luyện lại mô hình LightGBM từ đầu trên tập Train, sau đó đánh giá trên toàn bộ 1.139.259 luồng Test (Bảng 2.9, Hình 2.24). "
+        "Kết quả cho thấy nhóm cổng (id.resp_p & id.orig_p) gây sụt giảm hiệu năng lớn nhất khi loại bỏ (F1 giảm -0,4400% xuống 99,5554%, PR-AUC giảm từ 0,999999 xuống 0,999258), "
+        "trong khi khi loại bỏ từng nhóm khác (Flow Volume, Categorical Group, history, duration), mô hình tái huấn luyện vẫn bù đắp được phần lớn thông tin nhờ các đặc trưng tương quan còn lại."
     )
 
     ablation_rows = [
-        ("Baseline (Đủ 12 đặc trưng)", "Không ẩn", "99,99%", "99,99%", "100,00%", "99,99%", "0,00%"),
-        ("Zero-out Nhóm Số học (9 cột)", "9 cột numeric", "1,13%", "3,20%", "0,28%", "0,52%", "-99,47%"),
-        ("Zero-out Nhóm Phân loại (3 cột)", "proto, conn_state, history", "9,00%", "99,86%", "0,28%", "0,57%", "-99,43%"),
-        ("Zero-out Cổng đích", "id.resp_p", "9,34%", "98,47%", "0,67%", "1,33%", "-98,66%"),
-        ("Zero-out Lịch sử TCP", "history", "9,00%", "99,86%", "0,28%", "0,57%", "-99,43%"),
-        ("Zero-out Volume (4 cột)", "orig_pkts, orig_ip_bytes, resp_pkts, resp_ip_bytes", "91,78%", "91,96%", "99,72%", "95,68%", "-4,31%"),
-        ("Zero-out Thời lượng", "duration", "99,99%", "99,99%", "100,00%", "99,99%", "-0,00%"),
+        ("Baseline (Đủ 12 đặc trưng)", "Không loại", "99,9917%", "99,9922%", "99,9987%", "99,9955%", "0,999999", "0,0000%"),
+        ("Drop Both Ports (còn 10)", "id.resp_p, id.orig_p", "99,1850%", "99,1180%", "99,9967%", "99,5554%", "0,999258", "-0,4400%"),
+        ("Drop Flow Volume (còn 6)", "6 cột bytes & pkts", "99,9867%", "99,9869%", "99,9985%", "99,9927%", "0,999999", "-0,0028%"),
+        ("Drop Categorical Group (còn 9)", "proto, conn_state, history", "99,9900%", "99,9905%", "99,9986%", "99,9945%", "0,999999", "-0,0010%"),
+        ("Drop Connection History (còn 11)", "history", "99,9912%", "99,9910%", "99,9994%", "99,9952%", "0,999999", "-0,0003%"),
+        ("Drop Flow Duration (còn 11)", "duration", "99,9924%", "99,9926%", "99,9990%", "99,9958%", "0,999999", "+0,0003%"),
     ]
     add_styled_table(
         doc,
-        ["Kịch bản Ablation", "Cột bị gán 0", "Acc", "Prec", "Rec", "F1-Score", "Delta F1"],
+        ["Kịch bản True Retrain", "Đặc trưng bị loại", "Acc", "Prec", "Rec", "F1-Score", "PR-AUC", "Delta F1"],
         ablation_rows,
-        caption_text="Bảng 2.8: Kết quả phân tích độ nhạy đặc trưng (Zero-out Ablation) trên 1.139.259 luồng test",
-        col_widths=[3.8, 3.6, 1.5, 1.5, 1.6, 1.9, 2.1],
-        center_cols={2, 3, 4, 5, 6},
+        caption_text="Bảng 2.9: Kết quả phân tích độ nhạy đặc trưng bằng True Retrain Ablation trên 1.139.259 luồng Test",
+        col_widths=[3.6, 2.7, 1.5, 1.5, 1.5, 1.7, 1.7, 1.8],
+        center_cols={2, 3, 4, 5, 6, 7},
     )
-    add_figure_with_caption(doc, "figure_ablation_study.png", "Hình 2.17: Phân tích độ nhạy đặc trưng (Zero-out Ablation Study) trên 1.139.259 luồng test", width_inches=5.8)
+    add_figure_with_caption(doc, "figure_ablation_study.png", "Hình 2.24: Đối sánh True Retrain Ablation Study (F1-Score & PR-AUC) trên 1.139.259 luồng Test", width_inches=5.8)
 
-    add_heading_custom(doc, "2.5.4. Kiểm thử ngoài miền (Strict OOD) trên Botnet Torii và sự trung thực của PR-AUC", level=3)
     add_body_para(
         doc,
-        "Để trả lời câu hỏi cốt lõi: \"Nếu gặp một họ Botnet hoàn toàn chưa từng xuất hiện trong tập Train, mô hình có phát hiện được không?\", "
-        "scripts/evaluate_ood.py thiết lập phép thử Leave-One-Scenario-Out: lọc sạch 100% bản ghi Torii khỏi train_set.csv (còn 4.551.801 luồng) "
-        "để huấn luyện mô hình Strict OOD LightGBM, sau đó kiểm thử trên 6.495 luồng nguyên bản từ Capture-20-1_Torii.labeled và Capture-21-1_Torii.labeled "
-        "(gồm 30 luồng Torii C&C độc hại — 0,46%, và 6.465 luồng nền sạch — 99,54%). Kết quả đối sánh được ghi nhận tại Bảng 2.9 và Hình 2.18."
+        "Song song với True Retrain Ablation, phép đo Permutation Importance (hoán vị ngẫu nhiên từng cột lặp 3 lần trên 50.000 mẫu Test phân tầng, "
+        "tệp permutation_importance_results.csv — Bảng 2.10) đo mức suy giảm độ chính xác trực tiếp của mô hình đã đóng gói khi phá vỡ từng đặc trưng. "
+        "id.resp_p tiếp tục dẫn đầu tuyệt đối với mức sụt giảm 0,1320 ± 0,0003 (gấp gần 7 lần đặc trưng đứng thứ hai là proto với 0,0190 ± 0,0002), "
+        "khẳng định một lần nữa rủi ro phụ thuộc vào phân phối cổng đích quen thuộc nếu không có phòng tuyến bổ trợ ngoài miền."
+    )
+
+    perm_rows = [
+        ("1", "id.resp_p", "0,1320", "± 0,0003", "Cổng đích dịch vụ (Ảnh hưởng lớn nhất khi bị nhiễu)"),
+        ("2", "proto", "0,0190", "± 0,0002", "Giao thức tầng giao vận"),
+        ("3", "orig_bytes", "0,0062", "± 0,0001", "Byte tải trọng gửi từ nguồn"),
+        ("4", "history", "0,0048", "± 0,0002", "Chuỗi cờ trạng thái TCP"),
+        ("5", "orig_ip_bytes", "0,0032", "± 0,0001", "Tổng byte IP gửi từ nguồn"),
+        ("6", "id.orig_p", "0,0009", "± 0,00005", "Cổng nguồn"),
+        ("7", "conn_state", "0,0008", "± 0,0000", "Trạng thái kết nối Zeek"),
+        ("8–12", "resp_ip_bytes, duration, resp_pkts, resp_bytes, orig_pkts", "≤ 0,00004", "≤ 0,00001", "Ảnh hưởng biên nhỏ khi các đặc trưng khác còn nguyên"),
+    ]
+    add_styled_table(
+        doc,
+        ["Hạng", "Đặc trưng", "Importance Mean", "Độ lệch chuẩn", "Ghi chú đánh giá"],
+        perm_rows,
+        caption_text="Bảng 2.10: Xếp hạng mức độ quan trọng đặc trưng theo Permutation Importance phân tầng (50.000 mẫu Test)",
+        col_widths=[1.4, 4.4, 2.6, 2.4, 5.2],
+        center_cols={0, 2, 3},
+    )
+
+    add_heading_custom(doc, "2.5.4. Kiểm thử ngoài miền (4-Scenario LOSO OOD) và sự trung thực của PR-AUC", level=3)
+    add_body_para(
+        doc,
+        "Để đánh giá khách quan khả năng khái quát hóa khi gặp họ Botnet chưa từng thấy trong lúc huấn luyện (Zero-Day / OOD) mà hoàn toàn không bị rò rỉ dữ liệu kiểm thử, "
+        "scripts/evaluate_ood.py thiết lập quy chuẩn Clean 4-Scenario Leave-One-Scenario-Out (LOSO): cố định một tập Hold-out Benign Pool gồm 50.000 mẫu Benign "
+        "rút 100% từ test_set.csv (random_state=42, 0% giao cắt với Train); với mỗi kịch bản mục tiêu (Hakai, Muhstik, Mirai-Var, Torii), tập Fold Train chỉ lấy từ train_set.csv "
+        "sau khi loại bỏ sạch kịch bản đó, và fit mới OrdinalEncoder(unknown_value=-1) chỉ trên Fold Train. Ngoài ra, mô hình Deployed Bundle (có 28/30 mẫu Torii trong Train) "
+        "và Strict OOD Torii (0 mẫu Torii trong Train) được đối chiếu thêm trên 6.495 luồng gốc của Capture-20-1 & 21-1 (30 Torii + 6.465 Benign). Toàn bộ kết quả từ ood_evaluation_results.csv được trình bày ở Bảng 2.11, Hình 2.25 và Hình 2.26."
     )
 
     ood_rows = [
-        ("Deployed Bundle (Có Torii trong Train)", "99,75%", "100,00%", "46,67% (14/30)", "63,64%", "1,0000", "1,0000", "53,33%"),
-        ("Strict OOD Model (0 dòng Torii trong Train)", "99,54%", "0,00%", "0,00% (0/30)", "0,00%", "0,9668", "0,5296", "100,00%"),
+        ("LOSO_Hakai (Train 4.548.655 | 1.601/50k)", "96,85%", "0,00%", "0,00% (0/1.601)", "0,00%", "0,00004", "0,0202", "0,054%", "100,00%"),
+        ("LOSO_Muhstik (Train 4.437.068 | 29.159/50k)", "93,97%", "98,76%", "84,70% (24.699/29.159)", "91,19%", "0,9595", "0,9480", "0,62%", "15,30%"),
+        ("LOSO_Mirai-Var (Train 4.538.607 | 4.339/50k)", "91,98%", "35,59%", "0,48% (21/4.339)", "0,95%", "0,8187", "0,2840", "0,076%", "99,52%"),
+        ("LOSO_Torii (Train 4.551.801 | 30/50k)", "99,85%", "0,00%", "0,00% (0/30)", "0,00%", "0,9783", "0,0191", "0,09%", "100,00%"),
+        ("Torii Raw — Deployed Bundle (Overlap 28/30)", "99,71%", "100,00%", "36,67% (11/30)", "53,66%", "1,0000", "1,0000", "0,00%", "63,33%"),
+        ("Torii Raw — Strict OOD (0 Torii in Train)", "99,54%", "0,00%", "0,00% (0/30)", "0,00%", "0,9998", "0,9432", "0,00%", "100,00%"),
     ]
     add_styled_table(
         doc,
-        ["Mô hình kiểm thử OOD", "Acc", "Prec", "Recall", "F1", "ROC-AUC", "PR-AUC", "FNR"],
+        ["Kịch bản kiểm thử OOD", "Acc", "Prec", "Recall", "F1", "ROC", "PR-AUC", "FPR", "FNR"],
         ood_rows,
-        caption_text="Bảng 2.9: Kết quả kiểm thử ngoài miền (Strict OOD) trên Botnet Torii (Capture 20-1 & 21-1)",
-        col_widths=[4.4, 1.5, 1.5, 2.2, 1.5, 1.7, 1.6, 1.6],
-        center_cols={1, 2, 3, 4, 5, 6, 7},
+        caption_text="Bảng 2.11: Kết quả kiểm thử ngoài miền (4-Scenario LOSO & Torii Raw OOD) với Fixed 50k Benign Pool",
+        col_widths=[4.4, 1.3, 1.3, 2.4, 1.3, 1.4, 1.4, 1.2, 1.3],
+        center_cols={1, 2, 3, 4, 5, 6, 7, 8},
     )
 
     add_body_para(
         doc,
-        "Phát hiện khoa học quan trọng từ thí nghiệm OOD (Bảng 2.9): "
-        "(1) Deployed Bundle đạt PR-AUC 1,0000 chủ yếu do tập kiểm thử kết hợp Capture 20-1 & 21-1 có giao thoa (overlap) một phần dữ liệu với train_set.csv, "
-        "nhưng ngay cả khi đó Recall tại ngưỡng 0,5 cũng chỉ đạt 46,67% (14/30); "
-        "(2) Với Strict OOD Model (hoàn toàn không thấy Torii khi học), Accuracy đạt tới 99,54% và ROC-AUC đạt 0,9668 dù Recall = 0,00% (bỏ sót 30/30 mẫu, FNR = 100%) — "
-        "chứng minh cái bẫy nguy hiểm của Accuracy/ROC-AUC trên dữ liệu mất cân bằng cực đoan, trong khi PR-AUC sụt từ 1,0000 xuống 0,5296 "
-        "(Capture-20-1 PR-AUC = 0,2559; Capture-21-1 PR-AUC = 0,9106) đã phản ánh trung thực sự suy giảm hiệu năng; "
-        "(3) Điều này là luận cứ thực nghiệm xác đáng để đề xuất kiến trúc Phòng thủ Đa tầng (Hybrid Defense-in-Depth): "
-        "dùng Machine Learning xử lý các đợt tấn công bạo lực tốc độ cao (PortScan, DDoS, Brute-Force đạt ~100%) kết hợp với luật Threat Intelligence / Anomaly Detection "
-        "chuyên giám sát các kết nối C&C bất thường (cổng 4444, 6667, 8443) và hành vi chuỗi thời gian."
+        "Phát hiện khoa học quan trọng từ thực nghiệm LOSO OOD (Bảng 2.11): "
+        "(1) Khi họ Botnet mới có cấu trúc hành vi tương đồng với dữ liệu đã học (như Muhstik với các dòng quét/brute-force), mô hình vẫn tổng quát hóa tốt (Recall = 84,70%, F1 = 91,19%, PR-AUC = 0,9480); "
+        "(2) Ngược lại, khi vắng hoàn toàn các họ mang chữ ký cổng/hành vi khác biệt (LOSO_Hakai: F1 = 0,00%, PR-AUC = 0,0202; LOSO_Mirai-Var: Recall = 0,48%, F1 = 0,95%, PR-AUC = 0,2840; LOSO_Torii: Recall = 0,00%, PR-AUC = 0,0191), "
+        "mô hình nhị phân bị tụt giảm nghiêm trọng dù Accuracy vẫn đạt 91,98%–99,85% và ROC-AUC trên Torii đạt tới 0,9783 — minh chứng trực diện cho cái bẫy của Accuracy và ROC-AUC trên tập mất cân bằng cực đoan, "
+        "trong khi PR-AUC phản ánh trung thực mức độ sụt giảm; "
+        "(3) Trên 6.495 luồng Torii thô, ngay cả Deployed Bundle (có giao thoa 28/30 mẫu Torii trong Train) cũng chỉ đạt Recall 11/30 (36,67%, F1 = 53,66%) tại ngưỡng 0,5, còn Strict OOD bỏ sót 30/30 mẫu (0,00%). "
+        "Kết quả này là luận cứ thực nghiệm trực tiếp dẫn tới kiến trúc Phòng thủ Đa tầng Hybrid-L2 ở Chương 3."
     )
-    add_figure_with_caption(doc, "figure_ood_pr_roc_curve.png", "Hình 2.18: Đối sánh ROC-AUC và PR-AUC trong kiểm thử ngoài miền (OOD) trên Botnet Torii", width_inches=6.0)
+    add_figure_with_caption(doc, "fig23_loso_ood_matrix.png", "Hình 2.25: Ma trận 4-Scenario Leave-One-Scenario-Out (LOSO) với Fixed 50k Benign Hold-out Pool", width_inches=5.9)
+    add_figure_with_caption(doc, "figure_ood_pr_roc_curve.png", "Hình 2.26: Đối sánh ROC-AUC và PR-AUC trên 6.495 luồng Torii thô (Deployed Overlap vs Strict OOD)", width_inches=6.0)
 
     add_heading_custom(doc, "2.6. Kết chương 2", level=2)
     add_body_para(
         doc,
-        "Chương 2 đã hoàn thiện quy trình tiền xử lý 12 đặc trưng trên 5.696.295 luồng Stratosphere IoT-23, đối sánh 5 thuật toán để chọn LightGBM "
-        "(Accuracy 99,99%, tốc độ train nhanh nhất 15,85s), đồng thời công bố minh bạch cả điểm mạnh lẫn giới hạn OOD trên họ Torii thông qua "
-        "kiểm thử đa lớp, độ nhạy đặc trưng và PR-AUC. Chương 3 tiếp tục trình bày hệ thống phần mềm giả lập 3 bên ứng dụng mô hình này."
+        "Chương 2 đã hoàn thiện quy trình Option A chống rò rỉ dữ liệu (OrdinalEncoder unknown_value=-1 & StandardScaler shape (9,) chỉ fit trên Train) "
+        "trên 5.696.295 luồng Stratosphere IoT-23, chọn LightGBM (Accuracy 99,99%, F1 = 99,9955%, ROC-AUC = 0,999992, PR-AUC = 0,999999, train nhanh nhất 20,30s, FPR = 0,08%), "
+        "và công bố minh bạch giới hạn khái quát hóa ngoài miền qua Native TreeSHAP, Multiclass 6 lớp (Macro F1 = 97,95%), True Retrain Ablation, Permutation Importance và 4-Scenario LOSO OOD. "
+        "Chương 3 trình bày cách tích hợp mô hình cùng tầng Hybrid-L2 vào hệ thống phòng vệ 3 bên thời gian thực."
     )
 
     doc.add_page_break()
@@ -1175,15 +1261,16 @@ def build_complete_word_report():
     add_body_para(
         doc,
         "Hệ thống kiểm thử thực nghiệm được xây dựng theo kiến trúc Simulation Testbed 3 Bên trong thư mục live_demo/ "
-        "(khởi chạy bằng 1 cú nhấp chuột qua start_demo_3_ben.bat trên 1 laptop hoặc phân tán trên 2 laptop qua LAN/Wi-Fi). "
-        "Nền tảng sử dụng Python 3.12 (http.server, socket, threading, joblib, LightGBM, Pandas) và giao diện Web HTML5/CSS3/Fetch API "
-        "cập nhật thời gian thực mỗi 1–2 giây. Bảng 3.1 thống nhất vai trò và cổng kết nối của cả 3 phân hệ."
+        "(khởi chạy bằng 1 cú nhấp chuột qua start_demo_3_ben.bat trên 1 laptop hoặc phân tán trên 2 laptop qua LAN/Wi-Fi), "
+        "đồng thời tích hợp cầu nối live_demo/live_pcap_bridge.py hỗ trợ đọc nhật ký Zeek conn.log thực tế theo thời gian thực để đẩy vào /api/inspect_flow. "
+        "Nền tảng sử dụng Python 3.12 (ThreadingHTTPServer đa luồng, socket, threading, joblib, LightGBM C++ Booster API, NumPy) và giao diện Web HTML5/CSS3/Fetch API "
+        "cập nhật thời gian thực mỗi 1 giây. Bảng 3.1 thống nhất vai trò và cổng kết nối của cả 3 phân hệ."
     )
 
     arch_nodes_rows = [
         ("Bên 1: Kẻ tấn công (Red Team Console)", "live_demo/attacker_botnet_console.py", "TCP 9090 (Web UI & CLI --auto-demo)", "Kiểm thử viên xâm nhập (Red Team)", "Phát động 4 kịch bản tấn công Botnet + 1 luồng Benign đối chứng, kết nối TCP thật tới cổng Telnet 2323 của Victim"),
-        ("Bên 2: Trạm gác AI NIDS (Admin SOC)", "live_demo/ai_nids_guardian_server.py", "TCP 5000 (SOC UI & REST API)", "Quản trị viên An ninh mạng (Admin)", "Nạp iot_nids_bundle.joblib, phân tích flow theo thời gian thực, phân loại hành vi hậu xử lý, bật/tắt IPS Auto-Block và xuất CSV"),
-        ("Bên 3: Thiết bị IoT Nạn nhân (Victim)", "live_demo/victim_iot_server.py", "TCP 8088 (Web UI) & TCP 2323 (Telnet)", "Người sử dụng cuối (User) & IoT Device", "Giả lập Camera DUT-SmartCam-Pro-X1, gửi telemetry hợp lệ định kỳ mỗi 4 giây và mở dịch vụ Telnet giả lập trên cổng 2323"),
+        ("Bên 2: Trạm gác AI NIDS (Admin SOC)", "live_demo/ai_nids_guardian_server.py", "TCP 5000 (SOC UI & REST API)", "Quản trị viên An ninh mạng (Admin)", "Nạp LightGBM Binary + Multiclass 6 lớp, suy luận C++ Booster (~0,34–0,35 ms EMA), chạy Hybrid-L2, xác thực X-SOC-Token và chống XSS"),
+        ("Bên 3: Thiết bị IoT Nạn nhân (Victim)", "live_demo/victim_iot_server.py", "TCP 8088 (Web UI) & TCP 2323 (Telnet)", "Người sử dụng cuối (User) & IoT Device", "Giả lập Camera DUT-SmartCam-Pro-X1, gửi telemetry hợp lệ định kỳ, mở Telnet 2323 và thực thi Fail-Closed 403/503"),
     ]
     add_styled_table(
         doc,
@@ -1199,72 +1286,75 @@ def build_complete_word_report():
     add_heading_custom(doc, "3.2.1. Chức năng của người quản trị (Admin — Trạm gác AI NIDS / SOC Dashboard :5000)", level=3)
     add_body_para(
         doc,
-        "Giao diện Admin SOC Dashboard tại http://127.0.0.1:5000 cung cấp 4 nhóm chức năng nghiệp vụ cho quản trị viên an ninh mạng:"
+        "Giao diện Admin SOC Dashboard tại http://127.0.0.1:5000 vận hành trên máy chủ đa luồng ThreadingHTTPServer, cung cấp 5 nhóm chức năng nghiệp vụ và bảo mật:"
     )
-    add_bullet_para(doc, "1. Giám sát KPI an ninh thời gian thực: ", "Hiển thị tổng số luồng đã kiểm tra, số luồng Benign, số luồng Malicious, số IP đang bị khóa và độ trễ suy luận trung bình (EMA).")
-    add_bullet_para(doc, "2. Định danh hành vi kết hợp ML + Rule hậu xử lý: ", "Khi LightGBM dự đoán Malicious (nhãn 1), hàm classify_botnet_behavior() ánh xạ cổng đích (id.resp_p), cờ trạng thái (conn_state) và lượng gói tin (orig_pkts/orig_bytes) thành nhãn hành vi dễ hiểu trên bảng Live Flow Stream.")
-    add_bullet_para(doc, "3. Quản lý chế độ IDS/IPS và Blacklist tường lửa: ", "Cho phép bật/tắt IPS Auto-Block, khóa thủ công IP qua /api/admin/block_ip, mở khóa qua /api/admin/unblock_ip hoặc xóa nhật ký sự cố.")
-    add_bullet_para(doc, "4. Xuất nhật ký kiểm toán CSV: ", "Cho phép tải xuống tệp iot_nids_security_logs.csv (UTF-8 BOM) qua /api/admin/export_csv phục vụ điều tra sự cố.")
+    add_bullet_para(doc, "1. Giám sát KPI an ninh và độ trễ C++ Booster: ", "Hiển thị tổng số luồng kiểm tra, Benign, Malicious, số yêu cầu đã chặn, số IP đang khóa và độ trễ AI trung bình (EMA) sử dụng mảng NumPy np.float32 cùng LightGBM C++ Booster API (num_threads=1).")
+    add_bullet_para(doc, "2. Phân loại hành vi tích hợp Multiclass 6 lớp + Rule hậu xử lý: ", "Khi phát hiện Malicious, Guardian suy luận trực tiếp bằng mô hình Multiclass LightGBM 6 lớp (iot_nids_multiclass_bundle.joblib) kết hợp hàm classify_botnet_behavior() để gán nhãn hành vi cụ thể trên bảng Live Flow Stream.")
+    add_bullet_para(doc, "3. Phòng tuyến kép Hybrid-L2 (Sliding Window & C&C Ports): ", "Cho phép Admin bật/tắt tầng Hybrid-L2 ngay trên giao diện: phát hiện các cổng C&C nhạy cảm của Torii/IRC (4444, 6667, 8443) và phát hiện quét cổng trượt >= 5 cổng đích khác nhau trong cửa sổ 60 giây cho mỗi IP nguồn.")
+    add_bullet_para(doc, "4. Bảo mật quản trị X-SOC-Token & chống XSS: ", "Mọi API quản trị (/api/admin/toggle_autoblock, /api/admin/toggle_l2, /api/admin/block_ip, /api/admin/unblock_ip, /api/admin/clear_logs, /api/admin/export_csv) đều bắt buộc xác thực header X-SOC-Token qua hmac.compare_digest() (trả HTTP 403 nếu thiếu/sai); giao diện JS sử dụng hàm escapeHtml() khi render toàn bộ bảng luồng và Blacklist.")
+    add_bullet_para(doc, "5. Xuất nhật ký kiểm toán CSV: ", "Cho phép tải xuống tệp iot_nids_security_logs.csv (UTF-8 BOM) phục vụ điều tra sự cố sau diễn tập.")
     add_figure_with_caption(doc, "dashboard_demo.png", "Hình 3.1: Ảnh chụp thực tế giao diện Quản trị viên Admin SOC Dashboard (Cổng 5000)", width_inches=6.1, folder=SLIDE_FIG_DIR)
 
     add_heading_custom(doc, "3.2.2. Chức năng của người sử dụng (User — Thiết bị IoT Nạn nhân DUT-SmartCam-Pro-X1 :8088 & :2323)", level=3)
     add_body_para(
         doc,
-        "Giao diện Smart Home IoT Portal tại http://127.0.0.1:8088 mô phỏng góc nhìn của người sử dụng thiết bị IoT gia đình:"
+        "Giao diện Smart Home IoT Portal tại http://127.0.0.1:8088 (Hình 3.2) vận hành trên ThreadingHTTPServer, mô phỏng góc nhìn người sử dụng thiết bị IoT gia đình:"
     )
     add_bullet_para(doc, "1. Theo dõi cảm biến và trạng thái thiết bị: ", "Hiển thị nhiệt độ, độ ẩm, trạng thái khóa cửa thông minh, chế độ ghi hình HD 1080p và bộ đếm gói telemetry sạch đã gửi.")
-    add_bullet_para(doc, "2. Tương tác người dùng và Telemetry nền hợp lệ: ", "Cung cấp các nút đồng bộ NTP (cổng 123 UDP), gửi bản tin MQTT (cổng 1883 TCP) hoặc đổi trạng thái khóa cửa; đồng thời tự động phát sinh luồng sạch (conn_state=SF, history=ShADadFf) mỗi 4 giây qua Gateway AI NIDS.")
-    add_bullet_para(doc, "3. Dịch vụ Telnet Daemon cổng TCP 2323 và kiểm soát truy cập: ", "Mở socket TCP thật tại cổng 2323 trả về banner đăng nhập giả lập; mọi yêu cầu HTTP GET tới cổng 8088 đều được kiểm tra qua /api/inspect_flow và trả về HTTP 403 FORBIDDEN nếu Gateway trả về hành động BLOCK.")
+    add_bullet_para(doc, "2. Tương tác người dùng và Telemetry nền hợp lệ: ", "Cung cấp các nút đồng bộ NTP (cổng 123 UDP), gửi bản tin MQTT (cổng 1883 TCP) hoặc đổi trạng thái khóa cửa; đồng thời tự động phát sinh luồng sạch (conn_state=SF, history=ShADadFf) gửi qua Gateway AI NIDS.")
+    add_bullet_para(doc, "3. Kiểm soát truy cập Fail-Closed (HTTP 403 / 503) và Telnet Daemon :2323: ", "Mở socket TCP thật tại cổng 2323; mọi yêu cầu HTTP GET tới cổng 8088 đều kiểm tra qua /api/inspect_flow — trả HTTP 403 FORBIDDEN nếu Gateway ra lệnh BLOCK, và fail-closed trả HTTP 503 SERVICE UNAVAILABLE (DEGRADED_ALERT) nếu Guardian mất kết nối thay vì cho qua mù.")
+    add_figure_with_caption(doc, "victim_portal.png", "Hình 3.2: Ảnh chụp thực tế giao diện Thiết bị IoT Nạn nhân Victim Portal (Cổng 8088)", width_inches=6.0, folder=SLIDE_FIG_DIR)
 
     add_heading_custom(doc, "3.2.3. Chức năng kiểm thử xâm nhập (Red Team — Attacker Botnet Console :9090)", level=3)
     add_body_para(
         doc,
-        "Trạm Kẻ tấn công (http://127.0.0.1:9090 hoặc chế độ CLI --auto-demo) cho phép kiểm thử viên cấu hình IP nguồn giả lập, "
+        "Trạm Kẻ tấn công (http://127.0.0.1:9090 hoặc chế độ CLI --auto-demo, Hình 3.3) cho phép kiểm thử viên cấu hình IP nguồn giả lập, "
         "địa chỉ Guardian Server và phát động tuần tự 5 kịch bản: (1) Mirai Horizontal Port Scan (8 cổng 23, 2323, 22, 80, 5555, 8080, 7547, 37215), "
-        "(2) Mirai Telnet Brute-Force (6 phiên nhắm cổng 2323 kèm kết nối TCP thật tới cổng 2323), (3) Torii C&C Beaconing (cổng 4444, 6667, 8443), "
+        "(2) Mirai Telnet Brute-Force (6 phiên nhắm cổng 2323 kèm kết nối TCP thật tới cổng 2323), (3) Torii C&C Beaconing (4 luồng qua cổng 4444, 6667, 8443), "
         "(4) Hajime DDoS SYN Flood (10 luồng cổng 80) và (5) Benign Traffic đối chứng (4 luồng sạch qua cổng 443, 123, 53, 8088)."
     )
-    add_figure_with_caption(doc, "attacker_console.png", "Hình 3.2: Ảnh chụp thực tế giao diện Kẻ tấn công Red Team Botnet Console (Cổng 9090)", width_inches=6.0, folder=SLIDE_FIG_DIR)
+    add_figure_with_caption(doc, "attacker_console.png", "Hình 3.3: Ảnh chụp thực tế giao diện Kẻ tấn công Red Team Botnet Console (Cổng 9090)", width_inches=6.0, folder=SLIDE_FIG_DIR)
 
-    add_heading_custom(doc, "3.3. Kết quả kiểm thử thực chiến 5 kịch bản tấn công - phòng thủ", level=2)
+    add_heading_custom(doc, "3.3. Kết quả kiểm thử thực chiến 5 kịch bản tấn công - phòng thủ (ML-Only vs Hybrid-L2)", level=2)
     add_body_para(
         doc,
-        "Để đảm bảo tính khách quan 100%, hệ thống demo không sử dụng bất kỳ cờ gợi ý (hint) nào — Guardian AI chỉ dựa thuần túy vào 12 đặc trưng luồng mạng "
-        "để ra quyết định. Kết quả kiểm chứng trực tiếp mô hình iot_nids_bundle.joblib trên 32 luồng của 5 kịch bản được ghi nhận trung thực trong Bảng 3.2 và Hình 3.3:"
+        "Để đảm bảo tính khách quan 100%, script scripts/run_demo_and_capture.py thực hiện reset sạch toàn bộ nhật ký và Blacklist (/api/admin/clear_logs kèm clear_blacklist=True) "
+        "trước mỗi lượt chạy, đo tách biệt 3 lượt ở chế độ ML-Only và 3 lượt ở chế độ Hybrid-L2 (32 luồng/lượt: 28 tấn công + 4 sạch), không dùng bất kỳ cờ gợi ý nào. "
+        "Kết quả thực tế từ demo_results_summary.json được tổng hợp tại Bảng 3.2 và Hình 3.4."
     )
 
     live_test_rows = [
-        ("0", "Benign SmartHome Traffic", "443, 123, 53, 8088 (SF)", "0/4 chặn (100% Pass)", "0% Báo động giả; toàn bộ lưu lượng hợp lệ được ALLOW"),
-        ("1", "Mirai Horizontal Port Scan", "23, 2323, 22, 80, 5555, 8080, 7547, 37215 (S0)", "4/8 chặn (50,0%)", "Chặn 100% cổng 23, 2323, 22, 8080; bỏ sót cổng 80, 5555, 7547, 37215 (xác suất Malicious < 0,5)"),
-        ("2", "Mirai Telnet Brute-Force", "2323 x 6 (S0)", "6/6 chặn (100,0%)", "Chặn tuyệt đối 100% (confidence ~100%)"),
-        ("3", "Torii C&C Beaconing", "4444 (x2), 6667, 8443 (S0)", "1/4 chặn (25,0%)", "Chặn cổng 6667 (xác suất 0,571); bỏ sót 4444 (0,004) và 8443 (0,030)"),
-        ("4", "Hajime DDoS SYN Flood", "80 x 10 (S0, orig_ip_bytes=40)", "10/10 chặn (100,0%)", "Chặn tuyệt đối 100% nhờ tổ hợp cổng 80 + orig_ip_bytes=40 + S0"),
+        ("0", "Benign SmartHome Traffic", "443, 123, 53, 8088 (SF)", "0/4 (0,0% FP)", "0/4 (0,0% FP)", "100% ALLOW hợp lệ ở cả 2 chế độ"),
+        ("1", "Mirai Port Scan (S0)", "23, 2323, 22, 80, 5555, 8080, 7547, 37215", "8/8 (100,0%)", "8/8 (100,0%)", "Mô hình Option A bắt trọn 8/8 cổng quét S0"),
+        ("2", "Credential Brute-Force", "2323 x 6 (S0 / REJ)", "6/6 (100,0%)", "6/6 (100,0%)", "Chặn tuyệt đối 100% + tự động đưa IP vào Blacklist"),
+        ("3", "Torii C&C Reverse Shell", "4444 (x2), 6667, 8443", "3/4 (75,0%)", "4/4 (100,0%)", "ML-Only sót 1 luồng C&C tinh vi; Hybrid-L2 khóa trọn 4/4"),
+        ("4", "Hajime DDoS SYN Flood", "80 x 10 (S0, orig_ip_bytes=40)", "10/10 (100,0%)", "10/10 (100,0%)", "Chặn tuyệt đối 100% + Multiclass phân loại DDoS"),
+        ("TỔNG", "Tổng hợp 28 luồng tấn công", "5 kịch bản (3 lượt reset sạch)", "27/28 (96,4%)", "28/28 (100,0%)", "0/4 FP; AI EMA ~0,34–0,35 ms; HTTP E2E mean 8,53 ms"),
     ]
     add_styled_table(
         doc,
-        ["TT", "Kịch bản diễn tập", "Cổng đích & Trạng thái", "Tỷ lệ chặn thực tế", "Phân tích hành vi mô hình"],
+        ["TT", "Kịch bản diễn tập", "Cổng đích & Trạng thái", "ML-Only", "Hybrid-L2", "Phân tích hành vi hệ thống"],
         live_test_rows,
-        caption_text="Bảng 3.2: Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng qua Trạm gác AI NIDS/IPS",
-        col_widths=[1.0, 3.6, 3.4, 2.8, 5.2],
-        center_cols={0, 3},
+        caption_text="Bảng 3.2: Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng (ML-Only vs Hybrid-L2)",
+        col_widths=[0.9, 3.2, 3.1, 2.0, 2.0, 4.8],
+        center_cols={0, 3, 4},
     )
 
     add_body_para(
         doc,
-        "Tổng hợp trên 28 luồng tấn công và 4 luồng sạch: Trạm gác AI NIDS đạt tỷ lệ chặn trung bình 21/28 luồng độc hại (75,0%) "
-        "và 0% báo động giả (4/4 Benign ALLOW). Đáng chú ý về độ trễ: trong khi suy luận batch đạt 0,0043 ms/luồng, "
-        "thời gian xử lý đơn lẻ từng luồng qua HTTP API trong ai_nids_guardian_server.py ghi nhận khoảng ~2,9 ms/luồng trên SOC Dashboard "
-        "do chi phí khởi tạo pandas.DataFrame cho từng yêu cầu đơn lẻ. Ngoài ra, kết quả sót các cổng 4444, 8443, 5555, 7547, 37215 "
-        "khớp nhất quán với phát hiện của Chương 2 rằng mô hình LightGBM phụ thuộc rất lớn vào phân phối cổng đích id.resp_p đã gặp trong tập Train."
+        "Đánh giá hiệu năng thực chiến: Với mô hình Canonical Option A, chế độ ML-Only đã nâng tỷ lệ chặn lên 27/28 luồng độc hại (96,4%, chỉ sót 1 luồng Torii C&C ẩn), "
+        "và khi bật tầng Hybrid-L2, hệ thống đạt tỷ lệ chặn tuyệt đối 28/28 (100,0%) mà vẫn giữ 0/4 báo động giả (0,0% FP). "
+        "Nhờ loại bỏ hoàn toàn pandas.DataFrame đơn luồng để chuyển sang mảng NumPy np.float32 kết hợp LightGBM C++ Booster API (num_threads=1), "
+        "độ trễ suy luận AI trung bình (EMA) trên SOC Dashboard đạt 0,35 ms ở chế độ ML-Only và 0,34 ms ở chế độ Hybrid-L2; "
+        "đo kiểm độc lập 100 yêu cầu HTTP End-to-End tới /api/inspect_flow ghi nhận độ trễ trung bình 8,53 ms (P95 = 24,12 ms)."
     )
-    add_figure_with_caption(doc, "demo_scenarios.png", "Hình 3.3: Thống kê tỷ lệ chặn thực tế qua 3 lượt diễn tập 5 kịch bản trên Demo 3 bên", width_inches=5.9, folder=SLIDE_FIG_DIR)
+    add_figure_with_caption(doc, "demo_scenarios.png", "Hình 3.4: Đối sánh tỷ lệ chặn thực tế ML-Only vs Hybrid-L2 qua 3 lượt reset sạch trên Demo 3 bên", width_inches=5.9, folder=SLIDE_FIG_DIR)
 
     add_heading_custom(doc, "3.4. Kết chương 3", level=2)
     add_body_para(
         doc,
-        "Chương 3 đã trình bày kiến trúc triển khai, chức năng chi tiết của 3 phân hệ (Admin SOC, User IoT Device, Red Team Console) "
-        "cùng kết quả kiểm thử thực chiến hoàn toàn trung thực. Những điểm còn hạn chế phát hiện qua thực nghiệm (bỏ sót cổng Torii/Scan lạ, "
-        "chi phí DataFrame cho đơn luồng, thiếu daemon bắt gói tầng kernel) sẽ được tổng kết rõ trong phần Kết luận."
+        "Chương 3 đã trình bày kiến trúc triển khai, các cải tiến bảo mật và hiệu năng của 3 phân hệ (Admin SOC :5000, Victim IoT :8088/:2323, Red Team :9090), "
+        "cùng kết quả đối sánh thực chiến ML-Only (96,4%) và Hybrid-L2 (100,0%) hoàn toàn minh bạch."
     )
 
     doc.add_page_break()
@@ -1275,18 +1365,18 @@ def build_complete_word_report():
     add_heading_custom(doc, "KẾT LUẬN", level=1)
 
     add_heading_custom(doc, "1. Kết quả đạt được", level=2)
-    add_bullet_para(doc, "Xử lý dữ liệu lớn chuẩn mực: ", "Hoàn thành pipeline khai phá và chia tách phân tầng Stratified 80/20 trên 5.696.295 bản ghi Zeek Conn-Log của bộ dữ liệu Stratosphere IoT-23 (4.557.036 Train / 1.139.259 Test), loại bỏ các trường định danh tĩnh gây học vẹt.")
-    add_bullet_para(doc, "Đối sánh và kiểm định đa chiều: ", "Đánh giá 5 thuật toán (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGBM), lựa chọn LightGBM với Accuracy 99,99%, F1-Score 99,99% trên Test độc lập (FPR = 0,12%, batch 0,0043 ms/luồng), đồng thời bổ sung đánh giá Multiclass 6 lớp (Macro F1 = 98,05%), phân tích độ nhạy đặc trưng và kiểm thử Strict OOD bằng PR-AUC.")
-    add_bullet_para(doc, "Hệ thống mô phỏng 3 bên hoàn chỉnh: ", "Xây dựng thành công 3 phân hệ web/CLI độc lập (Red Team :9090, Admin SOC :5000, Victim IoT :8088/:2323) cho phép trình diễn kịch bản tấn công Botnet, phân tích luồng và tự động chặn IP trong mạng nội bộ.")
+    add_bullet_para(doc, "Xử lý dữ liệu lớn chuẩn mực Anti-Leakage (Option A): ", "Hoàn thành tái lập (scripts/build_combined_dataset.py) và chia tách phân tầng Stratified 80/20 trên 5.696.295 bản ghi Zeek Conn-Log của Stratosphere IoT-23 (4.557.036 Train / 1.139.259 Test), chỉ fit OrdinalEncoder(unknown_value=-1) và StandardScaler (shape (9,)) trên tập Train.")
+    add_bullet_para(doc, "Đối sánh và kiểm định đa chiều: ", "Đánh giá công bằng 5 thuật toán trên toàn bộ 1.139.259 dòng Test, lựa chọn LightGBM với Accuracy 99,99%, F1-Score 99,9955%, ROC-AUC 0,999992, PR-AUC 0,999999, FPR = 0,08% (TN=99.511, FP=81, FN=13, TP=1.039.654), thời gian huấn luyện nhanh nhất 20,30s, batch 0,00134 ms/luồng và đơn luồng C++ Booster 0,1232 ms/luồng; đồng thời hoàn tất Native TreeSHAP, Multiclass 6 lớp (Macro F1 = 97,95%), True Retrain Ablation, Permutation Importance và 4-Scenario LOSO OOD.")
+    add_bullet_para(doc, "Hệ thống mô phỏng 3 bên bảo mật & thực chiến: ", "Xây dựng hoàn chỉnh 3 phân hệ trên ThreadingHTTPServer (Red Team :9090, Admin SOC :5000, Victim IoT :8088/:2323 với Fail-Closed 403/503), tích hợp trực tiếp LightGBM Binary + Multiclass 6 lớp, Hybrid-L2 (chặn 28/28 = 100%, 0% FP, AI EMA ~0,34–0,35 ms, HTTP E2E mean 8,53 ms), xác thực X-SOC-Token, escapeHtml() chống XSS và cầu nối live_demo/live_pcap_bridge.py.")
 
     add_heading_custom(doc, "2. Hạn chế của đề tài", level=2)
-    add_bullet_para(doc, "Khả năng khái quát hóa ngoài miền (OOD) trên Botnet ẩn mình: ", "Phép thử Strict OOD chứng minh mô hình LightGBM nhị phân bỏ sót 100% (0/30) mẫu Torii C&C khi chưa từng thấy trong tập Train (PR-AUC = 0,5296), và trong demo thực tế cũng bỏ sót các cổng 4444, 8443, 5555, 7547, 37215 do phụ thuộc nặng vào id.resp_p (1.598 splits).")
-    add_bullet_para(doc, "Mô hình thực nghiệm dạng Simulation Testbed: ", "Hệ thống demo nhận metadata JSON qua REST API, chưa tích hợp daemon bắt gói tin thô tầng kernel (libpcap / Zeek live / eBPF); phân loại chi tiết họ mã độc trên SOC hiện dùng luật hậu xử lý dựa trên dự đoán nhị phân thay vì tích hợp trực tiếp mô hình Multiclass LightGBM.")
-    add_bullet_para(doc, "Gia cố an toàn và hiệu năng triển khai: ", "Giao diện Admin SOC dùng HTTPServer đơn luồng phục vụ Lab, chưa có xác thực JWT/RBAC, cần chuẩn hóa dữ liệu đầu vào trước khi hiển thị để phòng ngừa XSS và thay thế pandas.DataFrame đơn luồng bằng mảng NumPy để giảm độ trễ từ ~2,9 ms xuống dưới 0,5 ms.")
+    add_bullet_para(doc, "Khả năng khái quát hóa Zero-day thuần túy ở lớp ML-Only: ", "Thực nghiệm 4-Scenario LOSO OOD chỉ ra khi loại bỏ hoàn toàn các họ Botnet mang dấu hiệu cổng/hành vi khác biệt khỏi tập Train (Hakai F1 = 0,00%, Mirai-Var F1 = 0,95%, Torii F1 = 0,00%), mô hình nhị phân ML-Only ở ngưỡng 0,5 gặp khó khăn do phụ thuộc nặng vào id.resp_p (1.522 splits, SHAP = 1,8130) — đòi hỏi phải có tầng Hybrid-L2 bổ trợ.")
+    add_bullet_para(doc, "Mức độ tích hợp mạng tầng kernel: ", "Hệ thống đã có cầu nối live_demo/live_pcap_bridge.py theo dõi tệp Zeek conn.log thời gian thực, nhưng chưa bắt gói tin thô trực tiếp ở tầng kernel (libpcap / eBPF / XDP) trên phần cứng định tuyến nhúng.")
+    add_bullet_para(doc, "Xác thực cấp độ doanh nghiệp: ", "Cơ chế X-SOC-Token phục vụ an toàn cho môi trường phòng Lab và kiểm thử; khi triển khai thực tế nhiều quản trị viên cần nâng cấp lên quản lý phiên đăng nhập JWT/RBAC và lưu trữ nhật ký bền vững trên cơ sở dữ liệu.")
 
     add_heading_custom(doc, "3. Hướng phát triển của đề tài", level=2)
-    add_bullet_para(doc, "Triển khai phòng thủ đa tầng (Hybrid NIDS) tại Gateway thực tế: ", "Tích hợp trực tiếp Zeek / Suricata kết hợp eBPF/XDP trên phần cứng biên (Raspberry Pi / OpenWrt), phối hợp LightGBM (bắt tấn công bạo lực tốc độ cao) với lớp phát hiện bất thường chuỗi thời gian (LSTM/Autoencoder) và luật Threat Intelligence cho các cổng C&C mới.")
-    add_bullet_para(doc, "Hoàn thiện phân loại đa lớp & an toàn hệ thống: ", "Tích hợp trực tiếp mô hình Multiclass LightGBM vào SOC, bổ sung xác thực tài khoản quản trị, chuẩn hóa thoát ký tự đầu vào giao diện web và áp dụng Federated Learning để cập nhật mẫu Botnet mới giữa nhiều IoT Gateway.")
+    add_bullet_para(doc, "Triển khai phòng thủ đa tầng tại Gateway Linux nhúng: ", "Tích hợp trực tiếp Zeek / Suricata kết hợp eBPF/XDP trên phần cứng biên (Raspberry Pi / OpenWrt), phối hợp LightGBM (bắt tấn công bạo lực tốc độ cao) với Hybrid-L2 và mô hình phát hiện bất thường chuỗi thời gian (LSTM/Deep Autoencoder) cho Zero-day C&C.")
+    add_bullet_para(doc, "Học liên kết và nâng cấp SOC doanh nghiệp: ", "Áp dụng Federated Learning để cập nhật mẫu Botnet mới giữa nhiều IoT Gateway mà không lộ dữ liệu người dùng, đồng thời bổ sung RBAC/JWT và SIEM forwarding cho Admin SOC Dashboard.")
 
     doc.add_page_break()
 

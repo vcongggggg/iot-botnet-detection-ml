@@ -13,58 +13,79 @@
 Hệ sinh thái Internet vạn vật (IoT) bùng nổ với hàng tỷ thiết bị camera IP, router thông minh, cảm biến công nghiệp nhưng thường có cấu hình phần cứng yếu và thiếu hụt cơ chế bảo mật cơ bản (mật khẩu mặc định cứng, mở dịch vụ Telnet/SSH không mã hóa). Điều này biến các thiết bị IoT thành mục tiêu lây nhiễm hàng đầu của các mạng máy tính ma (Botnet) nguy hiểm như **Mirai**, **Hajime**, và **Torii**.
 
 Đề tài này xây dựng giải pháp phòng vệ mạng cấp độ cổng biên (**AI NIDS/IPS**):
-1. **Huấn luyện & Đánh giá trên 100% dữ liệu lớn (Big Data ML):** Xử lý toàn bộ **5.696.295 bản ghi** luồng mạng Zeek Conn-Log của bộ dữ liệu quốc tế **Stratosphere IoT-23** (Đại học Kỹ thuật Séc - CTU).
-2. **Quy trình chuẩn quốc tế chống Data Leakage:** Áp dụng chia tách phân tầng **Stratified Train-Test Split 80/20** (`4.557.036` dòng Train / `1.139.259` dòng Test độc lập). Bộ mã hóa `OrdinalEncoder` và chuẩn hóa `StandardScaler` chỉ được `fit` trên tập Train và `transform` sang tập Test.
-3. **Thực nghiệm đối sánh 5 thuật toán Machine Learning:** Logistic Regression, Decision Tree, Random Forest, XGBoost và **LightGBM** (mô hình tối ưu nhất đạt **Accuracy 99.99%**, **F1-Score 99.99%**, tốc độ suy luận batch `0.0043 ms/flow`).
-4. **Hệ thống Giả lập Tấn công - Phòng thủ 3 Bên Thời gian thực (Live 3-Tier Testbed):**
-   - **Bên 1: Kẻ tấn công (Red Team Botnet Console - Cổng 9090):** Phát động 4 kịch bản Botnet Kill-Chain hoặc dùng công cụ Kali Linux (`nmap`, `hydra`, `hping3`).
-   - **Bên 2: Trạm gác AI NIDS (Admin SOC Dashboard - Cổng 5000):** Giám sát lưu lượng mạng, phân loại hành vi Botnet và tự động chặn IP qua **IPS Auto-Block**.
-   - **Bên 3: Thiết bị IoT Nạn nhân (Victim Smart Camera - Cổng 8088 & Telnet 2323):** Giả lập camera `DUT-SmartCam-Pro-X1` phục vụ người dùng và phát sinh lưu lượng hợp lệ (Benign).
+1. **Huấn luyện & Đánh giá trên 100% dữ liệu lớn (Big Data ML):** Xử lý toàn bộ **5.696.295 bản ghi** luồng mạng Zeek Conn-Log của bộ dữ liệu quốc tế **Stratosphere IoT-23** (Đại học Kỹ thuật Séc - CTU), có script tái lập từ raw `.labeled` logs (`scripts/build_combined_dataset.py`).
+2. **Quy trình chuẩn quốc tế chống Data Leakage (Option A Canonical):** Áp dụng chia tách phân tầng **Stratified Train-Test Split 80/20** (`4.557.036` dòng Train / `1.139.259` dòng Test độc lập). `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` và `StandardScaler` (`scaler.mean_.shape == (9,)`) **chỉ được `fit` trên tập Train** và `transform` sang tập Test.
+3. **Thực nghiệm đối sánh 5 thuật toán Machine Learning + Đa lớp 6 hành vi:** Logistic Regression, Decision Tree, Random Forest, XGBoost và **LightGBM** (đạt **Accuracy 99.99%**, **F1-Score 99.9955%**, **ROC-AUC 0.999992**, **PR-AUC 0.999999**, độ trễ batch ~`0.00134 ms/flow`, đơn luồng C++ Booster `0.1232 ms/flow`), kèm mô hình **Multiclass LightGBM (6 lớp)** đạt Macro F1 `97.95%` và Overall Accuracy `99.94%`.
+4. **Đánh giá Khoa học Nâng cao (Explainability, True Retrain Ablation & Clean LOSO OOD):** Giải thích bằng **Native TreeSHAP** (10k stratified), **Stratified 50k Permutation Importance**, **True Retrain Ablation** và **Clean 4-Scenario LOSO OOD** (`ood_evaluation_results.csv`).
+5. **Hệ thống Giả lập Tấn công - Phòng thủ 3 Bên Thời gian thực (Live 3-Tier Testbed + Hybrid-L2):**
+   - **Bên 1: Kẻ tấn công (Red Team Botnet Console - Cổng 9090):** Phát động 5 kịch bản (Benign SmartHome, Mirai Port Scan, Telnet Brute-Force, Torii C&C, Hajime DDoS Flood) hoặc dùng công cụ Kali Linux (`nmap`, `hydra`, `hping3`).
+   - **Bên 2: Trạm gác AI NIDS (Admin SOC Dashboard - Cổng 5000):** Tích hợp LightGBM Binary + Multiclass 6 lớp + **Hybrid-L2** (C&C port `4444/6667/8443` & Sliding Window `>= 5` port/60s), tự động khóa IP qua **IPS Auto-Block** và bảo vệ endpoint `/api/admin/*` bằng header `X-SOC-Token`.
+   - **Bên 3: Thiết bị IoT Nạn nhân (Victim Smart Camera - Cổng 8088 & Telnet 2323):** Giả lập camera `DUT-SmartCam-Pro-X1`, sinh lưu lượng hợp lệ và thực thi chặn **Fail-Closed** (HTTP 403/503).
+   - **Zeek Real-time Bridge (`live_demo/live_pcap_bridge.py`):** Cầu nối đọc luồng `conn.log` (`tail -f` / `--dry-run`) đẩy thẳng vào `/api/inspect_flow`.
 
 ---
 
 ## 2. KIẾN TRÚC HỆ THỐNG VÀ DANH MỤC HÌNH ẢNH KHOA HỌC (300 DPI)
 
-Toàn bộ các biểu đồ và sơ đồ kiến trúc chuẩn khoa học 300 DPI được lưu trữ trong thư mục `report_assets/`:
+### 2.1. Biểu đồ chính trong `report_assets/` (27 hình 300 DPI)
 - `fig1_system_architecture.png`: Kiến trúc tổng thể hệ thống phòng vệ AI NIDS và giả lập 3 bên.
-- `fig2_class_distribution.png`: Phân bố nhãn lớp Benign (8,74%) và Malicious (91,26%) trên 5.696.295 bản ghi.
-- `fig3_conn_state_analysis.png`: Phân tích khám phá dữ liệu (EDA): Phân bố trạng thái kết nối Zeek (`S0`, `SF`...) và giao thức mạng.
-- `fig4_feature_importance.png`: Mức độ đóng góp đặc trưng (Feature Importance) trong mô hình LightGBM (Cổng đích `id.resp_p` dẫn đầu).
-- `fig5_model_benchmark.png`: Biểu đồ đối sánh hiệu năng (Accuracy, Precision, Recall, F1) và thời gian huấn luyện 5 mô hình ML.
-- `fig6_confusion_matrix.png`: Ma trận nhầm lẫn (Confusion Matrix) của LightGBM trên 1.139.259 dòng kiểm thử độc lập (TN=99.472, FP=120, FN=18, TP=1.039.649).
-- `fig7_traffic_asymmetry.png`: Phân tích bất đối xứng lưu lượng mạng: Gói tin gửi (orig_pkts) vs Gói tin nhận (resp_pkts).
-- `fig8_live_soc_simulation.png`: Kết quả thực nghiệm hệ thống giả lập 3 bên theo thời gian thực (32 luồng demo).
-- `fig15_roc_curves.png`: Đường cong ROC và chỉ số AUC đối sánh thực tế cả 5 mô hình ML (LightGBM AUC = 0.99998, Random Forest = 0.99999, XGBoost = 0.99983, Decision Tree = 0.99925, Logistic Regression = 0.98577).
+- `fig2_class_distribution.png`: Phân bố nhãn lớp Benign (`8,74%`) và Malicious (`91,26%`) trên `5.696.295` bản ghi.
+- `fig3_conn_state_analysis.png`: Phân tích khám phá dữ liệu (EDA): Phân bố trạng thái kết nối Zeek (`S0`, `SF`...).
+- `fig4_feature_importance.png`: Mức độ đóng góp đặc trưng theo Split Count trong LightGBM (`id.resp_p = 1,522`, `id.orig_p = 281`, `conn_state = 217`, `duration = 207`, `orig_ip_bytes = 203`, `history = 180`, `proto = 87`).
+- `fig5_model_benchmark.png`: Biểu đồ đối sánh hiệu năng (Accuracy, Precision, Recall, F1) 5 mô hình ML.
+- `fig6_confusion_matrix.png`: Ma trận nhầm lẫn của LightGBM trên `1.139.259` dòng kiểm thử độc lập (`TN=99,511`, `FP=81`, `FN=13`, `TP=1,039,654`, `FPR=0.08%`).
+- `fig7_traffic_asymmetry.png`: Phân tích bất đối xứng lưu lượng mạng (`orig_pkts` vs `resp_pkts`).
+- `fig8_live_soc_simulation.png`: Kết quả thực nghiệm hệ thống giả lập 3 bên theo thời gian thực.
+- `fig09_protocol_distribution.png` – `fig14_botnet_family_breakdown.png`: Phân bố giao thức, top cổng đích, thời lượng, dung lượng byte, số gói tin và cơ cấu họ Botnet.
+- `fig15_roc_curves.png`: Đường cong ROC và chỉ số ROC-AUC / PR-AUC đối sánh thực tế cả 5 mô hình ML trên Full `1,139,259` Test Set (`LightGBM = 0.999992 / 0.999999`, `Random Forest = 0.999969 / 0.999997`, `XGBoost = 0.999949 / 0.999995`, `Decision Tree = 0.999772 / 0.999956`, `Logistic Regression = 0.992799 / 0.998782`).
+- `fig16_time_comparison.png`: Đối sánh thời gian huấn luyện (`Train_Time_s`) và thời gian suy luận (`Inference_Time_s`) 5 mô hình ML.
+- `fig17_correlation_mi_eda.png`: Ma trận tương quan Pearson 9 đặc trưng số học và Mutual Information Score trên mẫu phân tầng `100,000` luồng Train.
+- `fig18_port_connstate_heatmap.png`: Heatmap Tỷ lệ độc hại theo `id.resp_p` x `conn_state` trên toàn bộ `1,139,259` dòng Test (chứng minh **S0 Benign thật = 90.87%** do UDP 53/123 timeout, bác bỏ việc lọc tĩnh bằng S0).
+- `fig19_attack_class_profiles.png`: Hồ sơ 6 lớp hành vi trên toàn bộ `4.55M` luồng Train (thang `symlog`).
+- `fig20_missing_pattern_eda.png`: Tỷ lệ giá trị khuyết `'-'` trên toàn bộ `4.55M` luồng Train (`service`, `local_orig`, `local_resp` khuyết >99% nên bị loại bỏ).
+- `fig21_scenario_sublabel_matrix.png`: Ma trận `11 scenario_tag x 11 detailed-label` trên toàn bộ `5,696,295` bản ghi.
+- `fig22_threshold_tuning_pr.png`: Đường cong đánh đổi ngưỡng (`0.01` – `0.95`, bao phủ vùng `< 0.047`) trên `100,000` mẫu validation phân tầng.
+- `fig23_loso_ood_matrix.png`: Ma trận kết quả Clean 4-Scenario LOSO OOD (`Hakai`, `Muhstik`, `Mirai-Var`, `Torii`) trên Fixed `50,000` Benign Hold-out Pool.
+- `fig24_shap_summary.png`: Xếp hạng Mean Absolute SHAP Value (`|SHAP|`) bằng Native TreeSHAP trên `10,000` mẫu Test phân tầng.
+- `figure_multiclass_confusion_matrix.png`, `figure_ablation_study.png`, `figure_ood_pr_roc_curve.png`: Các biểu đồ đánh giá nâng cao cho Báo cáo & Slide.
+
+### 2.2. Hình ảnh trình chiếu trong `figures_slide/` (7 ảnh + `MANIFEST.md`)
+- `demo_scenarios.png`, `per_family_recall.png`, `ood_results.png`, `ablation.png`, `dashboard_demo.png`, `attacker_console.png`, `victim_portal.png`.
 
 ---
 
-## 3. KẾT QUẢ ĐỐI SÁNH 5 MÔ HÌNH MACHINE LEARNING (IoT-23 DATASET)
+## 3. KẾT QUẢ ĐỐI SÁNH 5 MÔ HÌNH MACHINE LEARNING (FULL 1,139,259 TEST SET)
 
-| TT | Mô hình Học máy | Accuracy | Precision | Recall | F1-Score | Thời gian Train (4,55M dòng) | Đánh giá Kỹ thuật |
-| :-: | :--- | :-: | :-: | :-: | :-: | :-: | :--- |
-| 1 | **Logistic Regression** | `98.32%` | `98.82%` | `99.34%` | `99.08%` | `28.67 giây` | Tuyến tính, bỏ sót luồng C&C phi tuyến |
-| 2 | **Decision Tree (CART)** | `99.99%` | `99.99%` | `100.00%` | `100.00%` | `55.12 giây` | Độ chính xác rất cao nhưng cây đơn dễ Overfit |
-| 3 | **Random Forest** | `99.90%` | `99.89%` | `100.00%` | `99.95%` | `71.61 giây` | Ổn định nhưng thời gian huấn luyện chậm nhất |
-| 4 | **XGBoost (Hist Tree)** | `99.90%` | `99.90%` | `100.00%` | `99.95%` | `31.46 giây` | Hiệu năng cao, tốc độ huấn luyện khá nhanh |
-| 5 | **LightGBM (Đề xuất)** | **`99.99%`** | **`99.99%`** | **`100.00%`** | **`99.99%`** | **`19.83 giây`** | **Ngang Decision Tree về độ chính xác, nhanh nhất khi train (19.83s so với 55.12s), chống quá khớp vượt trội** |
+Số liệu chuẩn từ `benchmark_results.csv` và `roc_auc_results.csv` (huấn luyện trên `4,557,036` dòng, kiểm thử trên toàn bộ `1,139,259` dòng):
 
-### Đánh giá trên 1.139.259 dòng Test độc lập (Notebook 02):
-- **True Positives (TP):** `1.039.649 / 1.039.667` luồng độc hại được phát hiện (Tỷ lệ Recall = **`99.9983%`**, chỉ có **FN = 18** luồng).
-- **True Negatives (TN):** `99.472 / 99.592` luồng hợp lệ được phân loại đúng (Tỷ lệ **FP = 120** luồng, tương ứng FPR = **`0.12%`**), triệt tiêu báo động giả và quá tải cảnh báo (Alert Fatigue).
+| TT | Mô hình Học máy | Accuracy | Precision | Recall | F1-Score | ROC-AUC | PR-AUC | Train (s) | Infer (s) | Đánh giá Kỹ thuật |
+| :-: | :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :--- |
+| 1 | **Logistic Regression** (`max_iter=200`) | `98.85%` | `99.30%` | `99.44%` | `99.37%` | `0.992799` | `0.998782` | `77.98s` | `0.091s` | Tuyến tính, bỏ sót luồng C&C phi tuyến |
+| 2 | **Decision Tree** (`max_depth=12`) | `99.99%` | `99.99%` | `100.00%` | `99.9959%` | `0.999772` | `0.999956` | `55.93s` | `0.140s` | Độ chính xác rất cao nhưng cây đơn dễ Overfit |
+| 3 | **Random Forest** (`n_est=25, depth=12`) | `99.89%` | `99.89%` | `100.00%` | `99.94%` | `0.999969` | `0.999997` | `70.61s` | `0.662s` | Ổn định nhưng thời gian huấn luyện chậm |
+| 4 | **XGBoost** (`n_est=100, depth=6, lr=0.1`) | `99.98%` | `99.98%` | `100.00%` | `99.99%` | `0.999949` | `0.999995` | `27.58s` | `1.009s` | Hiệu năng cao, tốc độ huấn luyện khá nhanh |
+| 5 | **LightGBM (Đề xuất)** (`n_est=100, depth=6, lr=0.1`) | **`99.99%`** | **`99.99%`** | **`100.00%`** | **`99.9955%`** | **`0.999992`** | **`0.999999`** | **`20.30s`** | **`1.525s`** | **Train nhanh nhất (20.30s), ROC/PR-AUC cao nhất, chống quá khớp vượt trội** |
+
+### Kết quả chi tiết trên 1.139.259 dòng Test độc lập & Live Demo:
+- **True Positives (TP):** `1,039,654 / 1,039,667` luồng độc hại được phát hiện (Recall = **`99.9987%`**, Precision = **`99.9922%`**, **FN = 13** luồng).
+- **True Negatives (TN):** `99,511 / 99,592` luồng hợp lệ được phân loại đúng (**FP = 81** luồng, FPR = **`0.08%`**, TNR = **`99.92%`**).
 - **Tốc độ suy luận (Inference Latency):**
-  - Đo batch trên 1.139.259 dòng test: **`0.0043 ms/luồng`** (~232.977 luồng/giây).
-  - Đo batch mẫu 5.000 dòng test: **`0.0014 – 0.0029 ms/luồng`**.
-  - Xử lý từng luồng đơn lẻ qua HTTP REST API: **`< 0.5 ms/luồng`**.
+  - Đo batch trên `1,139,259` dòng test: `1.525s` (~**`0.00134 ms/luồng`**).
+  - Đo đơn luồng qua **C++ Booster API (`num_threads=1`)**: **`0.1232 ms/luồng`** (và ~`0.10–0.12 ms/luồng` trong kiểm định nhanh `< 0.5 ms`).
+  - Thực chiến qua Guardian Live Server (`demo_results_summary.json`): Guardian AI EMA ~**`0.34–0.35 ms/luồng`**, HTTP End-to-End `/api/inspect_flow` mean **`8.53 ms`** (P95 **`24.12 ms`**).
+- **Hiệu năng Live 3-Tier Demo (3 vòng reset Blacklist sạch):**
+  - **ML-Only:** Chặn `27/28 (96.4%)` luồng độc hại (`Torii C&C`: `3/4 = 75.0%`), `0/4 (0.0% FP)` trên Benign.
+  - **Hybrid-L2:** Chặn **`28/28 (100.0%)`** luồng độc hại (`Torii C&C`: `4/4 = 100.0%`), `0/4 (0.0% FP)` trên Benign.
 
 ---
 
 ## 4. HƯỚNG DẪN CHẠY NHANH KIỂM ĐỊNH & DEMO
 
-### 4.1. Lệnh Kiểm định Nhanh cho Reviewer / Auditor Agent (< 5 giây):
+### 4.1. Lệnh Kiểm định Nhanh cho Reviewer / Auditor Agent:
 ```bash
 python test_quick_audit.py
 ```
-Lệnh này kiểm tra toàn bộ artifact, nạp mô hình `iot_nids_bundle.joblib` và kiểm thử mù trên `sample_test_data/sample_test_flows_5000.csv`.
+Lệnh này kiểm tra toàn bộ artifact, Option A provenance (`scaler.mean_.shape == (9,)`), single-flow latency (`< 0.5 ms` trên C++ Booster), và kiểm thử mù trên `sample_test_data/sample_test_flows_5000.csv`. Có thể chạy thêm `pytest tests/test_nids_full_suite.py` để kiểm tra bảo mật HTTP `X-SOC-Token`, chống XSS và kiến trúc demo.
 
 ### 4.2. Khởi chạy Hệ thống Demo 3 Bên (1-Click trên Windows):
 Nhấp đúp chuột vào file:
@@ -83,40 +104,50 @@ Xem chi tiết kịch bản 4 bước bảo vệ và cách chạy 2 laptop qua L
 ## 5. CẤU TRÚC THƯ MỤC DỰ ÁN
 
 ```text
-├── 01_IoT23_EDA_and_Training.ipynb           # Notebook EDA & Train 5 mô hình trên 4.55M dòng
-├── 02_IoT23_Model_Evaluation_and_Testing.ipynb # Notebook Test độc lập trên 1.14M dòng
-├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx   # Báo cáo Word chuẩn 100% FORM_BAOCAO.pptx
-├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx # Slide PowerPoint Widescreen 16:9
-├── HUONG_DAN_DEMO_VA_BAO_VE.md               # Sổ tay Demo 3 bên & Kịch bản trả lời phản biện
-├── AUDIT_CHECKLIST.md                         # Hướng dẫn và tiêu chí kiểm toán cho Auditor Agent
-├── test_quick_audit.py                        # Script tự động audit toàn bộ hệ thống
-├── benchmark_results.csv                      # Kết quả benchmark định lượng 5 mô hình (khớp Bảng 2.3)
-├── roc_auc_results.csv                        # Kết quả tính toán ROC-AUC thật của 5 mô hình
-├── iot_nids_bundle.joblib                     # Model LightGBM đóng gói kèm Encoders/Scaler
-├── start_demo_3_ben.bat                       # Script 1-Click khởi chạy toàn bộ 3 phân hệ
-├── scripts/                                   # Các script hỗ trợ kiểm chứng & tiền xử lý
-│   ├── split_iot23.py                         # Phân chia Stratified 80/20 từ dữ liệu gốc
-│   ├── sample_test_flows.py                   # Trích xuất 5.000 luồng test kiểm thử mù
-│   └── compute_roc.py                         # Tính toán ROC/AUC và vẽ biểu đồ fig15
-├── docs/                                      # Tài liệu học phần: Đề cương & Bảng đăng ký
-│   ├── DeCuong_PenTest_DUT.pdf
-│   └── DANHSACHPENTEST.xlsx
-├── sample_test_data/                          # Dữ liệu mẫu phục vụ audit độc lập (5.000 flows)
-│   └── sample_test_flows_5000.csv
-├── report_assets/                             # Các biểu đồ khoa học chuẩn in ấn 300 DPI
-│   ├── fig1_system_architecture.png
-│   ├── fig2_class_distribution.png
-│   ├── fig3_conn_state_analysis.png
-│   ├── fig4_feature_importance.png
-│   ├── fig5_model_benchmark.png
-│   ├── fig6_confusion_matrix.png
-│   ├── fig7_traffic_asymmetry.png
-│   ├── fig8_live_soc_simulation.png
-│   └── fig15_roc_curves.png
-└── live_demo/                                 # Mã nguồn Hệ thống Giả lập 3 Phân hệ
-    ├── attacker_botnet_console.py             # Bên 1: Kẻ tấn công Red Team Console (:9090)
-    ├── ai_nids_guardian_server.py             # Bên 2: Trạm gác AI NIDS / Admin SOC (:5000)
-    └── victim_iot_server.py                   # Bên 3: Thiết bị IoT Nạn nhân (:8088 / :2323)
+├── train_pipeline.py                            # Pipeline Option A Anti-Leakage (Train 5 ML + Binary & Multiclass bundles)
+├── nids_encoders.py                             # Helper đóng gói OrdinalEncoder an toàn
+├── test_quick_audit.py                          # Script tự động audit toàn bộ hệ thống & đo latency C++ Booster
+├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx     # Báo cáo Word chuẩn 100% FORM_BAOCAO.pptx
+├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx  # Slide PowerPoint Widescreen 16:9 (14 slides)
+├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf   # Bản xuất PDF chất lượng cao của bộ Slide
+├── BAO_CAO_DANH_GIA_NANG_CAO_OOD_ABLATION.md    # Báo cáo Multiclass, True Retrain Ablation, SHAP & 4-Scenario LOSO OOD
+├── HUONG_DAN_DEMO_VA_BAO_VE.md                  # Sổ tay Demo 3 bên & Kịch bản trả lời phản biện
+├── AUDIT_CHECKLIST.md                           # Hướng dẫn và tiêu chí kiểm toán cho Auditor Agent
+├── benchmark_results.csv                        # Kết quả benchmark định lượng 5 mô hình (Full 1,139,259 Test)
+├── roc_auc_results.csv                          # Kết quả ROC-AUC & PR-AUC của 5 mô hình (Full 1,139,259 Test)
+├── multiclass_evaluation_results.csv            # Kết quả Per-Family Binary & Multiclass 6-class
+├── ablation_study_results.csv                   # Kết quả True Retrain Ablation Study
+├── permutation_importance_results.csv           # Kết quả Stratified 50k Permutation Importance
+├── shap_feature_importance.csv                  # Kết quả Native TreeSHAP (10k stratified test)
+├── ood_evaluation_results.csv                   # Kết quả Clean 4-Scenario LOSO OOD & Torii Raw
+├── demo_results_summary.json                    # Số liệu đo đạc Live Demo 3 bên (ML-Only vs Hybrid-L2 & E2E latency)
+├── iot_nids_bundle.joblib                       # Model LightGBM Binary đóng gói kèm Encoders/Scaler(9,)
+├── iot_nids_multiclass_bundle.joblib            # Model LightGBM Multiclass 6 lớp hành vi
+├── start_demo_3_ben.bat                         # Script 1-Click khởi chạy toàn bộ 3 phân hệ
+├── scripts/                                     # Các script tái lập dữ liệu, đánh giá nâng cao & vẽ biểu đồ 300 DPI
+│   ├── build_combined_dataset.py                # Tái lập IoT23_Diverse_Combined_1GB.csv từ 11 file .labeled gốc
+│   ├── split_iot23.py                           # Phân chia Stratified 80/20 từ dữ liệu gốc
+│   ├── sample_test_flows.py                     # Trích xuất 5.000 luồng test kiểm thử mù
+│   ├── compute_roc.py                           # Tính toán ROC/PR-AUC và vẽ fig15
+│   ├── evaluate_multiclass.py                   # Đánh giá Per-Family & Multiclass 6 lớp
+│   ├── evaluate_ablation.py                     # True Retrain Ablation & Stratified 50k Permutation Importance
+│   ├── evaluate_ood.py                          # Clean 4-Scenario LOSO OOD & Torii Raw
+│   ├── evaluate_shap.py                         # Native TreeSHAP (10k stratified) & vẽ fig24
+│   ├── generate_advanced_eda.py                 # Sinh 6 biểu đồ EDA nâng cao (fig17..fig22)
+│   ├── generate_slide_figures_task2.py          # Đồng bộ biểu đồ trình chiếu figures_slide/
+│   ├── run_demo_and_capture.py                  # Tự động chạy Live Demo 2 chế độ & chụp ảnh UI thật
+│   ├── build_full_docx_report.py                # Sinh báo cáo Word hoàn chỉnh
+│   ├── build_full_pptx_slides.py                # Sinh Slide PowerPoint 14 trang
+│   └── verify_report_numbers.py                 # Kiểm tra tính nhất quán số liệu Option A
+├── docs/                                        # Tài liệu học phần: Đề cương & Bảng đăng ký
+├── sample_test_data/                            # Dữ liệu mẫu phục vụ audit độc lập (5.000 flows)
+├── report_assets/                               # 27 biểu đồ khoa học chuẩn in ấn 300 DPI
+├── figures_slide/                               # 7 hình ảnh/biểu đồ slide thực tế + MANIFEST.md
+└── live_demo/                                   # Mã nguồn Hệ thống Giả lập 3 Phân hệ & Zeek Bridge
+    ├── attacker_botnet_console.py               # Bên 1: Kẻ tấn công Red Team Console (:9090)
+    ├── ai_nids_guardian_server.py               # Bên 2: Trạm gác AI NIDS / Admin SOC (:5000)
+    ├── victim_iot_server.py                     # Bên 3: Thiết bị IoT Nạn nhân (:8088 / :2323)
+    └── live_pcap_bridge.py                      # Cầu nối đọc Zeek conn.log thời gian thực
 ```
 
 ---
