@@ -52,14 +52,24 @@ features = bundle["features"]
 numeric_cols = bundle["numeric_cols"]
 categorical_cols = bundle["categorical_cols"]
 
-# Tạo bảng ánh xạ nhanh cho Categorical Encoders và StandardScaler để suy luận < 0.5ms
+# Tạo bảng ánh xạ nhanh cho Categorical Encoders để suy luận < 0.5ms
 encoder_maps = {}
 for col in categorical_cols:
     le = encoders[col]
     encoder_maps[col] = dict(zip(le.classes_, le.transform(le.classes_)))
 
-scaler_means = dict(zip(numeric_cols, scaler.mean_))
-scaler_scales = dict(zip(numeric_cols, scaler.scale_))
+# Tích hợp mô hình Đa lớp 6 hành vi (iot_nids_multiclass_bundle.joblib) nếu có
+MULTI_BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_multiclass_bundle.joblib")
+multi_booster = None
+multi_classes = None
+if os.path.exists(MULTI_BUNDLE_PATH):
+    try:
+        mb = joblib.load(MULTI_BUNDLE_PATH)
+        multi_booster = mb["model"].booster_
+        multi_classes = [str(c) for c in mb["target_encoder"].classes_]
+        print(f"[+] Nạp thành công mô hình Multiclass ({len(multi_classes)} lớp hành vi)!")
+    except Exception as e:
+        print(f"[!] Không thể nạp Multiclass bundle (dùng fallback heuristic): {e}")
 
 print(f"[+] Nạp thành công mô hình {model.__class__.__name__} với {len(features)} đặc trưng!")
 
@@ -164,6 +174,14 @@ def inspect_single_flow(flow_dict):
                 l2_reason = f"Hybrid-L2: Rapid Port Scan (>=5 distinct ports in 60s: {distinct_ports})"
 
     behavior_detail = classify_botnet_behavior(flow_dict, pred)
+    if pred == 1 and multi_booster is not None and multi_classes is not None:
+        try:
+            m_probs = multi_booster.predict(X_arr, num_threads=1)[0]
+            m_cls = multi_classes[int(np.argmax(m_probs))]
+            if m_cls != "Benign":
+                behavior_detail = f"LightGBM-Multiclass: {m_cls}"
+        except Exception:
+            pass
     if l2_triggered and pred == 0:
         behavior_detail = l2_reason
 
@@ -203,10 +221,10 @@ def inspect_single_flow(flow_dict):
         else:
             soc_state["benign_count"] += 1
 
-        # Cập nhật thống kê riêng biệt 2 cột ML-Only vs Hybrid-L2
+        # Cập nhật thống kê riêng biệt 2 cột: ML-Only block vs thuần Hybrid-L2 block
         if pred == 1 and action == "BLOCK":
             soc_state["ml_only_blocked"] += 1
-        if action == "BLOCK":
+        if action == "BLOCK" and (not is_already_blocked) and pred == 0 and hybrid_enabled and l2_triggered:
             soc_state["hybrid_l2_blocked"] += 1
         if l2_triggered:
             soc_state["l2_triggered_count"] += 1
@@ -252,13 +270,10 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(data, ensure_ascii=False).encode("utf-8"))
 
     def _check_admin_auth(self):
-        """Xác thực token lớp học X-SOC-Token bằng hmac.compare_digest."""
+        """Xác thực token lớp học X-SOC-Token bằng hmac.compare_digest (chỉ nhận qua Header, trả 403)."""
         token = self.headers.get("X-SOC-Token", "")
-        if not token:
-            parsed = urlparse(self.path)
-            token = parse_qs(parsed.query).get("token", [""])[0]
-        if not hmac.compare_digest(str(token), SOC_ADMIN_TOKEN):
-            self._send_json({"error": "Unauthorized", "message": "Invalid or missing X-SOC-Token"}, status=401)
+        if not token or not hmac.compare_digest(str(token), SOC_ADMIN_TOKEN):
+            self._send_json({"error": "Forbidden", "message": "Invalid or missing X-SOC-Token"}, status=403)
             return False
         return True
 
@@ -348,12 +363,12 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
     <div class="top-bar">
         <div class="title-box">
             <h1>🛡️ TRUNG TÂM GIÁM SÁT AN NINH MẠNG AI IoT-NIDS (ADMIN SOC DASHBOARD)</h1>
-            <p>Mô hình: <b>LightGBM Classifier (Huấn luyện trên 4,557,036 luồng IoT-23)</b> | Độ chính xác: <b>99.99%</b> | Nhóm 4: Nguyễn Công Minh & Ngô Văn Công</p>
+            <p>Mô hình: <b>LightGBM Binary (Acc 99.99%) + Multiclass 6 lớp (Acc 99.94%, Macro F1 97.95%)</b> | Train: <b>4,557,036 luồng IoT-23</b> | Nhóm 4: Nguyễn Công Minh & Ngô Văn Công</p>
         </div>
         <div style="display:flex; gap:10px; align-items:center;">
             <button id="autoblockBtn" class="btn btn-green" onclick="toggleAutoBlock()">IPS Auto-Block: ĐANG BẬT</button>
             <button id="l2Btn" class="btn btn-gray" onclick="toggleHybridL2()">Hybrid L2: ĐANG TẮT</button>
-            <a id="exportBtn" href="/api/admin/export_csv?token={SOC_ADMIN_TOKEN}" class="btn btn-blue" style="text-decoration:none;">📥 Xuất Báo Cáo CSV</a>
+            <button id="exportBtn" class="btn btn-blue" onclick="exportCsv()">📥 Xuất Báo Cáo CSV</button>
             <button class="btn btn-gray" onclick="clearLogs()">🗑️ Xóa Nhật Ký</button>
         </div>
     </div>
@@ -556,9 +571,27 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         async function clearLogs() {{
             await fetch('/api/admin/clear_logs', {{
                 method: 'POST',
-                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}}
+                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}},
+                body: JSON.stringify({{clear_blacklist: true}})
             }});
             fetchStats();
+        }}
+
+        async function exportCsv() {{
+            const res = await fetch('/api/admin/export_csv', {{
+                method: 'GET',
+                headers: {{'X-SOC-Token': SOC_TOKEN}}
+            }});
+            if (!res.ok) return;
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'iot_nids_security_logs.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
         }}
 
         fetchStats();
@@ -628,7 +661,11 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
                 soc_state["ml_only_blocked"] = 0
                 soc_state["hybrid_l2_blocked"] = 0
                 soc_state["l2_triggered_count"] = 0
-            self._send_json({"status": "cleared"})
+                soc_state["avg_inference_ms"] = 0.0
+                if payload.get("clear_blacklist", False):
+                    soc_state["blocked_ips"].clear()
+                    ip_port_history.clear()
+            self._send_json({"status": "cleared", "blacklist_cleared": bool(payload.get("clear_blacklist", False))})
             return
 
         self._send_json({"error": "Endpoint not found"}, status=404)

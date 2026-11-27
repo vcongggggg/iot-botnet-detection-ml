@@ -1,0 +1,106 @@
+{
+  "e2e_http_latency_ms": {
+    "mean": 8.531,
+    "p95": 24.115
+  },
+  "ml_only": {
+    "runs": [
+      {
+        "run": 1,
+        "blocked": 27,
+        "total": 28,
+        "benign_blocked": 0
+      },
+      {
+        "run": 2,
+        "blocked": 27,
+        "total": 28,
+        "benign_blocked": 0
+      },
+      {
+        "run": 3,
+        "blocked": 27,
+        "total": 28,
+        "benign_blocked": 0
+      }
+    ],
+    "guardian_avg_inference_ms": 0.35,
+    "per_scenario": {
+      "Benign SmartHome Traffic": {
+        "total": 4,
+        "mean_blocked": 0.0,
+        "block_rate_pct": 0.0
+      },
+      "Mirai Port Scan (S0)": {
+        "total": 8,
+        "mean_blocked": 8.0,
+        "block_rate_pct": 100.0
+      },
+      "Credential Brute-Force": {
+        "total": 6,
+        "mean_blocked": 6.0,
+        "block_rate_pct": 100.0
+      },
+      "Torii C&C Reverse Shell": {
+        "total": 4,
+        "mean_blocked": 3.0,
+        "block_rate_pct": 75.0
+      },
+      "Hajime DDoS SYN Flood": {
+        "total": 10,
+        "mean_blocked": 10.0,
+        "block_rate_pct": 100.0
+      }
+    }
+  },
+  "hybrid_l2": {
+    "runs": [
+      {
+        "run": 1,
+        "blocked": 28,
+        "total": 28,
+        "benign_blocked": 0
+      },
+      {
+        "run": 2,
+        "blocked": 28,
+        "total": 28,
+        "benign_blocked": 0
+      },
+      {
+        "run": 3,
+        "blocked": 28,
+        "total": 28,
+        "benign_blocked": 0
+      }
+    ],
+    "guardian_avg_inference_ms": 0.34,
+    "per_scenario": {
+      "Benign SmartHome Traffic": {
+        "total": 4,
+        "mean_blocked": 0.0,
+        "block_rate_pct": 0.0
+      },
+      "Mirai Port Scan (S0)": {
+        "total": 8,
+        "mean_blocked": 8.0,
+        "block_rate_pct": 100.0
+      },
+      "Credential Brute-Force": {
+        "total": 6,
+        "mean_blocked": 6.0,
+        "block_rate_pct": 100.0
+      },
+      "Torii C&C Reverse Shell": {
+        "total": 4,
+        "mean_blocked": 4.0,
+        "block_rate_pct": 100.0
+      },
+      "Hajime DDoS SYN Flood": {
+        "total": 10,
+        "mean_blocked": 10.0,
+        "block_rate_pct": 100.0
+      }
+    }
+  }
+}

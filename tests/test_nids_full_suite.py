@@ -19,6 +19,10 @@ import time
 import json
 import hmac
 import secrets
+import threading
+import urllib.request
+import urllib.error
+from http.server import ThreadingHTTPServer
 import joblib
 import pytest
 import numpy as np
@@ -242,17 +246,59 @@ class TestLiveDemoSecurityAndFixes:
         assert clean_soc_state["blocked_ips"][ip]["count"] == 2  # Không được là 3 (double-count)
         assert clean_soc_state["blocked_requests"] == 2
 
-    def test_x_soc_token_authentication(self):
-        """Xác minh cơ chế xác thực X-SOC-Token mức lớp học cho /api/admin/*."""
-        token = guardian.SOC_ADMIN_TOKEN
-        assert len(token) >= 16, "SOC_ADMIN_TOKEN too short!"
+    def test_x_soc_token_authentication(self, clean_soc_state):
+        """Kiểm tra HTTP thật cơ chế xác thực X-SOC-Token (no token -> 403, wrong token -> 403, valid token -> 200)."""
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            # 1. Thiếu token -> HTTP 403
+            req_no = urllib.request.Request(f"{base}/api/admin/toggle_l2", data=b"{}", method="POST")
+            try:
+                urllib.request.urlopen(req_no, timeout=2)
+                assert False, "Expected HTTP 403 without token"
+            except urllib.error.HTTPError as e:
+                assert e.code == 403, f"Expected 403, got {e.code}"
 
-        # Token đúng -> hmac.compare_digest trả True
-        assert hmac.compare_digest(token, guardian.SOC_ADMIN_TOKEN) is True
+            # 2. Sai token -> HTTP 403
+            req_bad = urllib.request.Request(
+                f"{base}/api/admin/toggle_l2", data=b"{}",
+                headers={"X-SOC-Token": "wrong_token"}, method="POST"
+            )
+            try:
+                urllib.request.urlopen(req_bad, timeout=2)
+                assert False, "Expected HTTP 403 with wrong token"
+            except urllib.error.HTTPError as e:
+                assert e.code == 403, f"Expected 403, got {e.code}"
 
-        # Token sai / rỗng -> trả False
-        assert hmac.compare_digest("wrong_token", guardian.SOC_ADMIN_TOKEN) is False
-        assert hmac.compare_digest("", guardian.SOC_ADMIN_TOKEN) is False
+            # 3. Đúng token -> HTTP 200 & thay đổi state thật
+            req_ok = urllib.request.Request(
+                f"{base}/api/admin/toggle_l2", data=b"{}",
+                headers={"X-SOC-Token": guardian.SOC_ADMIN_TOKEN}, method="POST"
+            )
+            with urllib.request.urlopen(req_ok, timeout=2) as resp:
+                assert resp.status == 200
+                body = json.loads(resp.read().decode("utf-8"))
+                assert body["hybrid_l2_enabled"] is True
+
+            # 4. /api/admin/export_csv thiếu token -> 403; có token -> 200
+            try:
+                urllib.request.urlopen(f"{base}/api/admin/export_csv", timeout=2)
+                assert False, "Expected HTTP 403 on export_csv without token"
+            except urllib.error.HTTPError as e:
+                assert e.code == 403
+
+            req_csv = urllib.request.Request(
+                f"{base}/api/admin/export_csv",
+                headers={"X-SOC-Token": guardian.SOC_ADMIN_TOKEN}, method="GET"
+            )
+            with urllib.request.urlopen(req_csv, timeout=2) as resp_csv:
+                assert resp_csv.status == 200
+        finally:
+            srv.shutdown()
+            srv.server_close()
 
     def test_hybrid_l2_torii_port_detection(self, clean_soc_state):
         """
@@ -346,14 +392,48 @@ class TestLiveDemoSecurityAndFixes:
         finally:
             victim.GUARDIAN_URL = old_url
 
-    def test_stored_xss_sanitization(self):
-        """Kiểm tra hàm phòng vệ Stored XSS escapeHtml."""
-        malicious_payload = "<script>alert('xss')</script>"
-        # Giả lập hàm escapeHtml trong JS
-        def py_escape_html(s):
-            return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#39;")
+    def test_stored_xss_sanitization(self, clean_soc_state):
+        """Kiểm tra HTTP server thật: payload XSS gửi qua /api/inspect_flow KHÔNG BAO GIỜ được render thô vào HTML dashboard & escapeHtml luôn hiện diện."""
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            malicious_payload = "<script>alert('xss')</script>"
+            flow_payload = {
+                "src_ip": malicious_payload,
+                "id.orig_p": 45123,
+                "id.resp_p": 23,
+                "proto": "tcp",
+                "duration": 0.0,
+                "orig_bytes": 0,
+                "resp_bytes": 0,
+                "orig_pkts": 1,
+                "orig_ip_bytes": 60,
+                "resp_pkts": 0,
+                "resp_ip_bytes": 0,
+                "conn_state": "S0",
+                "history": "S"
+            }
+            req_post = urllib.request.Request(
+                f"{base}/api/inspect_flow",
+                data=json.dumps(flow_payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST"
+            )
+            with urllib.request.urlopen(req_post, timeout=2) as r_post:
+                assert r_post.status == 200
 
-        escaped = py_escape_html(malicious_payload)
-        assert "<script>" not in escaped
-        assert "&lt;script&gt;" in escaped
-        assert "&#39;" in escaped or "&apos;" in escaped or "&#39;" in escaped
+            with urllib.request.urlopen(f"{base}/", timeout=2) as r_html:
+                assert r_html.status == 200
+                html_text = r_html.read().decode("utf-8")
+
+            assert "function escapeHtml(" in html_text
+            assert "escapeHtml(r.src_ip)" in html_text
+            assert "escapeHtml(ip)" in html_text
+            assert malicious_payload not in html_text, "Payload XSS thô bị chèn thẳng vào HTML server!"
+            assert "?token=" not in html_text, "Token quản trị bị rò rỉ trên URL Export CSV!"
+        finally:
+            srv.shutdown()
+            srv.server_close()

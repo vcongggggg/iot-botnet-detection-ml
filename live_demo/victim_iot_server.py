@@ -69,10 +69,12 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         client_ip = self.client_address[0]
         if self.path == "/api/status":
+            with device_state_lock:
+                snap = dict(device_state)
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.end_headers()
-            self.wfile.write(json.dumps(device_state, ensure_ascii=False).encode("utf-8"))
+            self.wfile.write(json.dumps(snap, ensure_ascii=False).encode("utf-8"))
             return
 
         # Gửi luồng truy cập Web của người sử dụng sang AI NIDS để kiểm tra
@@ -107,6 +109,8 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
             return
 
         # Phục vụ giao diện Người sử dụng (User Dashboard của thiết bị IoT)
+        with device_state_lock:
+            ds = dict(device_state)
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
@@ -132,25 +136,25 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
     <div class="container">
         <div class="header">
             <div>
-                <h2 style="margin:0;">📹 Thiết Bị IoT: {device_state['device_name']} (Giao diện Người Sử Dụng)</h2>
-                <p style="margin:4px 0 0 0; color:#94a3b8; font-size:14px;">Firmware: {device_state['firmware']} | Cổng HTTP: {VICTIM_HTTP_PORT} | Cổng Telnet: {VICTIM_TELNET_PORT}</p>
+                <h2 style="margin:0;">📹 Thiết Bị IoT: {ds['device_name']} (Giao diện Người Sử Dụng)</h2>
+                <p style="margin:4px 0 0 0; color:#94a3b8; font-size:14px;">Firmware: {ds['firmware']} | Cổng HTTP: {VICTIM_HTTP_PORT} | Cổng Telnet: {VICTIM_TELNET_PORT}</p>
             </div>
             <span class="badge">● ĐANG HOẠT ĐỘNG (PROTECTED BY AI NIDS)</span>
         </div>
         <div class="grid">
             <div class="card">
                 <h3>Nhiệt độ & Độ ẩm cảm biến</h3>
-                <div class="val" id="temp">{device_state['temperature']} °C / {device_state['humidity']}%</div>
-                <p style="color:#64748b; font-size:13px;">Cập nhật lúc: <span id="time">{device_state['last_update']}</span></p>
+                <div class="val" id="temp">{ds['temperature']} °C / {ds['humidity']}%</div>
+                <p style="color:#64748b; font-size:13px;">Cập nhật lúc: <span id="time">{ds['last_update']}</span></p>
             </div>
             <div class="card">
                 <h3>Trạng thái Camera & Cửa</h3>
-                <div class="val" style="color:#4ade80; font-size:20px;" id="lock">{device_state['door_lock']}</div>
-                <p style="color:#94a3b8; font-size:13px;">Chế độ: {device_state['camera_mode']}</p>
+                <div class="val" style="color:#4ade80; font-size:20px;" id="lock">{ds['door_lock']}</div>
+                <p style="color:#94a3b8; font-size:13px;">Chế độ: {ds['camera_mode']}</p>
             </div>
             <div class="card">
                 <h3>Gói tin cảm biến đã gửi</h3>
-                <div class="val" id="cnt">{device_state['telemetry_sent']}</div>
+                <div class="val" id="cnt">{ds['telemetry_sent']}</div>
                 <p style="color:#64748b; font-size:13px;">Giao thức: MQTT / HTTP / NTP (Benign)</p>
             </div>
         </div>
@@ -186,12 +190,13 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         client_ip = self.client_address[0]
         if self.path.startswith("/api/user_action"):
-            device_state["telemetry_sent"] += 1
-            device_state["temperature"] = round(random.uniform(24.5, 28.5), 1)
-            device_state["humidity"] = round(random.uniform(55.0, 68.0), 1)
-            device_state["last_update"] = datetime.now().strftime("%H:%M:%S")
-            if "toggle_lock" in self.path:
-                device_state["door_lock"] = "ĐANG MỞ (Unlocked)" if "KHÓA" in device_state["door_lock"] else "ĐÃ KHÓA (Locked)"
+            with device_state_lock:
+                device_state["telemetry_sent"] += 1
+                device_state["temperature"] = round(random.uniform(24.5, 28.5), 1)
+                device_state["humidity"] = round(random.uniform(55.0, 68.0), 1)
+                device_state["last_update"] = datetime.now().strftime("%H:%M:%S")
+                if "toggle_lock" in self.path:
+                    device_state["door_lock"] = "ĐANG MỞ (Unlocked)" if "KHÓA" in device_state["door_lock"] else "ĐÃ KHÓA (Locked)"
 
             # Gửi luồng hợp lệ của người dùng sang AI NIDS
             flow = {
@@ -225,9 +230,9 @@ def run_telnet_honeypot():
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
-        srv.bind(("0.0.0.0", VICTIM_TELNET_PORT))
+        srv.bind((VICTIM_HOST, VICTIM_TELNET_PORT))
         srv.listen(20)
-        print(f"[+] [VICTIM IoT] Dịch vụ Telnet IoT đang mở tại cổng {VICTIM_TELNET_PORT}")
+        print(f"[+] [VICTIM IoT] Dịch vụ Telnet IoT đang mở tại {VICTIM_HOST}:{VICTIM_TELNET_PORT}")
         while True:
             conn, addr = srv.accept()
             try:
@@ -252,7 +257,7 @@ def auto_telemetry_loop():
             device_state["temperature"] = round(random.uniform(25.0, 27.8), 1)
             device_state["last_update"] = datetime.now().strftime("%H:%M:%S")
         chosen_port = random.choice([443, 123, 53, 8088])
-        is_udp = chosen_port in [53, 123] or random.choice([True, False])
+        is_udp = chosen_port in [53, 123]
         proto = "udp" if is_udp else "tcp"
         flow = {
             "src_ip": "192.168.1.50 (IoT-Cam)",

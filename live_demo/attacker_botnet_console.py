@@ -111,23 +111,27 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
             time.sleep(0.08)
 
     elif scenario_name == "torii_cnc":
-        # Kịch bản 3: Mã độc Torii kết nối C&C cổng 4444/6667/8443
+        # Kịch bản 3: Mã độc Torii kết nối C&C ẩn mình (beaconing phiên dài, lưu lượng nhỏ cổng 4444/6667/8443)
         for p in [4444, 6667, 4444, 8443]:
+            o_bytes = random.randint(48, 160)
+            r_bytes = random.randint(32, 96)
+            o_pkts = random.randint(3, 6)
+            r_pkts = random.randint(2, 5)
             flow = {
                 "src_ip": attacker_ip,
                 "src_port": random.randint(42000, 59000),
                 "dst_ip": "185.220.101.45 (C&C)",
                 "id.resp_p": p,
                 "proto": "tcp",
-                "duration": 0.0,
-                "orig_bytes": 0,
-                "resp_bytes": 0,
-                "orig_pkts": 1,
-                "orig_ip_bytes": 60,
-                "resp_pkts": 0,
-                "resp_ip_bytes": 0,
-                "conn_state": "S0",
-                "history": "S"
+                "duration": round(random.uniform(2.5, 12.0), 3),
+                "orig_bytes": o_bytes,
+                "resp_bytes": r_bytes,
+                "orig_pkts": o_pkts,
+                "orig_ip_bytes": o_bytes + o_pkts * 52,
+                "resp_pkts": r_pkts,
+                "resp_ip_bytes": r_bytes + r_pkts * 52,
+                "conn_state": "SF",
+                "history": "ShADadFf"
             }
             results.append(send_flow_to_target(flow, guardian_url))
             time.sleep(0.08)
@@ -266,11 +270,21 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
     </div>
 
     <script>
+        function escapeHtml(str) {{
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }}
+
         async function runAttack(scenario) {{
             const atkIp = document.getElementById('atkIp').value.trim();
             const guardianUrl = document.getElementById('guardianUrl').value.trim();
             const logBox = document.getElementById('logBox');
-            logBox.innerHTML = `<div style="color:#fbbf24;">[*] Đang thực thi kịch bản [${{scenario}}] từ ${{atkIp}}...</div>` + logBox.innerHTML;
+            logBox.innerHTML = `<div style="color:#fbbf24;">[*] Đang thực thi kịch bản [${{escapeHtml(scenario)}}] từ ${{escapeHtml(atkIp)}}...</div>` + logBox.innerHTML;
 
             const res = await fetch('/api/launch', {{
                 method: 'POST',
@@ -280,7 +294,7 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
             const data = await res.json();
             data.results.forEach(r => {{
                 const color = r.action === 'BLOCK' ? '#ef4444' : '#4ade80';
-                logBox.innerHTML = `<div style="color:${{color}}; margin-bottom:4px;">[${{r.time}}] ${{r.src_ip}} -> Port ${{r.dst_port}} (${{r.conn_state}}) | AI Dự đoán: <b>${{r.prediction}}</b> | Hành vi: <b>${{r.behavior}}</b> (${{r.confidence}}) => Phản ứng: <b>[${{r.action}}]</b></div>` + logBox.innerHTML;
+                logBox.innerHTML = `<div style="color:${{color}}; margin-bottom:4px;">[${{escapeHtml(r.time)}}] ${{escapeHtml(r.src_ip)}} -> Port ${{escapeHtml(r.dst_port)}} (${{escapeHtml(r.conn_state)}}) | AI Dự đoán: <b>${{escapeHtml(r.prediction)}}</b> | Hành vi: <b>${{escapeHtml(r.behavior)}}</b> (${{escapeHtml(r.confidence)}}) => Phản ứng: <b>[${{escapeHtml(r.action)}}]</b></div>` + logBox.innerHTML;
             }});
         }}
     </script>
