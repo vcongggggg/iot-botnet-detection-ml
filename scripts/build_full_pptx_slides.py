@@ -511,7 +511,7 @@ def build_presentation():
         ("Tổng quy mô 100% dữ liệu", "5.696.295 bản ghi Zeek Conn-Log (5.198.337 Malicious - 91,26% và 497.958 Benign - 8,74%)."),
         ("Phân chia Stratified Split 80/20", "Train Set: 4.557.036 dòng | Test Set: 1.139.259 dòng (giữ nguyên tỷ lệ nhãn, random_state=42)."),
         ("9 Đặc trưng số (Numeric)", "id.resp_p, duration, orig_bytes, resp_bytes, orig_pkts, resp_pkts, orig_ip_bytes, resp_ip_bytes, id.orig_p (chuẩn hóa StandardScaler)."),
-        ("3 Đặc trưng định danh (Categorical)", "proto, conn_state, history (mã hóa One-Hot Encoding độc lập trên Train)."),
+        ("3 Đặc trưng định danh (Categorical)", "proto, conn_state, history (mã hóa OrdinalEncoder(unknown_value=-1) fit CHỈ trên Train)."),
         ("Triệt tiêu Data Leakage 100%", "Loại bỏ hoàn toàn IP nguồn/đích, UID thiết bị và trường service (chống học vẹt topology mạng).")
     ]
     add_bullet_points(s5, Inches(0.8), Inches(1.85), Inches(5.5), Inches(3.9), pts_s5_left, font_size=Pt(10), space_after=Pt(6))
@@ -535,7 +535,7 @@ def build_presentation():
     safe_add_image(s6, "fig3_conn_state_analysis.png", Inches(0.6), Inches(1.35), img_w6, img_h6)
     safe_add_image(s6, "fig10_top_ports.png", Inches(6.8), Inches(1.35), img_w6, img_h6)
 
-    add_takeaway_card(s6, "Trạng thái conn_state = S0 chiếm hơn 91% lưu lượng độc hại (do quét cổng/SYN flood không nhận phản hồi), nhưng S0 cũng chiếm 65,5% lưu lượng sạch (kết nối timeout); do đó mô hình không thể học vẹt một mình S0 mà phải kết hợp chặt chẽ với cổng đích (Telnet: 23/2323, HTTP: 80/8080) và độ dài byte.")
+    add_takeaway_card(s6, "Trạng thái conn_state = S0 chiếm đa số ở lưu lượng tấn công nhưng cũng chiếm 90,87% trên tập Benign của Test Set (do kết nối IoT timeout); vì vậy mô hình không thể học vẹt một mình S0 mà phải kết hợp chặt chẽ với cổng đích (id.resp_p), dung lượng byte (orig_ip_bytes) và history.")
 
     # =========================================================================
     # SLIDE 7: CHƯƠNG 2 (ĐỐI SÁNH 5 MÔ HÌNH HỌC MÁY & CHỌN LIGHTGBM)
@@ -549,7 +549,7 @@ def build_presentation():
     safe_add_image(s7, "fig5_model_benchmark.png", Inches(0.6), Inches(1.35), Inches(5.9), Inches(4.55))
 
     # Right: Bảng đối sánh và lý do chọn LightGBM
-    add_card(s7, Inches(6.8), Inches(1.35), Inches(5.933), Inches(4.55), "Đối sánh thực nghiệm trên Validation Set (683.556 dòng)")
+    add_card(s7, Inches(6.8), Inches(1.35), Inches(5.933), Inches(4.55), "Đối sánh thực nghiệm trên Full Test Set (1.139.259 dòng)")
 
     # Tạo bảng nhỏ trong card bên phải
     tb_shape = s7.shapes.add_table(6, 4, Inches(7.0), Inches(1.85), Inches(5.533), Inches(1.6))
@@ -561,11 +561,11 @@ def build_presentation():
 
     headers = ["Mô hình", "Accuracy", "F1-Score", "Thời gian"]
     row_data = [
-        ("Logistic Reg.", "98,32%", "99,08%", "28,67 s"),
-        ("Decision Tree", "99,99%", "100,00%", "55,12 s"),
-        ("Random Forest", "99,90%", "99,95%", "71,61 s"),
-        ("XGBoost", "99,90%", "99,95%", "31,46 s"),
-        ("LightGBM (Chọn)", "99,99%", "99,99%", "19,83 s")
+        ("Logistic Reg.", "98,85%", "99,37%", "77,98 s"),
+        ("Decision Tree", "99,99%", "99,9959%", "55,93 s"),
+        ("Random Forest", "99,89%", "99,94%", "70,61 s"),
+        ("XGBoost", "99,98%", "99,99%", "27,58 s"),
+        ("LightGBM (Chọn)", "99,99%", "99,9955%", "20,30 s")
     ]
 
     for c, h in enumerate(headers):
@@ -596,13 +596,13 @@ def build_presentation():
 
     # Bullet points lý do chọn LightGBM phía dưới bảng
     pts_why_lgbm = [
-        ("Tốc độ huấn luyện số 1", "Chỉ 19,83 giây trên 4,55 triệu dòng (nhanh gấp 2,8 lần Decision Tree và 3,6 lần Random Forest)."),
+        ("Tốc độ huấn luyện số 1", "Chỉ 20,30 giây trên 4,55 triệu dòng (nhanh gấp 2,7 lần Decision Tree và 3,5 lần Random Forest)."),
         ("Ngang ngửa DT về độ chính xác", "Cả Decision Tree và LightGBM đều đạt 99,99% Accuracy trên tập validation."),
         ("Ngừa quá khớp (Overfitting)", "Tập hợp 100 cây boosting giúp LightGBM có tính khái quát hóa cao, không học vẹt như một cây quyết định đơn lẻ.")
     ]
     add_bullet_points(s7, Inches(7.0), Inches(3.6), Inches(5.533), Inches(2.1), pts_why_lgbm, font_size=Pt(9.5), space_after=Pt(4))
 
-    add_takeaway_card(s7, "Tiêu chí chọn LightGBM không chỉ là độ chính xác (Decision Tree cũng đạt 99,99%), mà LightGBM vượt trội hoàn toàn về tốc độ huấn luyện (19,83s so với 55,12s của DT) và kiến trúc 100 boosting trees giúp mô hình bền vững trước biến động mạng, không bị quá khớp.")
+    add_takeaway_card(s7, "Tiêu chí chọn LightGBM không chỉ là độ chính xác (Decision Tree cũng đạt 99,99%), mà LightGBM vượt trội hoàn toàn về tốc độ huấn luyện (20,30s so với 55,93s của DT và 70,61s của RF) và kiến trúc 100 boosting trees giúp mô hình bền vững trước biến động mạng, không bị quá khớp.")
 
     # =========================================================================
     # SLIDE 8: CHƯƠNG 2 (MA TRẬN NHẦM LẪN & ROC TRÊN 1.14M TEST - 2 HÌNH)
@@ -616,7 +616,7 @@ def build_presentation():
     safe_add_image(s8, "fig6_confusion_matrix.png", Inches(0.6), Inches(1.35), Inches(5.9), Inches(4.55))
     safe_add_image(s8, "fig15_roc_curves.png", Inches(6.8), Inches(1.35), Inches(5.933), Inches(4.55))
 
-    add_takeaway_card(s8, "Trên 1.139.259 luồng Test độc lập hoàn toàn, LightGBM đạt TP = 1.039.649 (Recall 99,9983%, chỉ sót 18 luồng) và FPR = 0,12% (120/99.592 luồng sạch). Chỉ số AUC thực nghiệm tính bằng mã nguồn scripts/compute_roc.py đạt 0,999981 (LightGBM) và 0,999990 (RF), độ trễ suy luận batch chỉ 0,0043 ms/luồng.")
+    add_takeaway_card(s8, "Trên 1.139.259 luồng Test độc lập hoàn toàn, LightGBM đạt TP = 1.039.654 (Recall 99,9987%, chỉ sót 13 luồng) và FPR = 0,08% (81/99.592 luồng sạch). Chỉ số trên toàn bộ Test Set đạt ROC-AUC = 0,999992 và PR-AUC = 0,999999; độ trễ suy luận batch 0,00134 ms/luồng và đơn luồng C++ Booster < 0,2 ms.")
 
     # =========================================================================
     # SLIDE 9: CHƯƠNG 2 (FEATURE IMPORTANCE & TRAFFIC ASYMMETRY - 2 HÌNH)
@@ -630,7 +630,7 @@ def build_presentation():
     safe_add_image(s9, "fig4_feature_importance.png", Inches(0.6), Inches(1.35), Inches(5.9), Inches(4.55))
     safe_add_image(s9, "fig7_traffic_asymmetry.png", Inches(6.8), Inches(1.35), Inches(5.933), Inches(4.55))
 
-    add_takeaway_card(s9, "Cổng đích (id.resp_p với 756 lần tách) và dung lượng byte (orig_bytes 512, resp_bytes 420) là các đặc trưng quan trọng nhất. Tấn công Botnet có tính bất đối xứng cực đoan: gửi nhiều gói tin thăm dò nhưng resp_bytes = 0 do thiết bị nạn nhân từ chối hoặc không kịp phản hồi.")
+    add_takeaway_card(s9, "Cổng đích (id.resp_p: 1.522 split, Mean |SHAP| = 1,813) và giao thức/dung lượng (proto SHAP = 1,734; orig_ip_bytes = 203 split) dẫn đầu đóng góp mô hình. Phân tích SHAP & bất đối xứng gói tin cho thấy Botnet thăm dò cực đoan (gửi nhiều gói SYN không phản hồi).")
 
     # =========================================================================
     # SLIDE 10: CHƯƠNG 3 (HỆ THỐNG GIẢ LẬP TẤN CÔNG - PHÒNG THỦ 3 BÊN)
@@ -649,12 +649,12 @@ def build_presentation():
         ("Bên 1: Red Team Botnet (:9090)", "Module attacker_botnet_console.py đóng vai kẻ tấn công, phát động 5 kịch bản: Mirai Scan, Telnet Brute-force, Torii C&C, Hajime Flood, DoS."),
         ("Bên 2: AI NIDS Guardian Server (:5000)", "Module ai_nids_guardian_server.py đóng vai trò Trạm gác SOC Gateway, tích hợp model LightGBM 12 đặc trưng, phân tích luồng và ra quyết định ALLOW / BLOCK."),
         ("Bên 3: Victim IoT Server (:8088 / :2323)", "Module victim_iot_server.py giả lập thiết bị Camera IP / Router mở cổng Web (:8088) và daemon Telnet (:2323), tạo luồng sạch và chịu tải tấn công."),
-        ("Cơ chế IPS Auto-Block", "Khi bật Auto-Block, Guardian tự động đưa IP tấn công vào Blacklist và chặn đứng ngay tại Gateway (HTTP 403)."),
-        ("Lưu ý kỹ thuật rõ ràng", "Hệ thống demo là Testbed giả lập qua REST API flow payload; hướng phát triển thực tế sẽ tích hợp Zeek/libpcap capture gói tin mạng thô.")
+        ("Cơ chế IPS Auto-Block & Hybrid-L2", "Guardian trả JSON ALLOW/BLOCK (HTTP 200) + cập nhật Blacklist/Hybrid-L2; Victim chặn luồng tấn công với HTTP 403/503 Fail-Closed."),
+        ("Phòng tuyến kép & Bridge Zeek", "Tích hợp xác thực X-SOC-Token, Sliding Window/Torii port rule (Hybrid-L2) và bridge live_pcap_bridge.py nạp conn.log thực.")
     ]
     add_bullet_points(s10, Inches(7.2), Inches(1.85), Inches(5.333), Inches(3.9), pts_s10, font_size=Pt(9.5), space_after=Pt(5))
 
-    add_takeaway_card(s10, "Hệ thống giả lập 3 bên hiện thực hóa hoàn chỉnh vòng lặp Attack-Defense trong bài toán Pentest, chứng minh tính khả thi của việc nhúng mô hình LightGBM vào hệ thống Gateway để phát hiện và ngăn chặn mã độc Botnet tự động.")
+    add_takeaway_card(s10, "Hệ thống giả lập 3 bên hiện thực hóa hoàn chỉnh vòng lặp Attack-Defense trong bài toán Pentest, chứng minh tính khả thi của việc nhúng mô hình LightGBM + Multiclass 6 lớp + Hybrid-L2 vào Gateway IoT tự động.")
 
     # =========================================================================
     # SLIDE 11: CHƯƠNG 3 (KẾT QUẢ KIỂM THỬ 5 KỊCH BẢN TRÊN LIVE SOC)
@@ -668,18 +668,18 @@ def build_presentation():
     safe_add_image(s11, "fig8_live_soc_simulation.png", Inches(0.6), Inches(1.35), Inches(6.4), Inches(4.55))
 
     # Right: Kết quả 5 kịch bản thử nghiệm
-    add_card(s11, Inches(7.2), Inches(1.35), Inches(5.533), Inches(4.55), "Nhật ký Kiểm thử 5 Kịch bản (32 Luồng)")
+    add_card(s11, Inches(7.2), Inches(1.35), Inches(5.533), Inches(4.55), "Nhật ký Kiểm thử 5 Kịch bản (32 Luồng/Vòng)")
     pts_s11 = [
-        ("1. Lưu lượng Hợp lệ (Normal)", "4 luồng cảm biến MQTT (1883) & Web HTTP (80) -> AI: Benign (99,8%) -> Hành động: ALLOW."),
-        ("2. Mirai Horizontal Port Scan", "8 luồng SYN tới các cổng 23, 2323, 80, 5555... (S0) -> AI: Malicious (99,9%) -> Hành động: BLOCK."),
-        ("3. Telnet Brute-force Dictionary", "6 luồng thử mật khẩu (root:vizxv, admin:admin) cổng 2323 -> AI: Malicious -> Thêm IP vào Blacklist."),
-        ("4. Torii Multi-stage C&C Beaconing", "6 luồng kết nối máy chủ điều khiển cổng 4444, 6667 -> AI: Malicious -> Cảnh báo Critical."),
-        ("5. SYN Flood DDoS Tấn công Nạn nhân", "8 luồng bão gói tin gây quá tải -> AI: Malicious (99,9%) -> Kích hoạt ngắt kết nối lập tức."),
-        ("Hiệu năng thực tế", "100% luồng độc hại bị chặn (0 False Negatives), độ trễ phản hồi API trung bình < 0,5 ms/luồng.")
+        ("1. Lưu lượng Hợp lệ (Normal)", "4 luồng cảm biến MQTT (1883) & HTTP -> AI: Benign -> ALLOW (0/4 False Positive ở cả 3 tầng đánh giá)."),
+        ("2. Mirai Horizontal Port Scan (8 luồng)", "ML trực tiếp: 4/8 (50,0%); ML + IP-Blacklist (không L2): chặn 8/8 (100,0%, +4 luồng qua khóa IP); Hybrid-L2: 8/8."),
+        ("3. Telnet Brute-force & 5. Hajime DDoS", "Telnet Brute-force: ML trực tiếp 6/6 (100,0%); Hajime DDoS: ML trực tiếp 10/10 (100,0%) + Multiclass phân lớp DDoS."),
+        ("4. Torii C&C Beaconing (4 luồng)", "ML trực tiếp: 1/4 (25,0%, cổng 6667); ML + IP-Blacklist: 3/4 (75,0%, +2 IP-Blacklist); Hybrid-L2: 4/4 (100,0%, +1 L2 cổng 4444)."),
+        ("Tổng hợp 3 tầng & Độ trễ thực tế", "ML trực tiếp: 21/28 (75,0%); ML + IP-Blacklist (không L2): 27/28 (96,4%); Hybrid-L2: 28/28 (100,0%). Guardian EMA 0,56–0,63 ms (0,33–0,63 ms); HTTP E2E mean 9,72 ms (P95 26,67 ms)."),
+        ("Minh bạch profile Torii demo", "Mức hệ thống tăng 24/28 -> 27/28 không retrain ML do sửa kịch bản Torii giả lập sang hành vi thực tế (SF, ShADadFf, phiên dài); năng lực OOD thật đo trên Torii Raw là 11/30 (Overlap) và 0/30 (Strict OOD).")
     ]
-    add_bullet_points(s11, Inches(7.4), Inches(1.85), Inches(5.133), Inches(3.9), pts_s11, font_size=Pt(9.2), space_after=Pt(4))
+    add_bullet_points(s11, Inches(7.38), Inches(1.80), Inches(5.18), Inches(4.02), pts_s11, font_size=Pt(8.5), space_after=Pt(3))
 
-    add_takeaway_card(s11, "Toàn bộ 32 luồng trong 5 kịch bản thử nghiệm được mô hình AI NIDS phân loại chính xác 100%, tự động kích hoạt luật tường lửa khóa IP tấn công, giữ an toàn tuyệt đối cho thiết bị IoT nạn nhân.")
+    add_takeaway_card(s11, "Qua 3 vòng reset sạch: ML trực tiếp (LightGBM) bắt 21/28 (75,0%), kết hợp IP-Blacklist đạt 27/28 (96,4%), và Hybrid-L2 đạt 28/28 (100,0%) với 0/4 FP; mã hóa bằng OrdinalEncoder, độ trễ E2E mean 9,72 ms (P95 26,67 ms).")
 
     # =========================================================================
     # SLIDE 12: CHƯƠNG 3 (KỊCH BẢN TRIỂN KHAI 1 LAPTOP / 2 LAPTOP)
@@ -725,20 +725,20 @@ def build_presentation():
     add_card(s13, Inches(0.6), Inches(1.35), Inches(5.9), Inches(4.55), "1. Kết quả nổi bật đạt được")
     pts_s13_left = [
         ("Khai phá 100% dữ liệu IoT-23", "Xử lý trọn vẹn 5.696.295 bản ghi bằng quy trình Stratified 80/20 chuẩn quốc tế, bảo đảm không rò rỉ dữ liệu."),
-        ("Tối ưu hóa thành công LightGBM", "Đạt Accuracy 99,99%, F1-Score 99,99%, AUC 0,999981, FPR chỉ 0,12% trên hơn 1,14 triệu dòng test độc lập."),
-        ("Thời gian xử lý siêu tốc", "Huấn luyện chỉ 19,83 giây; suy luận chỉ 0,0043 ms/luồng (batch), hoàn toàn đáp ứng yêu cầu giám sát thời gian thực."),
-        ("Hệ sinh thái Demo 3 bên trực quan", "Hiện thực hóa trọn vẹn kiến trúc phòng thủ chủ động với giao diện SOC Dashboard hiện đại và IPS Auto-Block."),
-        ("Bộ hồ sơ học thuật hoàn chỉnh", "Báo cáo Word chuẩn 16 hình vẽ 300 DPI, slide 16:9 đồng bộ, mã nguồn mở đẩy đủ trên GitHub.")
+        ("Tối ưu hóa thành công LightGBM", "Đạt Accuracy 99,99%, F1 99,9955%, ROC-AUC 0,999992, PR-AUC 0,999999, FPR chỉ 0,08% (81/99.592) trên 1,14 triệu dòng test; Multiclass 6 lớp đạt Macro F1 = 97,95%."),
+        ("Thời gian xử lý siêu tốc", "Huấn luyện chỉ 20,30s; batch 0,00134 ms/luồng; đơn luồng C++ Booster ~0,12 ms; Guardian EMA 0,56–0,63 ms; HTTP E2E mean 9,72 ms (P95 26,67 ms)."),
+        ("Hệ sinh thái Demo 3 bên bảo mật", "ML trực tiếp 21/28 (75,0%), ML + IP-Blacklist 27/28 (96,4%), Hybrid-L2 28/28 (100,0%, 0/4 FP), phân loại Multiclass, X-SOC-Token & chống XSS."),
+        ("Bộ hồ sơ học thuật hoàn chỉnh", "Báo cáo Word chuẩn 27 hình vẽ 300 DPI (cùng SHAP & 4-Scenario LOSO OOD), slide 16:9 đồng bộ, mã nguồn mở GitHub.")
     ]
     add_bullet_points(s13, Inches(0.8), Inches(1.85), Inches(5.5), Inches(3.9), pts_s13_left, font_size=Pt(10), space_after=Pt(6))
 
     # Right: Hạn chế & Hướng phát triển
     add_card(s13, Inches(6.8), Inches(1.35), Inches(5.933), Inches(4.55), "2. Hạn chế & Hướng phát triển tiếp theo")
     pts_s13_right = [
-        ("Hạn chế: Phân tích theo từng luồng đơn lẻ", "Chưa áp dụng cửa sổ trượt thời gian (Sliding Time Window) để nhận diện các đòn tấn công quét cực chậm (Low-and-Slow Scan)."),
-        ("Hạn chế: Tầng giao tiếp giả lập qua API", "Hệ thống demo hiện tại sử dụng luồng JSON POST qua REST API; chưa có tầng bắt gói tin mạng thô thời gian thực."),
-        ("Hướng 1: Tích hợp eBPF / XDP tại Linux Kernel", "Nhúng mô hình LightGBM trực tiếp vào tầng nhân Linux trên Router OpenWrt để lọc gói tin ở tốc độ đường truyền (Line-rate)."),
-        ("Hướng 2: Nhận diện mã độc đa lớp (Multi-class)", "Phát triển mô hình phân loại sâu để chỉ điểm chính xác họ mã độc (Mirai vs Hajime vs Torii vs Gafgyt) thay vì nhị phân."),
+        ("Hạn chế: Khái quát hóa Zero-day thuần túy", "Kiểm thử LOSO chứng minh nếu vắng hoàn toàn họ mới (Hakai, Mirai-Var, Torii) khi train, mô hình ML khó bắt ở ngưỡng 0,5 (chứng minh vai trò thiết yếu của Hybrid-L2)."),
+        ("Hạn chế: Cầu nối live_pcap_bridge mới ở mức log tail", "Đã có bridge đọc Zeek conn.log thời gian thực và xác thực token, cần mở rộng thêm bắt gói libpcap trực tiếp."),
+        ("Hướng 1: Tích hợp eBPF / XDP tại Linux Kernel", "Nhúng logic suy luận và Hybrid-L2 trực tiếp vào tầng nhân Linux trên Router OpenWrt để lọc gói ở tốc độ đường truyền (Line-rate)."),
+        ("Hướng 2: Nhận diện bất thường kết hợp Deep Autoencoder", "Bổ sung mô hình Unsupervised phát hiện bất thường chuỗi thời gian để nâng cao Recall Zero-day cho nhóm họ chưa từng thấy."),
         ("Hướng 3: Học liên kết bảo mật (Federated Learning)", "Cho phép các cổng IoT Gateway chia sẻ tri thức nhận diện botnet mà không cần gửi dữ liệu người dùng về máy chủ trung tâm.")
     ]
     add_bullet_points(s13, Inches(7.0), Inches(1.85), Inches(5.5), Inches(3.9), pts_s13_right, font_size=Pt(9.8), space_after=Pt(5))

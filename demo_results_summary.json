@@ -1,0 +1,174 @@
+{
+  "e2e_http_latency_ms": {
+    "mean": 9.716,
+    "p95": 26.674
+  },
+  "ml_only": {
+    "ml_direct_detections": 21,
+    "ml_direct_total": 28,
+    "ml_direct_rate_pct": 75.0,
+    "runs": [
+      {
+        "run": 1,
+        "blocked": 27,
+        "total": 28,
+        "benign_blocked": 0,
+        "ml_direct_detections": 21,
+        "ml_direct_total": 28,
+        "l2_only_blocked": 0,
+        "gate_reblocked": 6,
+        "dashboard_malicious_count": 21,
+        "dashboard_blocked_requests": 27,
+        "benign_ml_direct_fp": 0
+      },
+      {
+        "run": 2,
+        "blocked": 27,
+        "total": 28,
+        "benign_blocked": 0,
+        "ml_direct_detections": 21,
+        "ml_direct_total": 28,
+        "l2_only_blocked": 0,
+        "gate_reblocked": 6,
+        "dashboard_malicious_count": 21,
+        "dashboard_blocked_requests": 27,
+        "benign_ml_direct_fp": 0
+      },
+      {
+        "run": 3,
+        "blocked": 27,
+        "total": 28,
+        "benign_blocked": 0,
+        "ml_direct_detections": 21,
+        "ml_direct_total": 28,
+        "l2_only_blocked": 0,
+        "gate_reblocked": 6,
+        "dashboard_malicious_count": 21,
+        "dashboard_blocked_requests": 27,
+        "benign_ml_direct_fp": 0
+      }
+    ],
+    "guardian_avg_inference_ms": 0.63,
+    "per_scenario": {
+      "Benign SmartHome Traffic": {
+        "total": 4,
+        "mean_ml_direct_detections": 0.0,
+        "ml_direct_rate_pct": 0.0,
+        "mean_blocked": 0.0,
+        "block_rate_pct": 0.0
+      },
+      "Mirai Port Scan (S0)": {
+        "total": 8,
+        "mean_ml_direct_detections": 4.0,
+        "ml_direct_rate_pct": 50.0,
+        "mean_blocked": 8.0,
+        "block_rate_pct": 100.0
+      },
+      "Credential Brute-Force": {
+        "total": 6,
+        "mean_ml_direct_detections": 6.0,
+        "ml_direct_rate_pct": 100.0,
+        "mean_blocked": 6.0,
+        "block_rate_pct": 100.0
+      },
+      "Torii C&C Reverse Shell": {
+        "total": 4,
+        "mean_ml_direct_detections": 1.0,
+        "ml_direct_rate_pct": 25.0,
+        "mean_blocked": 3.0,
+        "block_rate_pct": 75.0
+      },
+      "Hajime DDoS SYN Flood": {
+        "total": 10,
+        "mean_ml_direct_detections": 10.0,
+        "ml_direct_rate_pct": 100.0,
+        "mean_blocked": 10.0,
+        "block_rate_pct": 100.0
+      }
+    }
+  },
+  "hybrid_l2": {
+    "ml_direct_detections": 21,
+    "ml_direct_total": 28,
+    "ml_direct_rate_pct": 75.0,
+    "runs": [
+      {
+        "run": 1,
+        "blocked": 28,
+        "total": 28,
+        "benign_blocked": 0,
+        "ml_direct_detections": 21,
+        "ml_direct_total": 28,
+        "l2_only_blocked": 1,
+        "gate_reblocked": 6,
+        "dashboard_malicious_count": 22,
+        "dashboard_blocked_requests": 28,
+        "benign_ml_direct_fp": 0
+      },
+      {
+        "run": 2,
+        "blocked": 28,
+        "total": 28,
+        "benign_blocked": 0,
+        "ml_direct_detections": 21,
+        "ml_direct_total": 28,
+        "l2_only_blocked": 1,
+        "gate_reblocked": 6,
+        "dashboard_malicious_count": 22,
+        "dashboard_blocked_requests": 28,
+        "benign_ml_direct_fp": 0
+      },
+      {
+        "run": 3,
+        "blocked": 28,
+        "total": 28,
+        "benign_blocked": 0,
+        "ml_direct_detections": 21,
+        "ml_direct_total": 28,
+        "l2_only_blocked": 1,
+        "gate_reblocked": 6,
+        "dashboard_malicious_count": 22,
+        "dashboard_blocked_requests": 28,
+        "benign_ml_direct_fp": 0
+      }
+    ],
+    "guardian_avg_inference_ms": 0.56,
+    "per_scenario": {
+      "Benign SmartHome Traffic": {
+        "total": 4,
+        "mean_ml_direct_detections": 0.0,
+        "ml_direct_rate_pct": 0.0,
+        "mean_blocked": 0.0,
+        "block_rate_pct": 0.0
+      },
+      "Mirai Port Scan (S0)": {
+        "total": 8,
+        "mean_ml_direct_detections": 4.0,
+        "ml_direct_rate_pct": 50.0,
+        "mean_blocked": 8.0,
+        "block_rate_pct": 100.0
+      },
+      "Credential Brute-Force": {
+        "total": 6,
+        "mean_ml_direct_detections": 6.0,
+        "ml_direct_rate_pct": 100.0,
+        "mean_blocked": 6.0,
+        "block_rate_pct": 100.0
+      },
+      "Torii C&C Reverse Shell": {
+        "total": 4,
+        "mean_ml_direct_detections": 1.0,
+        "ml_direct_rate_pct": 25.0,
+        "mean_blocked": 4.0,
+        "block_rate_pct": 100.0
+      },
+      "Hajime DDoS SYN Flood": {
+        "total": 10,
+        "mean_ml_direct_detections": 10.0,
+        "ml_direct_rate_pct": 100.0,
+        "mean_blocked": 10.0,
+        "block_rate_pct": 100.0
+      }
+    }
+  }
+}

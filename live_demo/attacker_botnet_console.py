@@ -14,7 +14,8 @@ import socket
 import random
 import argparse
 import urllib.request
-from http.server import HTTPServer, BaseHTTPRequestHandler
+import threading
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from datetime import datetime
 
 GUARDIAN_URL = os.environ.get("GUARDIAN_URL", "http://127.0.0.1:5000")
@@ -22,12 +23,18 @@ VICTIM_HOST = os.environ.get("VICTIM_HOST", "127.0.0.1")
 VICTIM_TELNET_PORT = int(os.environ.get("VICTIM_TELNET_PORT", 2323))
 ATTACKER_PORT = int(os.environ.get("ATTACKER_PORT", 9090))
 
+attack_history_lock = threading.Lock()
 attack_history = []
 
 
 def send_flow_to_target(flow_payload, target_guardian_url=None):
     """Bắn gói tin thực tế tới cổng thiết bị IoT (nếu có) và gửi luồng qua Trạm gác AI NIDS."""
-    url = (target_guardian_url or GUARDIAN_URL).rstrip("/") + "/api/inspect_flow"
+    base = (target_guardian_url or GUARDIAN_URL).rstrip("/")
+    if base.endswith("/api/inspect_flow"):
+        url = base
+    else:
+        url = base + "/api/inspect_flow"
+
     # Mở kết nối socket thật tới cổng Telnet 2323 của Victim nếu nhắm vào cổng 2323
     if int(flow_payload.get("id.resp_p", 0)) == VICTIM_TELNET_PORT:
         try:
@@ -47,9 +54,10 @@ def send_flow_to_target(flow_payload, target_guardian_url=None):
     )
     with urllib.request.urlopen(req, timeout=3) as resp:
         res = json.loads(resp.read().decode("utf-8"))
-        attack_history.insert(0, res)
-        if len(attack_history) > 60:
-            attack_history.pop()
+        with attack_history_lock:
+            attack_history.insert(0, res)
+            if len(attack_history) > 60:
+                attack_history.pop()
         return res
 
 
@@ -89,37 +97,41 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
                 "dst_ip": "192.168.1.50",
                 "id.resp_p": 2323,
                 "proto": "tcp",
-                "duration": 0.0,
-                "orig_bytes": 0,
-                "resp_bytes": 0,
-                "orig_pkts": 1,
-                "orig_ip_bytes": 40,
-                "resp_pkts": 0,
-                "resp_ip_bytes": 0,
-                "conn_state": "S0",
-                "history": "S"
+                "duration": round(random.uniform(0.08, 0.25), 3),
+                "orig_bytes": random.randint(32, 64),
+                "resp_bytes": random.randint(64, 128),
+                "orig_pkts": random.randint(4, 7),
+                "orig_ip_bytes": random.randint(200, 320),
+                "resp_pkts": random.randint(3, 6),
+                "resp_ip_bytes": random.randint(180, 280),
+                "conn_state": "RSTO",
+                "history": "ShADar"
             }
             results.append(send_flow_to_target(flow, guardian_url))
             time.sleep(0.08)
 
     elif scenario_name == "torii_cnc":
-        # Kịch bản 3: Mã độc Torii kết nối C&C cổng 4444/6667
+        # Kịch bản 3: Mã độc Torii kết nối C&C ẩn mình (beaconing phiên dài, lưu lượng nhỏ cổng 4444/6667/8443)
         for p in [4444, 6667, 4444, 8443]:
+            o_bytes = random.randint(48, 160)
+            r_bytes = random.randint(32, 96)
+            o_pkts = random.randint(3, 6)
+            r_pkts = random.randint(2, 5)
             flow = {
                 "src_ip": attacker_ip,
                 "src_port": random.randint(42000, 59000),
                 "dst_ip": "185.220.101.45 (C&C)",
                 "id.resp_p": p,
                 "proto": "tcp",
-                "duration": 0.0,
-                "orig_bytes": 0,
-                "resp_bytes": 0,
-                "orig_pkts": 1,
-                "orig_ip_bytes": 60,
-                "resp_pkts": 0,
-                "resp_ip_bytes": 0,
-                "conn_state": "S0",
-                "history": "S"
+                "duration": round(random.uniform(2.5, 12.0), 3),
+                "orig_bytes": o_bytes,
+                "resp_bytes": r_bytes,
+                "orig_pkts": o_pkts,
+                "orig_ip_bytes": o_bytes + o_pkts * 52,
+                "resp_pkts": r_pkts,
+                "resp_ip_bytes": r_bytes + r_pkts * 52,
+                "conn_state": "SF",
+                "history": "ShADadFf"
             }
             results.append(send_flow_to_target(flow, guardian_url))
             time.sleep(0.08)
@@ -136,8 +148,8 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
                 "duration": 0.0,
                 "orig_bytes": 0,
                 "resp_bytes": 0,
-                "orig_pkts": 1,
-                "orig_ip_bytes": 40,
+                "orig_pkts": 120,
+                "orig_ip_bytes": 4800,
                 "resp_pkts": 0,
                 "resp_ip_bytes": 0,
                 "conn_state": "S0",
@@ -258,11 +270,21 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
     </div>
 
     <script>
+        function escapeHtml(str) {{
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }}
+
         async function runAttack(scenario) {{
             const atkIp = document.getElementById('atkIp').value.trim();
             const guardianUrl = document.getElementById('guardianUrl').value.trim();
             const logBox = document.getElementById('logBox');
-            logBox.innerHTML = `<div style="color:#fbbf24;">[*] Đang thực thi kịch bản [${{scenario}}] từ ${{atkIp}}...</div>` + logBox.innerHTML;
+            logBox.innerHTML = `<div style="color:#fbbf24;">[*] Đang thực thi kịch bản [${{escapeHtml(scenario)}}] từ ${{escapeHtml(atkIp)}}...</div>` + logBox.innerHTML;
 
             const res = await fetch('/api/launch', {{
                 method: 'POST',
@@ -272,7 +294,7 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
             const data = await res.json();
             data.results.forEach(r => {{
                 const color = r.action === 'BLOCK' ? '#ef4444' : '#4ade80';
-                logBox.innerHTML = `<div style="color:${{color}}; margin-bottom:4px;">[${{r.time}}] ${{r.src_ip}} -> Port ${{r.dst_port}} (${{r.conn_state}}) | AI Dự đoán: <b>${{r.prediction}}</b> | Hành vi: <b>${{r.behavior}}</b> (${{r.confidence}}) => Phản ứng: <b>[${{r.action}}]</b></div>` + logBox.innerHTML;
+                logBox.innerHTML = `<div style="color:${{color}}; margin-bottom:4px;">[${{escapeHtml(r.time)}}] ${{escapeHtml(r.src_ip)}} -> Port ${{escapeHtml(r.dst_port)}} (${{escapeHtml(r.conn_state)}}) | AI Dự đoán: <b>${{escapeHtml(r.prediction)}}</b> | Hành vi: <b>${{escapeHtml(r.behavior)}}</b> (${{escapeHtml(r.confidence)}}) => Phản ứng: <b>[${{escapeHtml(r.action)}}]</b></div>` + logBox.innerHTML;
             }});
         }}
     </script>
@@ -296,7 +318,7 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Kẻ tấn công - Red Team Botnet Console")
-    parser.add_argument("--host", type=str, default="0.0.0.0", help="Địa chỉ host lắng nghe Web Console")
+    parser.add_argument("--host", type=str, default="127.0.0.1", help="Địa chỉ host lắng nghe Web Console (mặc định: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=ATTACKER_PORT, help="Cổng Web Console (mặc định: 9090)")
     parser.add_argument("--guardian-url", type=str, default=GUARDIAN_URL, help="URL Trạm gác AI NIDS")
     parser.add_argument("--victim-ip", type=str, default=VICTIM_HOST, help="Địa chỉ IP của thiết bị IoT nạn nhân")
@@ -324,7 +346,7 @@ if __name__ == "__main__":
         ]:
             print(f"\n>>> Đang chạy: {title}")
             out = launch_scenario(sc_id, attacker_ip=ip, guardian_url=GUARDIAN_URL)
-            for r in out[:3]:
+            for r in out:
                 print(f"   [{r['time']}] {r['src_ip']} -> Port {r['dst_port']} ({r['conn_state']}) | AI: {r['prediction']} | {r['behavior']} ({r['confidence']}) -> [{r['action']}]")
         sys.exit(0)
 
@@ -334,6 +356,6 @@ if __name__ == "__main__":
     print(f" - Kết nối Trạm gác AI NIDS   : {GUARDIAN_URL}")
     print(f" - Thiết bị IoT Nạn nhân đích : {VICTIM_HOST}:{VICTIM_TELNET_PORT}")
     print("=" * 72)
-    server = HTTPServer((args.host, ATTACKER_PORT), AttackerWebHandler)
+    server = ThreadingHTTPServer((args.host, ATTACKER_PORT), AttackerWebHandler)
     server.serve_forever()
 
