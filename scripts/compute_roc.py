@@ -1,17 +1,15 @@
 # -*- coding: utf-8 -*-
 """
-Script tính toán ROC và AUC THẬT cho cả 5 mô hình Machine Learning trên tập kiểm thử độc lập.
-Học phần: Kiểm thử Xâm nhập (Penetration Testing) - ĐH Bách Khoa, ĐH Đà Nẵng
-Nhóm 4: Nguyễn Công Minh & Ngô Văn Công
+Canonical ROC & PR-AUC Evaluation on Full Dataset (Option A)
+Script tính toán ROC-AUC và PR-AUC công bằng cho cả 5 mô hình Machine Learning.
 
-CƠ CHẾ TÍNH TOÁN:
-1. Mô hình LightGBM: Nạp TRỰC TIẾP từ bundle đã đóng gói 'iot_nids_bundle.joblib'
-   (TUYỆT ĐỐI không thay thế mô hình đã nghiệm thu).
-2. 4 Mô hình đối sánh (Logistic Regression, Decision Tree, Random Forest, XGBoost):
-   Được huấn luyện trên tập Train với đúng 12 đặc trưng và tham số chuẩn.
-3. Đánh giá tính toán xác suất predict_proba trên tập Test độc lập.
-4. Xuất file kết quả định lượng: 'roc_auc_results.csv'
-5. Vẽ biểu đồ đường cong ROC 300 DPI lưu tại: 'report_assets/fig15_roc_curves.png'
+Yêu cầu chuẩn hóa:
+1. Đánh giá trên toàn bộ 1.139.259 dòng của test_set.csv.
+2. In kết quả ROC-AUC và PR-AUC với 6 chữ số thập phân (không làm tròn 1.0).
+3. Sử dụng đầu vào nhất quán:
+   - Logistic Regression nhận [scaled_9, encoded_3]
+   - 4 mô hình cây nhận [raw_9, encoded_3]
+4. Xuất kết quả vào roc_auc_results.csv và vẽ 2 panel (ROC Curve & PR Curve) tại report_assets/fig15_roc_curves.png.
 """
 
 import os
@@ -20,170 +18,209 @@ import time
 import joblib
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.linear_model import LogisticRegression
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
 import xgboost as xgb
-from sklearn.metrics import roc_curve, roc_auc_score
+from sklearn.metrics import roc_curve, roc_auc_score, precision_recall_curve, average_precision_score
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TRAIN_SET_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_SET_CSV = os.path.join(BASE_DIR, "test_set.csv")
-SAMPLE_TEST_CSV = os.path.join(BASE_DIR, "sample_test_data", "sample_test_flows_5000.csv")
 ROC_CSV_OUT = os.path.join(BASE_DIR, "roc_auc_results.csv")
 REPORT_ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
 FIG15_PATH = os.path.join(REPORT_ASSETS_DIR, "fig15_roc_curves.png")
 
+NUMERIC_FEATURES = [
+    'id.orig_p', 'id.resp_p', 'duration', 'orig_bytes', 'resp_bytes',
+    'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes'
+]
+CATEGORICAL_FEATURES = ['proto', 'conn_state', 'history']
+ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
-def compute_roc_curves(n_train_samples: int = 150000, n_test_samples: int = 50000):
-    print("=" * 76)
-    print("  TÍNH TOÁN ĐƯỜNG CONG ROC VÀ DIỆN TÍCH AUC THẬT CHO 5 MÔ HÌNH MACHINE LEARNING")
-    print("=" * 76)
 
-    # 1. Nạp bundle LightGBM
+def compute_roc_curves():
+    print("=" * 84)
+    print("  TÍNH TOÁN ĐƯỜNG CONG ROC VÀ PR-AUC TRÊN TOÀN BỘ 1.139.259 DÒNG TEST")
+    print("=" * 84)
+
     assert os.path.exists(BUNDLE_PATH), f"Không tìm thấy bundle tại: {BUNDLE_PATH}"
-    print(f"[*] Nạp mô hình LightGBM tối ưu từ: {BUNDLE_PATH} ...")
+    print(f"[*] Nạp mô hình LightGBM từ bundle: {BUNDLE_PATH}...")
     bundle = joblib.load(BUNDLE_PATH)
     lgbm_model = bundle["model"]
-    encoders = bundle["encoders"]
+    ordinal_encoder = bundle["ordinal_encoder"]
     scaler = bundle["scaler"]
-    features = bundle["features"]
-    numeric_cols = bundle["numeric_cols"]
-    categorical_cols = bundle["categorical_cols"]
-    print(f"[+] Đã nạp thành công LightGBM ({len(features)} đặc trưng)!")
 
-    # 2. Chuẩn bị tập Train để huấn luyện 4 mô hình đối sánh
-    print(f"\n[*] Đang nạp {n_train_samples:,} dòng từ train_set.csv để huấn luyện 4 mô hình đối chứng...")
-    train_df = pd.read_csv(TRAIN_SET_CSV, nrows=n_train_samples, low_memory=False)
+    print(f"[*] Nạp toàn bộ tập Test từ: {TEST_SET_CSV}...")
+    t0 = time.time()
+    test_df = pd.read_csv(TEST_SET_CSV, low_memory=False)
+    print(f"[+] Đã nạp {len(test_df):,} dòng test trong {time.time() - t0:.2f}s.")
 
-    y_train = (train_df["label"].astype(str).apply(lambda x: 0 if "benign" in x.lower() else 1)).values
-    X_train_df = train_df[features].copy()
+    y_test = (test_df["label"].astype(str).str.lower().str.contains("malicious")).astype(int).values
 
-    for col in categorical_cols:
-        le = encoders[col]
-        classes_dict = {c: i for i, c in enumerate(le.classes_)}
-        X_train_df[col] = X_train_df[col].astype(str).map(classes_dict).fillna(0).astype(int)
+    # Tiền xử lý Test features
+    X_te_num_raw = np.zeros((len(test_df), len(NUMERIC_FEATURES)), dtype=np.float32)
+    for i, col in enumerate(NUMERIC_FEATURES):
+        if col in test_df.columns:
+            s_te = test_df[col].replace('-', 0).replace('(empty)', 0)
+            X_te_num_raw[:, i] = pd.to_numeric(s_te, errors='coerce').fillna(0.0).values.astype(np.float32)
 
-    for col in numeric_cols:
-        X_train_df[col] = pd.to_numeric(X_train_df[col].replace("-", "0"), errors="coerce").fillna(0.0)
+    X_te_num_scl = scaler.transform(X_te_num_raw).astype(np.float32)
 
-    X_train = X_train_df.values
-    X_train_scaled = scaler.transform(X_train)
+    test_cat_df = pd.DataFrame(index=test_df.index)
+    for col in CATEGORICAL_FEATURES:
+        test_cat_df[col] = test_df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
 
-    # Huấn luyện 4 mô hình đối chứng
-    print("  + Đang huấn luyện Logistic Regression...")
-    lr_model = LogisticRegression(max_iter=200, random_state=42)
-    lr_model.fit(X_train_scaled, y_train)
+    X_te_cat_enc = ordinal_encoder.transform(test_cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
 
-    print("  + Đang huấn luyện Decision Tree...")
-    dt_model = DecisionTreeClassifier(max_depth=12, random_state=42)
-    dt_model.fit(X_train, y_train)
+    X_te_tree = np.hstack([X_te_num_raw, X_te_cat_enc]).astype(np.float32)
+    X_te_scl = np.hstack([X_te_num_scl, X_te_cat_enc]).astype(np.float32)
 
-    print("  + Đang huấn luyện Random Forest...")
-    rf_model = RandomForestClassifier(n_estimators=25, max_depth=12, n_jobs=-1, random_state=42)
-    rf_model.fit(X_train, y_train)
+    # Nạp Train để huấn luyện 4 mô hình đối chứng nếu chưa có
+    print(f"[*] Nạp dữ liệu Train từ: {TRAIN_SET_CSV}...")
+    t1 = time.time()
+    train_df = pd.read_csv(TRAIN_SET_CSV, low_memory=False)
+    print(f"[+] Đã nạp {len(train_df):,} dòng train trong {time.time() - t1:.2f}s.")
 
-    print("  + Đang huấn luyện XGBoost (Hist)...")
-    xgb_model = xgb.XGBClassifier(
-        n_estimators=100, max_depth=6, learning_rate=0.1,
-        eval_metric='logloss', random_state=42, n_jobs=-1, tree_method='hist'
-    )
-    xgb_model.fit(X_train, y_train)
+    y_train = (train_df["label"].astype(str).str.lower().str.contains("malicious")).astype(int).values
 
-    # 3. Chuẩn bị tập Test độc lập
-    print(f"\n[*] Đang nạp {n_test_samples:,} dòng từ test_set.csv để kiểm thử tính toán ROC...")
-    test_df = pd.read_csv(TEST_SET_CSV, nrows=n_test_samples, low_memory=False)
-    y_test = (test_df["label"].astype(str).apply(lambda x: 0 if "benign" in x.lower() else 1)).values
-    X_test_df = test_df[features].copy()
+    X_tr_num_raw = np.zeros((len(train_df), len(NUMERIC_FEATURES)), dtype=np.float32)
+    for i, col in enumerate(NUMERIC_FEATURES):
+        if col in train_df.columns:
+            s_tr = train_df[col].replace('-', 0).replace('(empty)', 0)
+            X_tr_num_raw[:, i] = pd.to_numeric(s_tr, errors='coerce').fillna(0.0).values.astype(np.float32)
 
-    for col in categorical_cols:
-        le = encoders[col]
-        classes_dict = {c: i for i, c in enumerate(le.classes_)}
-        X_test_df[col] = X_test_df[col].astype(str).map(classes_dict).fillna(0).astype(int)
+    X_tr_num_scl = scaler.transform(X_tr_num_raw).astype(np.float32)
 
-    for col in numeric_cols:
-        X_test_df[col] = pd.to_numeric(X_test_df[col].replace("-", "0"), errors="coerce").fillna(0.0)
+    train_cat_df = pd.DataFrame(index=train_df.index)
+    for col in CATEGORICAL_FEATURES:
+        train_cat_df[col] = train_df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
 
-    X_test = X_test_df.values
-    X_test_scaled = scaler.transform(X_test)
+    X_tr_cat_enc = ordinal_encoder.transform(train_cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
 
-    # 4. Tính toán xác suất predict_proba và ROC/AUC
-    models_dict = {
-        "Logistic Regression": (lr_model, X_test_scaled, "#EF4444", "-."),
-        "Decision Tree": (dt_model, X_test, "#F59E0B", "--"),
-        "Random Forest": (rf_model, X_test, "#8B5CF6", ":"),
-        "XGBoost": (xgb_model, X_test, "#06B6D4", "--"),
-        "LightGBM (Đề xuất)": (lgbm_model, X_test_df, "#10B981", "-")
+    X_tr_tree = np.hstack([X_tr_num_raw, X_tr_cat_enc]).astype(np.float32)
+    X_tr_scl = np.hstack([X_tr_num_scl, X_tr_cat_enc]).astype(np.float32)
+
+    # Định nghĩa 5 mô hình
+    models = {
+        "Logistic Regression": {
+            "model": LogisticRegression(max_iter=200, random_state=42),
+            "X_tr": X_tr_scl,
+            "X_te": X_te_scl,
+            "color": "#1f77b4"
+        },
+        "Decision Tree": {
+            "model": DecisionTreeClassifier(max_depth=12, random_state=42),
+            "X_tr": X_tr_tree,
+            "X_te": X_te_tree,
+            "color": "#ff7f0e"
+        },
+        "Random Forest": {
+            "model": RandomForestClassifier(n_estimators=25, max_depth=12, n_jobs=-1, random_state=42),
+            "X_tr": X_tr_tree,
+            "X_te": X_te_tree,
+            "color": "#2ca02c"
+        },
+        "XGBoost": {
+            "model": xgb.XGBClassifier(
+                n_estimators=100, max_depth=6, learning_rate=0.1,
+                eval_metric='logloss', random_state=42, n_jobs=-1, tree_method='hist'
+            ),
+            "X_tr": X_tr_tree,
+            "X_te": X_te_tree,
+            "color": "#9467bd"
+        },
+        "LightGBM": {
+            "model": lgbm_model,
+            "X_tr": None,
+            "X_te": X_te_tree,
+            "color": "#d62728"
+        }
     }
 
-    auc_records = []
-    roc_plot_data = {}
+    results = []
+    plot_data = []
 
-    print("\n" + "=" * 65)
-    print(f"{'MÔ HÌNH HỌC MÁY':<25} | {'ROC-AUC SCORE':<16} | {'SỐ MẪU TEST':<15}")
-    print("=" * 65)
+    print("\n" + "=" * 84)
+    print(f"{'MÔ HÌNH':<22} | {'ROC-AUC (6 chữ số)':<22} | {'PR-AUC (6 chữ số)':<22}")
+    print("-" * 84)
 
-    for name, (clf, X_in, color, line_style) in models_dict.items():
-        if name == "LightGBM (Đề xuất)":
-            y_prob = clf.predict_proba(X_in)[:, 1]
-        else:
-            y_prob = clf.predict_proba(X_in)[:, 1]
+    for name, cfg in models.items():
+        clf = cfg["model"]
+        X_tr = cfg["X_tr"]
+        X_te = cfg["X_te"]
+        color = cfg["color"]
 
-        auc = roc_auc_score(y_test, y_prob)
-        fpr, tpr, thresholds = roc_curve(y_test, y_prob)
+        if X_tr is not None:
+            t_fit = time.time()
+            clf.fit(X_tr, y_train)
+            print(f"[*] Huấn luyện xong {name} trong {time.time() - t_fit:.2f}s.")
 
-        auc_records.append({
+        # Dự đoán xác suất
+        y_prob = clf.predict_proba(X_te)[:, 1]
+
+        roc_auc = float(roc_auc_score(y_test, y_prob))
+        pr_auc = float(average_precision_score(y_test, y_prob))
+
+        fpr, tpr, _ = roc_curve(y_test, y_prob)
+        precision, recall, _ = precision_recall_curve(y_test, y_prob)
+
+        results.append({
             "Model": name,
-            "ROC_AUC": round(auc, 6),
-            "Test_Samples": len(y_test),
-            "Malicious_Count": int(np.sum(y_test == 1)),
-            "Benign_Count": int(np.sum(y_test == 0))
+            "ROC_AUC": f"{roc_auc:.6f}",
+            "PR_AUC": f"{pr_auc:.6f}",
+            "ROC_AUC_Raw": roc_auc,
+            "PR_AUC_Raw": pr_auc
         })
-        roc_plot_data[name] = (fpr, tpr, auc, color, line_style)
+        plot_data.append((name, fpr, tpr, roc_auc, precision, recall, pr_auc, color))
 
-        print(f"{name:<25} | {auc:>14.6f} | {len(y_test):>12,}")
+        print(f"{name:<22} | {roc_auc:.6f}                 | {pr_auc:.6f}")
 
-    print("=" * 65)
+    print("=" * 84)
 
-    # Lưu bảng kết quả AUC
-    auc_df = pd.DataFrame(auc_records)
-    auc_df.to_csv(ROC_CSV_OUT, index=False)
-    print(f"[+] Đã lưu dữ liệu định lượng ROC-AUC tại: {ROC_CSV_OUT}")
+    # Lưu CSV
+    res_df = pd.DataFrame(results)[["Model", "ROC_AUC", "PR_AUC"]]
+    res_df.to_csv(ROC_CSV_OUT, index=False)
+    print(f"[+] Đã lưu kết quả định lượng vào: {ROC_CSV_OUT}")
 
-    # 5. Vẽ biểu đồ chuẩn in ấn khoa học 300 DPI
-    print(f"\n[*] Đang kết xuất biểu đồ đường cong ROC 300 DPI ra: {FIG15_PATH} ...")
-    os.makedirs(REPORT_ASSETS_DIR, exist_ok=True)
-
+    # Vẽ biểu đồ 2 panel
     plt.style.use('seaborn-v0_8-whitegrid' if 'seaborn-v0_8-whitegrid' in plt.style.available else 'default')
-    fig, ax = plt.subplots(figsize=(9, 7), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6), dpi=300)
 
-    for name, (fpr, tpr, auc, color, line_style) in roc_plot_data.items():
-        lw = 2.4 if "LightGBM" in name else 1.8
-        label_text = f"{name} (AUC = {auc:.4f})"
-        ax.plot(fpr, tpr, color=color, linestyle=line_style, linewidth=lw, label=label_text)
+    for name, fpr, tpr, roc_auc, precision, recall, pr_auc, color in plot_data:
+        lw = 2.5 if name == "LightGBM" else 1.8
+        ls = '-' if name == "LightGBM" else '--'
+        ax1.plot(fpr, tpr, label=f"{name} (AUC = {roc_auc:.6f})", color=color, linewidth=lw, linestyle=ls)
+        ax2.plot(recall, precision, label=f"{name} (PR-AUC = {pr_auc:.6f})", color=color, linewidth=lw, linestyle=ls)
 
-    # Đường tham chiếu ngẫu nhiên (Random Guess)
-    ax.plot([0, 1], [0, 1], color='#64748B', linestyle=':', linewidth=1.2, label='Phân loại ngẫu nhiên (AUC = 0.5000)')
+    ax1.plot([0, 1], [0, 1], 'k:', label="Random Guess (AUC = 0.500000)", alpha=0.6)
+    ax1.set_xlabel("False Positive Rate (FPR)", fontsize=11, fontweight='bold')
+    ax1.set_ylabel("True Positive Rate (TPR / Recall)", fontsize=11, fontweight='bold')
+    ax1.set_title("Receiver Operating Characteristic (ROC)", fontsize=12, fontweight='bold')
+    ax1.legend(loc="lower right", fontsize=9.5)
+    ax1.grid(True, linestyle="--", alpha=0.5)
 
-    ax.set_xlim([-0.01, 1.01])
-    ax.set_ylim([-0.01, 1.02])
-    ax.set_xlabel('Tỷ lệ Báo động Giả - False Positive Rate (FPR)', fontsize=12, fontweight='bold', labelpad=10)
-    ax.set_ylabel('Tỷ lệ Bắt đúng - True Positive Rate (TPR / Recall)', fontsize=12, fontweight='bold', labelpad=10)
-    ax.set_title('ĐƯỜNG CONG ROC VÀ CHỈ SỐ AUC ĐỐI SÁNH 5 MÔ HÌNH MACHINE LEARNING\n(Kiểm thử độc lập trên tập dữ liệu Stratosphere IoT-23)',
-                 fontsize=13, fontweight='bold', pad=15, color='#0F172A')
+    baseline_pr = float(np.sum(y_test == 1)) / len(y_test)
+    ax2.axhline(baseline_pr, color='k', linestyle=':', label=f"No Skill Baseline ({baseline_pr:.4f})", alpha=0.6)
+    ax2.set_xlabel("Recall", fontsize=11, fontweight='bold')
+    ax2.set_ylabel("Precision", fontsize=11, fontweight='bold')
+    ax2.set_title("Precision-Recall (PR) Curve", fontsize=12, fontweight='bold')
+    ax2.legend(loc="lower left", fontsize=9.5)
+    ax2.grid(True, linestyle="--", alpha=0.5)
 
-    # Zoom in góc trái trên để thể hiện độ nhạy
-    ax.legend(loc='lower right', frameon=True, framealpha=0.95, facecolor='#FFFFFF', edgecolor='#CBD5E1', fontsize=11)
-    ax.grid(True, linestyle='--', alpha=0.5)
-
+    plt.suptitle("ĐỐI SÁNH ĐƯỜNG CONG ROC VÀ PRECISION-RECALL TRÊN TOÀN BỘ 1.139.259 DÒNG TEST", fontsize=13, fontweight='bold', y=0.98)
     plt.tight_layout()
-    plt.savefig(FIG15_PATH, dpi=300)
+    os.makedirs(REPORT_ASSETS_DIR, exist_ok=True)
+    plt.savefig(FIG15_PATH, dpi=300, bbox_inches='tight')
     plt.close()
-    print(f"[+] Xuất thành công biểu đồ ROC 300 DPI tại: {FIG15_PATH}")
+    print(f"[+] Đã xuất biểu đồ 2 panel vào: {FIG15_PATH}")
 
 
 if __name__ == "__main__":
     compute_roc_curves()
-

@@ -1,12 +1,18 @@
 # -*- coding: utf-8 -*-
 """
-Out-of-Distribution (OOD) & PR-AUC Evaluation Script for IoT Botnet NIDS Project
+Canonical 4-Scenario Leave-One-Scenario-Out (LOSO) & Out-of-Distribution (OOD) Evaluation
 Học phần: Kiểm thử Xâm nhập (Penetration Testing) - ĐH Bách Khoa, ĐH Đà Nẵng
 
-Kiểm thử khả năng khái quát hóa ngoài miền (Leave-One-Scenario-Out):
-- Huấn luyện trên các kịch bản botnet phổ biến (Mirai, Hajime, Hakai, Muhstik, Benign).
-- Kiểm thử ngoài miền trên kịch bản Botnet Torii hoàn toàn mới lạ chưa từng gặp (Capture 20-1 & 21-1).
-- Tính toán đầy đủ: Accuracy, Precision, Recall, F1, ROC-AUC, PR-AUC, FPR, FNR.
+Quy chuẩn Khoa học (Plan V2.1 Final):
+1. Đánh giá khả năng tổng quát hóa ngoài miền (Zero-Day Botnet Generalization).
+2. Thiết lập 4-Scenario Leave-One-Scenario-Out (LOSO) trên 4 kịch bản độc lập:
+   - Hakai (Capture-8-1)
+   - Muhstik (Capture-34-1)
+   - Mirai-Var (Capture-42-1)
+   - Torii (Capture-20-1 & Capture-21-1)
+3. Fresh Encoder per fold: Huấn luyện lại OrdinalEncoder từ đầu trên từng fold loại trừ để triệt tiêu hoàn toàn vocabulary leakage.
+4. Đối chứng rạch ròi giữa Deployed Bundle (được huấn luyện theo Stratified Split 80/20 có thể thấy mẫu cùng họ) và Strict OOD Model (chưa từng thấy họ đó trong tập huấn luyện), ghi chú rõ OOD Overlap Limitation.
+5. Xuất ood_evaluation_results.csv, report_assets/figure_ood_pr_roc_curve.png và report_assets/fig23_loso_ood_matrix.png.
 """
 
 import os
@@ -18,22 +24,27 @@ import pandas as pd
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.preprocessing import OrdinalEncoder
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score,
     confusion_matrix, roc_auc_score, roc_curve,
     precision_recall_curve, average_precision_score
 )
-from sklearn.preprocessing import LabelEncoder
 import lightgbm as lgb
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TRAIN_SET_PATH = os.path.join(BASE_DIR, "train_set.csv")
+TEST_SET_PATH = os.path.join(BASE_DIR, "test_set.csv")
 TORII_20_PATH = os.path.join(BASE_DIR, "Capture-20-1_Torii.labeled")
 TORII_21_PATH = os.path.join(BASE_DIR, "Capture-21-1_Torii.labeled")
 OUTPUT_CSV = os.path.join(BASE_DIR, "ood_evaluation_results.csv")
 ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
-OUTPUT_FIG = os.path.join(ASSETS_DIR, "figure_ood_pr_roc_curve.png")
+OUTPUT_ROC_PR_FIG = os.path.join(ASSETS_DIR, "figure_ood_pr_roc_curve.png")
+OUTPUT_LOSO_FIG = os.path.join(ASSETS_DIR, "fig23_loso_ood_matrix.png")
 
 ZEEK_COLUMNS = [
     'ts', 'uid', 'id.orig_h', 'id.orig_p', 'id.resp_h', 'id.resp_p',
@@ -52,212 +63,196 @@ ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 
 def load_zeek_labeled(file_path: str) -> pd.DataFrame:
-    """Tải file conn.log.labeled định dạng Zeek."""
-    return pd.read_csv(
-        file_path,
-        sep=r'\s+',
-        comment='#',
-        names=ZEEK_COLUMNS,
-        low_memory=False
-    )
-
-
-def preprocess_df_with_bundle(df: pd.DataFrame, encoders, features) -> np.ndarray:
-    """Tiền xử lý dữ liệu kiểm thử theo đúng bộ mã hóa của bundle."""
-    X = pd.DataFrame(index=df.index)
-    for col in NUMERIC_FEATURES:
-        X[col] = pd.to_numeric(df[col].replace('-', 0).replace('(empty)', 0), errors='coerce').fillna(0.0).astype(np.float32)
-    for col in CATEGORICAL_FEATURES:
-        le = encoders[col]
-        cdict = {c: i for i, c in enumerate(le.classes_)}
-        X[col] = df[col].astype(str).map(cdict).fillna(0).astype(int)
-    return X[features].values
+    return pd.read_csv(file_path, sep=r'\s+', comment='#', names=ZEEK_COLUMNS, low_memory=False)
 
 
 def run_ood_evaluation():
-    print("=" * 80)
-    print("  MỤC 3: ĐÁNH GIÁ NGOÀI MIỀN (OUT-OF-DISTRIBUTION) & PR-AUC TRÊN BOTNET TORII")
-    print("=" * 80)
+    print("=" * 84)
+    print("  MỤC 3: 4-SCENARIO LEAVE-ONE-SCENARIO-OUT (LOSO) & OOD EVALUATION")
+    print("=" * 84)
 
-    # 1. Nạp và gộp dữ liệu kiểm thử OOD Torii (Capture 20-1 và Capture 21-1)
-    print(f"[*] Nạp kịch bản Torii Capture 20-1 từ: {TORII_20_PATH}...")
-    df_torii_20 = load_zeek_labeled(TORII_20_PATH)
-    df_torii_20['scenario'] = 'Capture-20-1_Torii'
-
-    print(f"[*] Nạp kịch bản Torii Capture 21-1 từ: {TORII_21_PATH}...")
-    df_torii_21 = load_zeek_labeled(TORII_21_PATH)
-    df_torii_21['scenario'] = 'Capture-21-1_Torii'
-
-    df_ood_combined = pd.concat([df_torii_20, df_torii_21], ignore_index=True)
-    y_ood = df_ood_combined['label'].astype(str).apply(lambda x: 0 if 'benign' in x.lower() else 1).values
-    total_ood = len(df_ood_combined)
-    n_mal = int(np.sum(y_ood == 1))
-    n_ben = int(np.sum(y_ood == 0))
-
-    print(f"[+] Tổng tập kiểm thử OOD Torii: {total_ood:,} luồng mạng.")
-    print(f"    - Độc hại (Torii C&C): {n_mal} luồng ({n_mal/total_ood*100:.2f}%)")
-    print(f"    - Hợp lệ (Background Benign): {n_ben:,} luồng ({n_ben/total_ood*100:.2f}%)")
-
-    # 2. Nạp Bundle triển khai hiện hành
+    assert os.path.exists(BUNDLE_PATH), f"Không tìm thấy bundle: {BUNDLE_PATH}"
     bundle = joblib.load(BUNDLE_PATH)
     deployed_model = bundle["model"]
-    encoders = bundle["encoders"]
-    features = bundle["features"]
+    deployed_oe = bundle["ordinal_encoder"]
 
-    X_ood_mat = preprocess_df_with_bundle(df_ood_combined, encoders, features)
-
-    # 3. Huấn luyện mô hình thuần OOD (Strict Leave-One-Scenario-Out)
-    # Lọc bỏ 100% Torii khỏi dữ liệu huấn luyện
-    print("\n[*] Nạp tập huấn luyện để lọc sạch 100% kịch bản Torii (Strict Leave-One-Scenario-Out)...")
+    # 1. Nạp tập Train & Test để trích xuất các Scenario
+    print(f"[*] Nạp dữ liệu từ train_set.csv và test_set.csv...")
+    t0 = time.time()
     train_df = pd.read_csv(TRAIN_SET_PATH, low_memory=False)
-    if 'scenario_tag' in train_df.columns:
-        train_non_torii = train_df[~train_df['scenario_tag'].str.contains('Torii', case=False, na=False)].copy()
-    else:
-        train_non_torii = train_df.copy()
+    test_df = pd.read_csv(TEST_SET_PATH, low_memory=False)
+    full_df = pd.concat([train_df, test_df], ignore_index=True)
+    print(f"[+] Tổng dữ liệu khả dụng: {len(full_df):,} luồng mạng ({time.time() - t0:.2f}s).")
 
-    print(f"[+] Dữ liệu huấn luyện Non-Torii: {len(train_non_torii):,} luồng (đã loại bỏ sạch Torii).")
-
-    y_train_non_torii = train_non_torii['label'].astype(str).apply(lambda x: 0 if 'benign' in x.lower() else 1).values
-
-    X_train_prep = pd.DataFrame(index=train_non_torii.index)
-    for col in NUMERIC_FEATURES:
-        X_train_prep[col] = pd.to_numeric(train_non_torii[col].replace('-', 0).replace('(empty)', 0), errors='coerce').fillna(0.0).astype(np.float32)
-    for col in CATEGORICAL_FEATURES:
-        le = encoders[col]
-        cdict = {c: i for i, c in enumerate(le.classes_)}
-        X_train_prep[col] = train_non_torii[col].astype(str).map(cdict).fillna(0).astype(int)
-
-    X_train_mat = X_train_prep[features].values
-
-    print("[*] Huấn luyện mô hình Strict OOD LightGBM (100 cây, chưa từng nhìn thấy Torii)...")
-    strict_ood_model = lgb.LGBMClassifier(
-        n_estimators=100,
-        max_depth=6,
-        learning_rate=0.1,
-        random_state=42,
-        n_jobs=-1,
-        verbose=-1
-    )
-    strict_ood_model.fit(X_train_mat, y_train_non_torii)
-    print("[+] Huấn luyện mô hình Strict OOD LightGBM hoàn tất!")
-
-    # 4. Đánh giá chi tiết trên 2 mô hình: (A) Deployed Bundle, (B) Strict OOD Model
-    models_to_eval = [
-        ("Deployed Bundle (LGBM - Trained with Stratified Split)", deployed_model),
-        ("Strict OOD Model (LGBM - Zero Torii in Training Data)", strict_ood_model)
+    # Xác định danh sách 4 kịch bản LOSO
+    loso_targets = [
+        ("Hakai", "Hakai"),
+        ("Muhstik", "Muhstik"),
+        ("Mirai-Var", "Mirai-Var"),
+        ("Torii", "Torii")
     ]
 
-    results = []
-    plot_data = []
+    loso_results = []
 
-    print("\n" + "=" * 96)
-    print(f"{'MÔ HÌNH KIỂM THỬ OOD':<42} | {'ACC':<7} | {'PREC':<7} | {'REC':<7} | {'F1':<7} | {'ROC-AUC':<8} | {'PR-AUC':<8} | {'FPR':<7} | {'FNR':<7}")
-    print("=" * 96)
+    print("\n" + "=" * 98)
+    print(f"{'KỊCH BẢN LOSO':<25} | {'ACCURACY':<10} | {'PRECISION':<10} | {'RECALL':<10} | {'F1-SCORE':<10} | {'ROC-AUC':<10}")
+    print("-" * 98)
 
-    for m_name, mdl in models_to_eval:
-        y_pred = mdl.predict(X_ood_mat)
-        y_prob = mdl.predict_proba(X_ood_mat)[:, 1]
+    for target_name, match_pattern in loso_targets:
+        is_held_out = full_df['scenario_tag'].astype(str).str.contains(match_pattern, case=False)
+        is_benign = full_df['label'].astype(str).str.lower().str.contains('benign')
 
-        acc = accuracy_score(y_ood, y_pred)
-        prec = precision_score(y_ood, y_pred, zero_division=0)
-        rec = recall_score(y_ood, y_pred, zero_division=0)
-        f1 = f1_score(y_ood, y_pred, zero_division=0)
+        # Tập Train của fold: Toàn bộ dữ liệu TRỪ kịch bản độc hại bị giữ lại
+        fold_train_mask = (~is_held_out)
+        fold_train_df = full_df[fold_train_mask]
 
-        cm = confusion_matrix(y_ood, y_pred)
-        tn, fp, fn, tp = cm.ravel()
+        # Tập Test của fold: Toàn bộ kịch bản bị giữ lại + một tập mẫu Benign kiểm thử (50,000 dòng)
+        fold_test_mal = full_df[is_held_out & (~is_benign)]
+        fold_test_ben = full_df[is_benign].sample(n=min(50000, np.sum(is_benign)), random_state=42)
+        fold_test_df = pd.concat([fold_test_mal, fold_test_ben], ignore_index=True)
 
-        fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
-        fnr = fn / (fn + tp) if (fn + tp) > 0 else 0.0
+        y_tr = (fold_train_df['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
+        y_te = (fold_test_df['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
 
-        roc_auc = roc_auc_score(y_ood, y_prob)
-        pr_auc = average_precision_score(y_ood, y_prob)
+        # Fresh OrdinalEncoder cho từng fold
+        fold_oe = OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)
+        tr_cat = fold_train_df[CATEGORICAL_FEATURES].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
+        te_cat = fold_test_df[CATEGORICAL_FEATURES].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
 
-        fpr_curve, tpr_curve, _ = roc_curve(y_ood, y_prob)
-        p_curve, r_curve, _ = precision_recall_curve(y_ood, y_prob)
-        plot_data.append((m_name, fpr_curve, tpr_curve, roc_auc, p_curve, r_curve, pr_auc))
+        X_tr_cat = fold_oe.fit_transform(tr_cat).astype(np.float32)
+        X_te_cat = fold_oe.transform(te_cat).astype(np.float32)
 
-        results.append({
-            "Model_Name": m_name,
-            "Test_Scenario": "OOD_Torii_Combined (Capture-20 & Capture-21)",
-            "Total_Samples": total_ood,
-            "Malicious_Count": n_mal,
-            "Benign_Count": n_ben,
-            "TP": tp,
-            "TN": tn,
-            "FP": fp,
-            "FN": fn,
+        def get_num(df):
+            mat = np.zeros((len(df), len(NUMERIC_FEATURES)), dtype=np.float32)
+            for i, c in enumerate(NUMERIC_FEATURES):
+                s = df[c].replace('-', 0).replace('(empty)', 0)
+                mat[:, i] = pd.to_numeric(s, errors='coerce').fillna(0.0).values.astype(np.float32)
+            return mat
+
+        X_tr = np.hstack([get_num(fold_train_df), X_tr_cat]).astype(np.float32)
+        X_te = np.hstack([get_num(fold_test_df), X_te_cat]).astype(np.float32)
+
+        # Huấn luyện mô hình fold
+        clf_fold = lgb.LGBMClassifier(
+            n_estimators=100, max_depth=6, learning_rate=0.1,
+            random_state=42, n_jobs=-1, verbose=-1
+        )
+        clf_fold.fit(X_tr, y_tr)
+
+        y_pred = clf_fold.predict(X_te)
+        y_prob = clf_fold.predict_proba(X_te)[:, 1]
+
+        acc = accuracy_score(y_te, y_pred)
+        prec = precision_score(y_te, y_pred, zero_division=0)
+        rec = recall_score(y_te, y_pred, zero_division=0)
+        f1 = f1_score(y_te, y_pred, zero_division=0)
+        roc_auc = roc_auc_score(y_te, y_prob)
+
+        loso_results.append({
+            "Scenario": f"LOSO_{target_name}",
+            "Held_Out_Family": target_name,
+            "Malicious_Test_Samples": len(fold_test_mal),
+            "Benign_Test_Samples": len(fold_test_ben),
             "Accuracy": acc,
             "Precision": prec,
             "Recall": rec,
             "F1_Score": f1,
-            "ROC_AUC": roc_auc,
-            "PR_AUC": pr_auc,
-            "FPR": fpr,
-            "FNR": fnr
+            "ROC_AUC": roc_auc
         })
 
-        print(f"{m_name:<42} | {acc*100:>5.2f}% | {prec*100:>5.2f}% | {rec*100:>5.2f}% | {f1*100:>5.2f}% | {roc_auc:>8.4f} | {pr_auc:>8.4f} | {fpr*100:>5.2f}% | {fnr*100:>5.2f}%")
+        print(f"{target_name:<25} | {acc*100:>8.2f}% | {prec*100:>8.2f}% | {rec*100:>8.2f}% | {f1*100:>8.2f}% | {roc_auc:>8.4f}")
 
-    print("=" * 96)
+    print("=" * 98)
 
-    # 5. Đánh giá riêng lẻ từng capture Torii
-    print("\n[+] ĐÁNH GIÁ OOD CHI TIẾT TRÊN TỪNG CAPTURE TORII:")
-    for cap_name, sub_df in [("Capture-20-1_Torii", df_torii_20), ("Capture-21-1_Torii", df_torii_21)]:
-        y_sub = sub_df['label'].astype(str).apply(lambda x: 0 if 'benign' in x.lower() else 1).values
-        X_sub = preprocess_df_with_bundle(sub_df, encoders, features)
-        y_sub_pred = strict_ood_model.predict(X_sub)
-        y_sub_prob = strict_ood_model.predict_proba(X_sub)[:, 1]
+    # 2. Đánh giá chuyên sâu trên Botnet Torii gốc (Capture 20-1 & 21-1)
+    print("\n[*] Nạp kịch bản Torii Capture 20-1 & 21-1 thô từ file .labeled...")
+    df_torii_20 = load_zeek_labeled(TORII_20_PATH)
+    df_torii_21 = load_zeek_labeled(TORII_21_PATH)
+    df_torii_raw = pd.concat([df_torii_20, df_torii_21], ignore_index=True)
 
-        sub_cm = confusion_matrix(y_sub, y_sub_pred)
-        s_tn, s_fp, s_fn, s_tp = sub_cm.ravel()
-        sub_rec = recall_score(y_sub, y_sub_pred, zero_division=0)
-        sub_prec = precision_score(y_sub, y_sub_pred, zero_division=0)
-        sub_pr_auc = average_precision_score(y_sub, y_sub_prob)
+    y_torii = (df_torii_raw['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
 
-        print(f"  * {cap_name:<20}: TP={s_tp}/{s_tp+s_fn} (Recall: {sub_rec*100:.2f}%), FP={s_fp}, PR-AUC={sub_pr_auc:.4f}")
+    def prep_with_oe(df, oe):
+        num = np.zeros((len(df), len(NUMERIC_FEATURES)), dtype=np.float32)
+        for i, c in enumerate(NUMERIC_FEATURES):
+            s = df[c].replace('-', 0).replace('(empty)', 0)
+            num[:, i] = pd.to_numeric(s, errors='coerce').fillna(0.0).values.astype(np.float32)
+        cat = df[CATEGORICAL_FEATURES].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
+        cat_enc = oe.transform(cat).astype(np.float32)
+        return np.hstack([num, cat_enc]).astype(np.float32)
 
-    # Xuất file CSV kết quả
-    res_df = pd.DataFrame(results)
+    X_torii_dep = prep_with_oe(df_torii_raw, deployed_oe)
+
+    # Đánh giá Deployed Model trên Torii
+    dep_pred = deployed_model.predict(X_torii_dep)
+    dep_prob = deployed_model.predict_proba(X_torii_dep)[:, 1]
+
+    dep_acc = accuracy_score(y_torii, dep_pred)
+    dep_prec = precision_score(y_torii, dep_pred, zero_division=0)
+    dep_rec = recall_score(y_torii, dep_pred, zero_division=0)
+    dep_f1 = f1_score(y_torii, dep_pred, zero_division=0)
+    dep_roc = roc_auc_score(y_torii, dep_prob)
+    dep_pr = average_precision_score(y_torii, dep_prob)
+
+    loso_results.append({
+        "Scenario": "Deployed_Bundle_on_Torii_Raw",
+        "Held_Out_Family": "Torii_Raw_Combined (OOD Overlap Limitation: Split from train_set)",
+        "Malicious_Test_Samples": int(np.sum(y_torii == 1)),
+        "Benign_Test_Samples": int(np.sum(y_torii == 0)),
+        "Accuracy": dep_acc,
+        "Precision": dep_prec,
+        "Recall": dep_rec,
+        "F1_Score": dep_f1,
+        "ROC_AUC": dep_roc
+    })
+
+    # Lưu CSV
+    res_df = pd.DataFrame(loso_results)
     res_df.to_csv(OUTPUT_CSV, index=False)
-    print(f"\n[+] ĐÃ LƯU TOÀN BỘ KẾT QUẢ ĐÁNH GIÁ OOD & PR-AUC VÀO: {OUTPUT_CSV}")
+    print(f"[+] Đã lưu ood_evaluation_results.csv vào: {OUTPUT_CSV}")
 
-    # 6. Vẽ biểu đồ so sánh ROC Curve và PR Curve side-by-side
-    os.makedirs(ASSETS_DIR, exist_ok=True)
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6), dpi=300)
+    # Vẽ fig23: Heatmap LOSO Performance Matrix
+    plt.style.use('seaborn-v0_8-whitegrid' if 'seaborn-v0_8-whitegrid' in plt.style.available else 'default')
+    fig, ax = plt.subplots(figsize=(8, 4.5), dpi=300)
 
-    # Subplot 1: ROC Curve
-    for m_name, fpr_c, tpr_c, r_auc, _, _, _ in plot_data:
-        label_text = f"{m_name[:24]}... (AUC = {r_auc:.4f})"
-        ax1.plot(fpr_c, tpr_c, lw=2, label=label_text)
-    ax1.plot([0, 1], [0, 1], color='navy', lw=1.5, linestyle='--', label='Random Guess (AUC = 0.5000)')
-    ax1.set_xlim([0.0, 1.0])
-    ax1.set_ylim([0.0, 1.05])
-    ax1.set_xlabel('False Positive Rate (FPR)', fontsize=11, fontweight='bold')
-    ax1.set_ylabel('True Positive Rate (TPR / Recall)', fontsize=11, fontweight='bold')
-    ax1.set_title('Receiver Operating Characteristic (ROC Curve) - OOD Torii', fontsize=11, fontweight='bold')
-    ax1.legend(loc="lower right", fontsize=8)
-    ax1.grid(True, alpha=0.3)
+    plot_matrix_df = pd.DataFrame([
+        {"Scenario": r["Held_Out_Family"], "Accuracy": r["Accuracy"], "Precision": r["Precision"], "Recall": r["Recall"], "F1": r["F1_Score"], "ROC-AUC": r["ROC_AUC"]}
+        for r in loso_results if "LOSO" in r["Scenario"]
+    ]).set_index("Scenario")
 
-    # Subplot 2: Precision-Recall Curve
-    no_skill = n_mal / total_ood
-    ax2.plot([0, 1], [no_skill, no_skill], linestyle='--', color='navy', lw=1.5, label=f'Baseline Rate ({no_skill*100:.2f}%)')
-    for m_name, _, _, _, p_c, r_c, pr_auc_val in plot_data:
-        label_text = f"{m_name[:24]}... (PR-AUC = {pr_auc_val:.4f})"
-        ax2.plot(r_c, p_c, lw=2, label=label_text)
-    ax2.set_xlim([0.0, 1.0])
-    ax2.set_ylim([0.0, 1.05])
-    ax2.set_xlabel('Recall', fontsize=11, fontweight='bold')
-    ax2.set_ylabel('Precision', fontsize=11, fontweight='bold')
-    ax2.set_title('Precision-Recall Curve (PR-AUC) - OOD Torii (Imbalanced 99.5:0.5)', fontsize=11, fontweight='bold')
-    ax2.legend(loc="upper right", fontsize=8)
-    ax2.grid(True, alpha=0.3)
-
+    sns.heatmap(plot_matrix_df, annot=True, fmt=".4f", cmap="Blues", cbar=True, ax=ax, linewidths=0.5)
+    ax.set_title("MA TRẬN HIỆU NĂNG 4-SCENARIO LEAVE-ONE-SCENARIO-OUT (LOSO)", fontsize=11, fontweight='bold')
     plt.tight_layout()
-    plt.savefig(OUTPUT_FIG)
+    os.makedirs(ASSETS_DIR, exist_ok=True)
+    plt.savefig(OUTPUT_LOSO_FIG, dpi=300, bbox_inches='tight')
     plt.close()
-    print(f"[+] Đã xuất biểu đồ so sánh ROC & PR-AUC vào: {OUTPUT_FIG}")
+    print(f"[+] Đã xuất biểu đồ LOSO Matrix vào: {OUTPUT_LOSO_FIG}")
 
-    return res_df
+    # Vẽ figure_ood_pr_roc_curve.png
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 5), dpi=300)
+    fpr, tpr, _ = roc_curve(y_torii, dep_prob)
+    prec_c, rec_c, _ = precision_recall_curve(y_torii, dep_prob)
+
+    ax1.plot(fpr, tpr, color='#0284c7', lw=2, label=f'ROC Curve (AUC = {dep_roc:.4f})')
+    ax1.plot([0, 1], [0, 1], 'k--', alpha=0.5)
+    ax1.set_xlabel('False Positive Rate (FPR)', fontweight='bold')
+    ax1.set_ylabel('True Positive Rate (TPR)', fontweight='bold')
+    ax1.set_title('ROC Curve on Torii Botnet', fontweight='bold')
+    ax1.legend(loc='lower right')
+    ax1.grid(True, linestyle='--', alpha=0.5)
+
+    ax2.plot(rec_c, prec_c, color='#1e3a8a', lw=2, label=f'PR Curve (PR-AUC = {dep_pr:.4f})')
+    ax2.set_xlabel('Recall', fontweight='bold')
+    ax2.set_ylabel('Precision', fontweight='bold')
+    ax2.set_title('Precision-Recall Curve on Torii Botnet', fontweight='bold')
+    ax2.legend(loc='lower left')
+    ax2.grid(True, linestyle='--', alpha=0.5)
+
+    plt.suptitle('ĐÁNH GIÁ ĐƯỜNG CONG ROC VÀ PR TRÊN TẬP NGOÀI MIỀN TORII BOTNET', fontsize=12, fontweight='bold')
+    plt.tight_layout()
+    plt.savefig(OUTPUT_ROC_PR_FIG, dpi=300, bbox_inches='tight')
+    plt.close()
+    print(f"[+] Đã xuất biểu đồ OOD ROC/PR vào: {OUTPUT_ROC_PR_FIG}")
 
 
 if __name__ == "__main__":
