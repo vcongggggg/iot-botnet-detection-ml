@@ -13,7 +13,9 @@ import json
 import socket
 import random
 import argparse
+import ipaddress
 import urllib.request
+from urllib.parse import urlparse
 import threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from datetime import datetime
@@ -25,6 +27,23 @@ ATTACKER_PORT = int(os.environ.get("ATTACKER_PORT", 9090))
 
 attack_history_lock = threading.Lock()
 attack_history = []
+
+
+def _validate_guardian_url(url: str) -> str:
+    """Chỉ cho phép http/https tới localhost, host đã cấu hình, hoặc IP private/loopback LAN (chống SSRF)."""
+    parsed = urlparse((url or "").strip())
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Invalid guardian_url scheme or host")
+    host = parsed.hostname.lower()
+    default_host = (urlparse(GUARDIAN_URL).hostname or "").lower()
+    if host not in ("localhost", "127.0.0.1", default_host):
+        try:
+            ip = ipaddress.ip_address(host)
+        except ValueError as exc:
+            raise ValueError(f"Disallowed guardian host: {host}") from exc
+        if ip.is_link_local or not (ip.is_loopback or ip.is_private):
+            raise ValueError(f"Disallowed non-LAN guardian IP: {host}")
+    return url.strip().rstrip("/")
 
 
 def send_flow_to_target(flow_payload, target_guardian_url=None):
@@ -292,6 +311,10 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
                 body: JSON.stringify({{scenario, attacker_ip: atkIp, guardian_url: guardianUrl}})
             }});
             const data = await res.json();
+            if (!res.ok || data.status === 'error') {{
+                logBox.innerHTML = `<div style="color:#ef4444; margin-bottom:4px;">[LỖI HTTP ${{res.status}}] ${{escapeHtml(data.message || 'Không gửi được yêu cầu tới Guardian')}}</div>` + logBox.innerHTML;
+                return;
+            }}
             data.results.forEach(r => {{
                 const color = r.action === 'BLOCK' ? '#ef4444' : '#4ade80';
                 logBox.innerHTML = `<div style="color:${{color}}; margin-bottom:4px;">[${{escapeHtml(r.time)}}] ${{escapeHtml(r.src_ip)}} -> Port ${{escapeHtml(r.dst_port)}} (${{escapeHtml(r.conn_state)}}) | AI Dự đoán: <b>${{escapeHtml(r.prediction)}}</b> | Hành vi: <b>${{escapeHtml(r.behavior)}}</b> (${{escapeHtml(r.confidence)}}) => Phản ứng: <b>[${{escapeHtml(r.action)}}]</b></div>` + logBox.innerHTML;
@@ -302,18 +325,42 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
 </html>"""
         self.wfile.write(html.encode("utf-8"))
 
+    def _send_json(self, data, status=200):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(json.dumps(data, ensure_ascii=False).encode("utf-8"))
+
     def do_POST(self):
+        if self.path != "/api/launch":
+            self._send_json({"error": "Endpoint not found"}, status=404)
+            return
         length = int(self.headers.get("Content-Length", 0))
-        body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
-        if self.path == "/api/launch":
-            sc = body.get("scenario", "mirai_port_scan")
-            ip = body.get("attacker_ip", "192.168.1.105 (Kali-Botnet)")
-            g_url = body.get("guardian_url", GUARDIAN_URL)
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
+        except Exception:
+            self._send_json({"status": "error", "message": "Invalid JSON", "results": []}, status=400)
+            return
+        if not isinstance(body, dict):
+            self._send_json({"status": "error", "message": "Invalid JSON object", "results": []}, status=400)
+            return
+
+        sc = body.get("scenario", "mirai_port_scan")
+        ip = body.get("attacker_ip", "192.168.1.105 (Kali-Botnet)")
+        raw_url = body.get("guardian_url", GUARDIAN_URL)
+        try:
+            g_url = _validate_guardian_url(raw_url)
+        except ValueError as exc:
+            self._send_json({"status": "error", "message": str(exc), "results": []}, status=400)
+            return
+
+        try:
             res = launch_scenario(sc, attacker_ip=ip, guardian_url=g_url)
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(json.dumps({"status": "ok", "results": res}, ensure_ascii=False).encode("utf-8"))
+        except Exception as exc:
+            self._send_json({"status": "error", "message": f"Guardian unreachable: {exc}", "results": []}, status=502)
+            return
+
+        self._send_json({"status": "ok", "results": res})
 
 
 if __name__ == "__main__":

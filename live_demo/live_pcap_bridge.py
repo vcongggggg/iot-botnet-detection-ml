@@ -20,6 +20,10 @@ DEFAULT_FIELDS = [
 ]
 
 
+def _clean_num(val):
+    return 0 if val in (None, "", "-", "(empty)") else val
+
+
 def parse_zeek_line(line: str, fields=None):
     fields = fields or DEFAULT_FIELDS
     line = line.strip()
@@ -33,16 +37,16 @@ def parse_zeek_line(line: str, fields=None):
     row = dict(zip(fields, parts[:len(fields)]))
     return {
         "src_ip": row.get("id.orig_h", "0.0.0.0"),
-        "id.orig_p": row.get("id.orig_p", 0),
-        "id.resp_p": row.get("id.resp_p", 0),
+        "id.orig_p": _clean_num(row.get("id.orig_p", 0)),
+        "id.resp_p": _clean_num(row.get("id.resp_p", 0)),
         "proto": row.get("proto", "tcp"),
-        "duration": row.get("duration", 0),
-        "orig_bytes": row.get("orig_bytes", 0),
-        "resp_bytes": row.get("resp_bytes", 0),
-        "orig_pkts": row.get("orig_pkts", 0),
-        "orig_ip_bytes": row.get("orig_ip_bytes", 0),
-        "resp_pkts": row.get("resp_pkts", 0),
-        "resp_ip_bytes": row.get("resp_ip_bytes", 0),
+        "duration": _clean_num(row.get("duration", 0)),
+        "orig_bytes": _clean_num(row.get("orig_bytes", 0)),
+        "resp_bytes": _clean_num(row.get("resp_bytes", 0)),
+        "orig_pkts": _clean_num(row.get("orig_pkts", 0)),
+        "orig_ip_bytes": _clean_num(row.get("orig_ip_bytes", 0)),
+        "resp_pkts": _clean_num(row.get("resp_pkts", 0)),
+        "resp_ip_bytes": _clean_num(row.get("resp_ip_bytes", 0)),
         "conn_state": row.get("conn_state", "S0"),
         "history": row.get("history", "-"),
     }
@@ -83,8 +87,11 @@ def tail_zeek_log(log_path: str, guardian_url: str, dry_run: bool = False):
                 continue
             payload = parse_zeek_line(line, fields)
             if payload:
-                res = forward_payload(guardian_url, payload)
-                print(f"[{res.get('action')}] {payload['src_ip']} -> :{payload['id.resp_p']} ({res.get('prediction')})")
+                try:
+                    res = forward_payload(guardian_url, payload)
+                    print(f"[{res.get('action')}] {payload['src_ip']} -> :{payload['id.resp_p']} ({res.get('prediction')})")
+                except Exception as exc:
+                    print(f"[!] Guardian unreachable ({guardian_url}): {exc}")
 
 
 if __name__ == "__main__":

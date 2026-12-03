@@ -37,7 +37,6 @@ device_state = {
     "humidity": 62.0,
     "telemetry_sent": 0,
     "last_update": datetime.now().strftime("%H:%M:%S"),
-    "access_logs": []
 }
 
 
@@ -189,40 +188,65 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         client_ip = self.client_address[0]
-        if self.path.startswith("/api/user_action"):
-            with device_state_lock:
-                device_state["telemetry_sent"] += 1
-                device_state["temperature"] = round(random.uniform(24.5, 28.5), 1)
-                device_state["humidity"] = round(random.uniform(55.0, 68.0), 1)
-                device_state["last_update"] = datetime.now().strftime("%H:%M:%S")
-                if "toggle_lock" in self.path:
-                    device_state["door_lock"] = "ĐANG MỞ (Unlocked)" if "KHÓA" in device_state["door_lock"] else "ĐÃ KHÓA (Locked)"
+        if not self.path.startswith("/api/user_action"):
+            self.send_response(404)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(json.dumps({"error": "Not found"}).encode("utf-8"))
+            return
 
-            # Gửi luồng hợp lệ của người dùng sang AI NIDS
-            flow = {
-                "src_ip": client_ip,
-                "src_port": random.randint(40000, 60000),
-                "dst_ip": "192.168.1.50",
-                "id.resp_p": 123 if "ntp" in self.path else (1883 if "mqtt" in self.path else 8088),
-                "proto": "udp" if "ntp" in self.path else "tcp",
-                "duration": round(random.uniform(0.12, 2.40), 3),
-                "orig_bytes": random.randint(90, 260),
-                "resp_bytes": random.randint(120, 480),
-                "orig_pkts": random.randint(2, 6),
-                "orig_ip_bytes": random.randint(150, 420),
-                "resp_pkts": random.randint(2, 6),
-                "resp_ip_bytes": random.randint(180, 600),
-                "conn_state": "SF",
-                "history": "ShADadFf" if "ntp" not in self.path else "Dd"
-            }
-            verdict = forward_flow_to_guardian(flow)
-            self.send_response(200)
+        # Kiểm tra luồng qua AI NIDS TRƯỚC khi thay đổi trạng thái thiết bị (Fail-Closed)
+        flow = {
+            "src_ip": client_ip,
+            "src_port": random.randint(40000, 60000),
+            "dst_ip": "192.168.1.50",
+            "id.resp_p": 123 if "ntp" in self.path else (1883 if "mqtt" in self.path else 8088),
+            "proto": "udp" if "ntp" in self.path else "tcp",
+            "duration": round(random.uniform(0.12, 2.40), 3),
+            "orig_bytes": random.randint(90, 260),
+            "resp_bytes": random.randint(120, 480),
+            "orig_pkts": random.randint(2, 6),
+            "orig_ip_bytes": random.randint(150, 420),
+            "resp_pkts": random.randint(2, 6),
+            "resp_ip_bytes": random.randint(180, 600),
+            "conn_state": "SF",
+            "history": "ShADadFf" if "ntp" not in self.path else "Dd"
+        }
+        verdict = forward_flow_to_guardian(flow)
+        if verdict.get("action") == "BLOCK":
+            self.send_response(403)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.end_headers()
             self.wfile.write(json.dumps({
-                "status": "ok",
-                "message": f"Đã thực thi lệnh! AI NIDS đánh giá: {verdict.get('prediction')} ({verdict.get('confidence')})"
+                "status": "blocked",
+                "message": "403 FORBIDDEN - IP BLOCKED BY AI NIDS FIREWALL"
             }, ensure_ascii=False).encode("utf-8"))
+            return
+        if verdict.get("action") == "GUARDIAN_UNREACHABLE":
+            self.send_response(503)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(json.dumps({
+                "status": "degraded",
+                "message": "503 SERVICE UNAVAILABLE - AI NIDS GUARDIAN UNREACHABLE (DEGRADED_ALERT)"
+            }, ensure_ascii=False).encode("utf-8"))
+            return
+
+        with device_state_lock:
+            device_state["telemetry_sent"] += 1
+            device_state["temperature"] = round(random.uniform(24.5, 28.5), 1)
+            device_state["humidity"] = round(random.uniform(55.0, 68.0), 1)
+            device_state["last_update"] = datetime.now().strftime("%H:%M:%S")
+            if "toggle_lock" in self.path:
+                device_state["door_lock"] = "ĐANG MỞ (Unlocked)" if "KHÓA" in device_state["door_lock"] else "ĐÃ KHÓA (Locked)"
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(json.dumps({
+            "status": "ok",
+            "message": f"Đã thực thi lệnh! AI NIDS đánh giá: {verdict.get('prediction')} ({verdict.get('confidence')})"
+        }, ensure_ascii=False).encode("utf-8"))
 
 
 def run_telnet_honeypot():

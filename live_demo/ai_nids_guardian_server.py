@@ -22,7 +22,7 @@ import joblib
 import threading
 import numpy as np
 from datetime import datetime
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 import warnings
@@ -47,7 +47,6 @@ bundle = joblib.load(BUNDLE_PATH)
 model = bundle["model"]
 booster = model.booster_
 encoders = bundle["encoders"]
-scaler = bundle["scaler"]
 features = bundle["features"]
 numeric_cols = bundle["numeric_cols"]
 categorical_cols = bundle["categorical_cols"]
@@ -75,6 +74,7 @@ print(f"[+] Nạp thành công mô hình {model.__class__.__name__} với {len(f
 
 # Khóa luồng bảo vệ trạng thái SOC
 soc_lock = threading.Lock()
+MAX_TRACKED_IPS = 10000
 
 # Lịch sử cổng quét trượt (Sliding Window): src_ip -> list of (timestamp, dst_port)
 ip_port_history = {}
@@ -87,7 +87,6 @@ soc_state = {
     "benign_count": 0,
     "malicious_count": 0,
     "blocked_requests": 0,
-    "ml_only_blocked": 0,
     "hybrid_l2_blocked": 0,
     "l2_triggered_count": 0,
     "avg_inference_ms": 0.0,
@@ -96,14 +95,29 @@ soc_state = {
 }
 
 
+def _safe_int(val, default=0):
+    if val in (None, "", "-", "(empty)"):
+        return default
+    try:
+        return int(float(val))
+    except (ValueError, TypeError):
+        return default
+
+
+def _cap_blocked_ips():
+    """Giữ kích thước blocked_ips trong giới hạn MAX_TRACKED_IPS (chạy dưới soc_lock)."""
+    while len(soc_state["blocked_ips"]) >= MAX_TRACKED_IPS and soc_state["blocked_ips"]:
+        soc_state["blocked_ips"].pop(next(iter(soc_state["blocked_ips"])))
+
+
 def classify_botnet_behavior(flow_dict, pred_label):
     """Phân loại chi tiết họ mã độc và hành vi dựa trên đặc trưng luồng mạng khi AI phát hiện Malicious."""
     if pred_label == 0:
         return "Benign (Lưu lượng IoT hợp lệ)"
-    dst_port = int(flow_dict.get("id.resp_p", 0))
+    dst_port = _safe_int(flow_dict.get("id.resp_p", 0))
     conn_state = str(flow_dict.get("conn_state", "S0"))
-    orig_pkts = int(flow_dict.get("orig_pkts", 1))
-    orig_bytes = int(flow_dict.get("orig_bytes", 0))
+    orig_pkts = _safe_int(flow_dict.get("orig_pkts", 1), default=1)
+    orig_bytes = _safe_int(flow_dict.get("orig_bytes", 0))
 
     # Căn cứ dữ liệu IoT-23: C&C Torii cổng 4444, 8443; IRC Botnet cổng 6667
     if dst_port in [4444, 6667, 8443]:
@@ -121,7 +135,7 @@ def inspect_single_flow(flow_dict):
     """Đưa 1 luồng mạng qua mô hình LightGBM và trả về kết quả phân loại + hành động IPS."""
     t0 = time.perf_counter()
     src_ip = str(flow_dict.get("src_ip", "127.0.0.1"))
-    dst_p = int(flow_dict.get("id.resp_p", 0))
+    dst_p = _safe_int(flow_dict.get("id.resp_p", 0))
 
     # Chuẩn bị vector 12 đặc trưng đúng thứ tự features như khi huấn luyện LGBMClassifier
     row_vals = []
@@ -137,6 +151,8 @@ def inspect_single_flow(flow_dict):
             row_vals.append(val)
         elif col in categorical_cols:
             raw_str = str(flow_dict.get(col, "-"))
+            if raw_str in ("-", "(empty)", ""):
+                raw_str = "UNKNOWN"
             mapped = encoder_maps[col].get(raw_str, -1)
             row_vals.append(mapped)
 
@@ -169,6 +185,12 @@ def inspect_single_flow(flow_dict):
                 port_hist = [(ts, p) for ts, p in port_hist if now_ts - ts <= 60.0]
                 ip_port_history[src_ip] = port_hist
                 distinct_ports = len(set(p for _, p in port_hist))
+                if len(ip_port_history) > MAX_TRACKED_IPS:
+                    stale_ips = [ip for ip, hist in ip_port_history.items() if not hist or now_ts - hist[-1][0] > 60.0]
+                    for ip in stale_ips:
+                        ip_port_history.pop(ip, None)
+                    while len(ip_port_history) > MAX_TRACKED_IPS:
+                        ip_port_history.pop(next(iter(ip_port_history)), None)
             if distinct_ports >= 5:
                 l2_triggered = True
                 l2_reason = f"Hybrid-L2: Rapid Port Scan (>=5 distinct ports in 60s: {distinct_ports})"
@@ -211,6 +233,7 @@ def inspect_single_flow(flow_dict):
                 action = "BLOCK"
                 soc_state["blocked_requests"] += 1
                 if src_ip not in soc_state["blocked_ips"]:
+                    _cap_blocked_ips()
                     soc_state["blocked_ips"][src_ip] = {
                         "reason": behavior_detail,
                         "time": datetime.now().strftime("%H:%M:%S"),
@@ -221,9 +244,7 @@ def inspect_single_flow(flow_dict):
         else:
             soc_state["benign_count"] += 1
 
-        # Cập nhật thống kê riêng biệt 2 cột: ML-Only block vs thuần Hybrid-L2 block
-        if pred == 1 and action == "BLOCK":
-            soc_state["ml_only_blocked"] += 1
+        # Cập nhật thống kê riêng biệt cột thuần Hybrid-L2 block
         if action == "BLOCK" and (not is_already_blocked) and pred == 0 and hybrid_enabled and l2_triggered:
             soc_state["hybrid_l2_blocked"] += 1
         if l2_triggered:
@@ -239,8 +260,8 @@ def inspect_single_flow(flow_dict):
             "proto": str(flow_dict.get("proto", "tcp")).upper(),
             "conn_state": str(flow_dict.get("conn_state", "SF")),
             "history": str(flow_dict.get("history", "S")),
-            "orig_bytes": int(flow_dict.get("orig_bytes", 0)),
-            "resp_bytes": int(flow_dict.get("resp_bytes", 0)),
+            "orig_bytes": _safe_int(flow_dict.get("orig_bytes", 0)),
+            "resp_bytes": _safe_int(flow_dict.get("resp_bytes", 0)),
             "prediction": "Malicious (Độc hại)" if (pred == 1 or (hybrid_enabled and l2_triggered)) else "Benign (Sạch)",
             "ml_only_pred": "Malicious" if pred == 1 else "Benign",
             "is_malicious": (pred == 1 or (hybrid_enabled and l2_triggered)),
@@ -264,8 +285,6 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
     def _send_json(self, data, status=200):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-SOC-Token")
         self.end_headers()
         self.wfile.write(json.dumps(data, ensure_ascii=False).encode("utf-8"))
 
@@ -279,9 +298,6 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-SOC-Token")
         self.end_headers()
 
     def do_GET(self):
@@ -366,6 +382,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             <p>Mô hình: <b>LightGBM Binary (Acc 99.99%) + Multiclass 6 lớp (Acc 99.94%, Macro F1 97.95%)</b> | Train: <b>4,557,036 luồng IoT-23</b> | Nhóm 4: Nguyễn Công Minh & Ngô Văn Công</p>
         </div>
         <div style="display:flex; gap:10px; align-items:center;">
+            <input type="password" id="socTokenInput" placeholder="Nhập X-SOC-Token" style="background:#1f2937; border:1px solid #374151; color:#e2e8f0; padding:7px 10px; border-radius:6px; width:165px; font-size:12px;">
             <button id="autoblockBtn" class="btn btn-green" onclick="toggleAutoBlock()">IPS Auto-Block: ĐANG BẬT</button>
             <button id="l2Btn" class="btn btn-gray" onclick="toggleHybridL2()">Hybrid L2: ĐANG TẮT</button>
             <button id="exportBtn" class="btn btn-blue" onclick="exportCsv()">📥 Xuất Báo Cáo CSV</button>
@@ -440,7 +457,23 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
     </div>
 
     <script>
-        const SOC_TOKEN = "{SOC_ADMIN_TOKEN}";
+        function getSocToken() {{
+            const inp = document.getElementById('socTokenInput');
+            let tok = (inp && inp.value.trim()) || sessionStorage.getItem('soc_token') || '';
+            if (!tok) {{
+                tok = (window.prompt('Nhập X-SOC-Token từ cửa sổ console Guardian:') || '').trim();
+            }}
+            if (tok) {{
+                sessionStorage.setItem('soc_token', tok);
+                if (inp) inp.value = tok;
+            }}
+            return tok;
+        }}
+        window.addEventListener('DOMContentLoaded', () => {{
+            const saved = sessionStorage.getItem('soc_token');
+            const inp = document.getElementById('socTokenInput');
+            if (saved && inp) inp.value = saved;
+        }});
 
         function escapeHtml(str) {{
             if (str === null || str === undefined) return '';
@@ -534,7 +567,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         async function toggleAutoBlock() {{
             await fetch('/api/admin/toggle_autoblock', {{
                 method: 'POST',
-                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}}
+                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}}
             }});
             fetchStats();
         }}
@@ -542,7 +575,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         async function toggleHybridL2() {{
             await fetch('/api/admin/toggle_l2', {{
                 method: 'POST',
-                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}}
+                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}}
             }});
             fetchStats();
         }}
@@ -550,7 +583,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         async function unblockIp(ip) {{
             await fetch('/api/admin/unblock_ip', {{
                 method: 'POST',
-                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}},
+                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}},
                 body: JSON.stringify({{ip}})
             }});
             fetchStats();
@@ -561,7 +594,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             if (!ip) return;
             await fetch('/api/admin/block_ip', {{
                 method: 'POST',
-                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}},
+                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}},
                 body: JSON.stringify({{ip, reason: 'Quản trị viên (Admin) khóa thủ công'}})
             }});
             document.getElementById('manualIp').value = '';
@@ -571,7 +604,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         async function clearLogs() {{
             await fetch('/api/admin/clear_logs', {{
                 method: 'POST',
-                headers: {{'X-SOC-Token': SOC_TOKEN, 'Content-Type': 'application/json'}},
+                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}},
                 body: JSON.stringify({{clear_blacklist: true}})
             }});
             fetchStats();
@@ -580,7 +613,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         async function exportCsv() {{
             const res = await fetch('/api/admin/export_csv', {{
                 method: 'GET',
-                headers: {{'X-SOC-Token': SOC_TOKEN}}
+                headers: {{'X-SOC-Token': getSocToken()}}
             }});
             if (!res.ok) return;
             const blob = await res.blob();
@@ -603,11 +636,15 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         length = int(self.headers.get("Content-Length", 0))
-        body_raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+        body_raw = self.rfile.read(length).decode("utf-8", errors="replace") if length > 0 else "{}"
         try:
             payload = json.loads(body_raw)
         except Exception:
-            payload = {}
+            self._send_json({"error": "Invalid JSON object"}, status=400)
+            return
+        if not isinstance(payload, dict):
+            self._send_json({"error": "Invalid JSON object"}, status=400)
+            return
 
         if self.path == "/api/inspect_flow":
             result = inspect_single_flow(payload)
@@ -643,6 +680,8 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             ip = payload.get("ip", "")
             if ip:
                 with soc_lock:
+                    if ip not in soc_state["blocked_ips"]:
+                        _cap_blocked_ips()
                     soc_state["blocked_ips"][ip] = {
                         "reason": payload.get("reason", "Admin Manual Block"),
                         "time": datetime.now().strftime("%H:%M:%S"),
@@ -658,7 +697,6 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
                 soc_state["benign_count"] = 0
                 soc_state["malicious_count"] = 0
                 soc_state["blocked_requests"] = 0
-                soc_state["ml_only_blocked"] = 0
                 soc_state["hybrid_l2_blocked"] = 0
                 soc_state["l2_triggered_count"] = 0
                 soc_state["avg_inference_ms"] = 0.0
@@ -675,7 +713,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Trạm Gác AI NIDS - Admin SOC Dashboard")
     parser.add_argument("--host", type=str, default=GUARDIAN_HOST, help="Địa chỉ host lắng nghe (mặc định: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=GUARDIAN_PORT, help="Cổng dịch vụ (mặc định: 5000)")
-    parser.add_argument("--victim-url", type=str, default="http://127.0.0.1:8088", help="URL thiết bị IoT nạn nhân")
     args = parser.parse_args()
 
     listen_host = args.host
@@ -685,7 +722,6 @@ if __name__ == "__main__":
     print(" KHỞI ĐỘNG BÊN 2: TRẠM GÁC AI IoT-NIDS (ADMIN SOC DASHBOARD)")
     print(f" - Địa chỉ truy cập Admin Dashboard: http://{listen_host}:{listen_port}")
     print(f" - API nhận luồng kiểm tra         : http://{listen_host}:{listen_port}/api/inspect_flow")
-    print(f" - Target Victim IoT URL           : {args.victim_url}")
     print("=" * 72)
     server = ThreadingHTTPServer((listen_host, listen_port), GuardianSOCHandler)
     server.serve_forever()

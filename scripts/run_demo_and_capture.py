@@ -14,7 +14,10 @@ import sys
 import time
 import json
 import subprocess
-import requests
+import http.client
+import urllib.request
+import urllib.error
+from urllib.parse import urlparse
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -72,26 +75,44 @@ def capture_screenshot(url, output_path, width=1920, height=1080):
         driver.quit()
 
 
+def _http_json(method: str, url: str, payload: dict = None, headers: dict = None, timeout: float = 3.0):
+    req_headers = dict(headers or {})
+    data = None
+    if payload is not None:
+        data = json.dumps(payload).encode("utf-8")
+        req_headers.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return resp.status, (json.loads(raw) if raw else {}), raw
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8", errors="replace")
+        return e.code, None, raw
+
+
 def reset_guardian_state(clear_blacklist=True):
-    r = requests.post(
+    status, _, raw = _http_json(
+        "POST",
         f"{GUARDIAN_BASE}/api/admin/clear_logs",
-        headers={"X-SOC-Token": SOC_TOKEN, "Content-Type": "application/json"},
-        json={"clear_blacklist": clear_blacklist},
-        timeout=3
+        payload={"clear_blacklist": clear_blacklist},
+        headers={"X-SOC-Token": SOC_TOKEN},
+        timeout=3,
     )
-    assert r.status_code == 200, f"Reset failed: {r.status_code} {r.text}"
+    assert status == 200, f"Reset failed: {status} {raw}"
 
 
 def set_hybrid_l2(enabled: bool):
-    stats = requests.get(f"{GUARDIAN_BASE}/api/stats", timeout=3).json()
-    current = bool(stats.get("hybrid_l2_enabled", False))
+    _, stats, _ = _http_json("GET", f"{GUARDIAN_BASE}/api/stats", timeout=3)
+    current = bool((stats or {}).get("hybrid_l2_enabled", False))
     if current != bool(enabled):
-        r = requests.post(
+        status, _, raw = _http_json(
+            "POST",
             f"{GUARDIAN_BASE}/api/admin/toggle_l2",
             headers={"X-SOC-Token": SOC_TOKEN, "Content-Type": "application/json"},
-            timeout=3
+            timeout=3,
         )
-        assert r.status_code == 200, f"Toggle L2 failed: {r.status_code}"
+        assert status == 200, f"Toggle L2 failed: {status} {raw}"
 
 
 def measure_http_e2e_latency(n_requests=100):
@@ -110,15 +131,24 @@ def measure_http_e2e_latency(n_requests=100):
         "conn_state": "SF",
         "history": "ShADadFf"
     }
-    session = requests.Session()
-    for _ in range(10):
-        session.post(f"{GUARDIAN_BASE}/api/inspect_flow", json=payload, timeout=2)
+    parsed = urlparse(GUARDIAN_BASE)
+    conn = http.client.HTTPConnection(parsed.hostname, parsed.port or 80, timeout=2)
+    body = json.dumps(payload).encode("utf-8")
+    hdrs = {"Content-Type": "application/json", "Content-Length": str(len(body))}
     times_ms = []
-    for _ in range(n_requests):
-        t0 = time.perf_counter()
-        resp = session.post(f"{GUARDIAN_BASE}/api/inspect_flow", json=payload, timeout=2)
-        assert resp.status_code == 200
-        times_ms.append((time.perf_counter() - t0) * 1000.0)
+    try:
+        for _ in range(10):
+            conn.request("POST", "/api/inspect_flow", body=body, headers=hdrs)
+            conn.getresponse().read()
+        for _ in range(n_requests):
+            t0 = time.perf_counter()
+            conn.request("POST", "/api/inspect_flow", body=body, headers=hdrs)
+            resp = conn.getresponse()
+            resp.read()
+            assert resp.status == 200, f"inspect_flow failed: {resp.status}"
+            times_ms.append((time.perf_counter() - t0) * 1000.0)
+    finally:
+        conn.close()
     return float(np.mean(times_ms)), float(np.percentile(times_ms, 95))
 
 
@@ -174,7 +204,8 @@ def run_mode_suite(mode_name: str, l2_enabled: bool, n_runs: int = 3):
         )
         assert res.returncode == 0, f"Attacker auto-demo failed: {res.stderr}"
         sc_stats = parse_scenario_results_from_output(res.stdout)
-        stats_api = requests.get(f"{GUARDIAN_BASE}/api/stats", timeout=3).json()
+        _, stats_api, _ = _http_json("GET", f"{GUARDIAN_BASE}/api/stats", timeout=3)
+        stats_api = stats_api or {}
         flow_logs = stats_api.get("flow_logs", [])
 
         # Đếm chính xác ML-direct detection & action từ /api/stats flow_logs theo từng kịch bản
@@ -249,8 +280,8 @@ def run_mode_suite(mode_name: str, l2_enabled: bool, n_runs: int = 3):
                 "Block_Rate_Pct": (blk / tot * 100.0) if tot > 0 else 0.0
             })
 
-    final_stats = requests.get(f"{GUARDIAN_BASE}/api/stats", timeout=3).json()
-    return pd.DataFrame(rows), per_run_malicious, final_stats
+    _, final_stats, _ = _http_json("GET", f"{GUARDIAN_BASE}/api/stats", timeout=3)
+    return pd.DataFrame(rows), per_run_malicious, (final_stats or {})
 
 
 def run_demo_and_capture():
@@ -265,8 +296,8 @@ def run_demo_and_capture():
     ready = False
     for _ in range(30):
         try:
-            r = requests.get(f"{DASHBOARD_URL}/api/stats", timeout=1)
-            if r.status_code == 200:
+            status, _, _ = _http_json("GET", f"{DASHBOARD_URL}/api/stats", timeout=1)
+            if status == 200:
                 ready = True
                 break
         except Exception:
