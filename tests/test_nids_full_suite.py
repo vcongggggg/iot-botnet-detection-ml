@@ -33,8 +33,11 @@ BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 SAMPLE_PATH = os.path.join(BASE_DIR, "sample_test_data", "sample_test_flows_5000.csv")
 
 sys.path.insert(0, BASE_DIR)
+from nids_encoders import extract_features
 from live_demo import ai_nids_guardian_server as guardian
 from live_demo import victim_iot_server as victim
+from live_demo import live_pcap_bridge as pcap_bridge
+from live_demo import attacker_botnet_console as attacker
 
 
 # ---------------------------------------------------------------------------
@@ -47,8 +50,10 @@ def bundle():
 
 
 @pytest.fixture
-def clean_soc_state():
-    """Reset soc_state and ip_port_history before each test."""
+def clean_soc_state(monkeypatch):
+    """Reset soc_state and ip_port_history before each test (và bỏ qua HTTP_PROXY cho loopback 127.0.0.1)."""
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
     with guardian.soc_lock:
         guardian.soc_state["auto_block_enabled"] = True
         guardian.soc_state["hybrid_l2_enabled"] = False
@@ -56,7 +61,6 @@ def clean_soc_state():
         guardian.soc_state["benign_count"] = 0
         guardian.soc_state["malicious_count"] = 0
         guardian.soc_state["blocked_requests"] = 0
-        guardian.soc_state["ml_only_blocked"] = 0
         guardian.soc_state["hybrid_l2_blocked"] = 0
         guardian.soc_state["l2_triggered_count"] = 0
         guardian.soc_state["avg_inference_ms"] = 0.0
@@ -437,3 +441,160 @@ class TestLiveDemoSecurityAndFixes:
         finally:
             srv.shutdown()
             srv.server_close()
+
+    def test_admin_token_not_leaked_in_html_and_no_wildcard_cors(self, clean_soc_state):
+        """Token quản trị KHÔNG được nhúng vào HTML dashboard và không trả Access-Control-Allow-Origin: *."""
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            with urllib.request.urlopen(f"{base}/", timeout=2) as r_html:
+                assert r_html.status == 200
+                assert r_html.headers.get("Access-Control-Allow-Origin") != "*"
+                html_text = r_html.read().decode("utf-8")
+            assert guardian.SOC_ADMIN_TOKEN not in html_text
+            assert 'id="socTokenInput"' in html_text
+
+            with urllib.request.urlopen(f"{base}/api/stats", timeout=2) as r_stats:
+                assert r_stats.status == 200
+                assert r_stats.headers.get("Access-Control-Allow-Origin") != "*"
+                stats = json.loads(r_stats.read().decode("utf-8"))
+            assert "ml_only_blocked" not in stats
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_zeek_dash_and_train_serve_unknown_encoding(self, clean_soc_state):
+        """Giá trị thiếu Zeek ('-', '(empty)') được chuẩn hóa nhất quán giữa bridge, nids_encoders và guardian."""
+        line = "1545403850.0\tC999\t192.168.1.210\t45123\t192.168.1.50\t23\ttcp\t-\t-\t-\t-\t-\t-\t-\t0\t-\t-\t-\t-\t-\t-"
+        parsed = pcap_bridge.parse_zeek_line(line)
+        assert parsed is not None
+        assert parsed["duration"] == 0
+        assert parsed["orig_bytes"] == 0
+        assert parsed["orig_pkts"] == 0
+
+        bundle = joblib.load(BUNDLE_PATH)
+        df = pd.DataFrame([{
+            "id.orig_p": 45123, "id.resp_p": 23, "duration": "-", "orig_bytes": "(empty)",
+            "resp_bytes": "-", "orig_pkts": 1, "orig_ip_bytes": 60, "resp_pkts": 0, "resp_ip_bytes": 0,
+            "proto": "tcp", "conn_state": "-", "history": "(empty)"
+        }])
+        X = extract_features(df, bundle["ordinal_encoder"])
+        assert X.shape == (1, 12)
+        assert float(X[0, 2]) == 0.0
+        assert int(X[0, 11]) == 218  # history 'UNKNOWN' index khớp bundle đã huấn luyện
+
+        res = guardian.inspect_single_flow(parsed)
+        assert res["action"] in ("ALLOW", "BLOCK")
+
+    def test_victim_post_user_action_fail_closed_and_block(self, clean_soc_state):
+        """Victim POST /api/user_action phải fail-closed 503 khi Guardian chết, 403 khi IP bị block, và 404 sai path."""
+        v_srv = ThreadingHTTPServer(("127.0.0.1", 0), victim.IoTDeviceHTTPHandler)
+        v_port = v_srv.server_address[1]
+        vt = threading.Thread(target=v_srv.serve_forever, daemon=True)
+        vt.start()
+
+        g_srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        g_port = g_srv.server_address[1]
+        gt = threading.Thread(target=g_srv.serve_forever, daemon=True)
+        gt.start()
+
+        old_url = victim.GUARDIAN_URL
+        with victim.device_state_lock:
+            orig_telemetry = victim.device_state["telemetry_sent"]
+            orig_lock = victim.device_state["door_lock"]
+        try:
+            v_base = f"http://127.0.0.1:{v_port}"
+
+            # 404 cho unknown POST path
+            req_404 = urllib.request.Request(f"{v_base}/api/unknown", data=b"{}", method="POST")
+            with pytest.raises(urllib.error.HTTPError) as exc_404:
+                urllib.request.urlopen(req_404, timeout=2)
+            assert exc_404.value.code == 404
+
+            # 503 Fail-closed khi Guardian không phản hồi
+            import socket
+            s_dead = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s_dead.bind(("127.0.0.1", 0))
+            dead_port = s_dead.getsockname()[1]
+            s_dead.close()
+            victim.GUARDIAN_URL = f"http://127.0.0.1:{dead_port}"
+            req_503 = urllib.request.Request(f"{v_base}/api/user_action/toggle_lock", data=b"{}", method="POST")
+            with pytest.raises(urllib.error.HTTPError) as exc_503:
+                urllib.request.urlopen(req_503, timeout=5)
+            assert exc_503.value.code == 503
+            with victim.device_state_lock:
+                assert victim.device_state["telemetry_sent"] == orig_telemetry
+                assert victim.device_state["door_lock"] == orig_lock
+
+            # 403 khi 127.0.0.1 nằm trong blacklist của Guardian
+            with guardian.soc_lock:
+                guardian.soc_state["blocked_ips"]["127.0.0.1"] = {
+                    "reason": "Test Block", "time": "00:00:00", "count": 1
+                }
+            victim.GUARDIAN_URL = f"http://127.0.0.1:{g_port}"
+            req_403 = urllib.request.Request(f"{v_base}/api/user_action/toggle_lock", data=b"{}", method="POST")
+            with pytest.raises(urllib.error.HTTPError) as exc_403:
+                urllib.request.urlopen(req_403, timeout=2)
+            assert exc_403.value.code == 403
+            with victim.device_state_lock:
+                assert victim.device_state["telemetry_sent"] == orig_telemetry
+                assert victim.device_state["door_lock"] == orig_lock
+        finally:
+            victim.GUARDIAN_URL = old_url
+            with victim.device_state_lock:
+                victim.device_state["telemetry_sent"] = orig_telemetry
+                victim.device_state["door_lock"] = orig_lock
+            g_srv.shutdown()
+            g_srv.server_close()
+            v_srv.shutdown()
+            v_srv.server_close()
+
+    def test_attacker_ssrf_url_validation(self):
+        """Attacker console chỉ cho phép URL LAN/localhost/GUARDIAN_URL và chặn metadata/public IP/file scheme."""
+        assert attacker._validate_guardian_url("http://127.0.0.1:5000/") == "http://127.0.0.1:5000"
+        assert attacker._validate_guardian_url("http://localhost:5000") == "http://localhost:5000"
+        assert attacker._validate_guardian_url("http://192.168.1.50:5000") == "http://192.168.1.50:5000"
+        for bad_url in (
+            "http://169.254.169.254/latest/meta-data",
+            "http://8.8.8.8:5000",
+            "http://evil.example.com:5000",
+            "file:///etc/passwd",
+        ):
+            with pytest.raises(ValueError):
+                attacker._validate_guardian_url(bad_url)
+
+    def test_guardian_memory_bounds_enforced(self, clean_soc_state):
+        """Giới hạn MAX_TRACKED_IPS chặn memory leak ở cả ip_port_history và blocked_ips."""
+        orig_cap = guardian.MAX_TRACKED_IPS
+        guardian.MAX_TRACKED_IPS = 3
+        with guardian.soc_lock:
+            guardian.soc_state["hybrid_l2_enabled"] = True
+        try:
+            for i in range(5):
+                guardian.inspect_single_flow({
+                    "src_ip": f"10.0.0.{i + 1}",
+                    "id.orig_p": 40000 + i,
+                    "id.resp_p": 23,
+                    "proto": "tcp",
+                    "duration": 0.0,
+                    "orig_bytes": 0,
+                    "resp_bytes": 0,
+                    "orig_pkts": 1,
+                    "orig_ip_bytes": 60,
+                    "resp_pkts": 0,
+                    "resp_ip_bytes": 0,
+                    "conn_state": "S0",
+                    "history": "S",
+                })
+            with guardian.soc_lock:
+                assert len(guardian.ip_port_history) <= 3
+                assert len(guardian.soc_state["blocked_ips"]) <= 3
+        finally:
+            guardian.MAX_TRACKED_IPS = orig_cap
+            with guardian.soc_lock:
+                guardian.soc_state["hybrid_l2_enabled"] = False
+                guardian.soc_state["blocked_ips"].clear()
+                guardian.ip_port_history.clear()
