@@ -30,19 +30,14 @@ from sklearn.metrics import roc_curve, roc_auc_score, precision_recall_curve, av
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
+from nids_encoders import ALL_FEATURES, extract_features
+
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TRAIN_SET_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_SET_CSV = os.path.join(BASE_DIR, "test_set.csv")
 ROC_CSV_OUT = os.path.join(BASE_DIR, "roc_auc_results.csv")
 REPORT_ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
 FIG15_PATH = os.path.join(REPORT_ASSETS_DIR, "fig15_roc_curves.png")
-
-NUMERIC_FEATURES = [
-    'id.orig_p', 'id.resp_p', 'duration', 'orig_bytes', 'resp_bytes',
-    'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes'
-]
-CATEGORICAL_FEATURES = ['proto', 'conn_state', 'history']
-ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 
 def compute_roc_curves():
@@ -57,55 +52,23 @@ def compute_roc_curves():
     ordinal_encoder = bundle["ordinal_encoder"]
     scaler = bundle["scaler"]
 
+    usecols = ALL_FEATURES + ["label"]
     print(f"[*] Nạp toàn bộ tập Test từ: {TEST_SET_CSV}...")
     t0 = time.time()
-    test_df = pd.read_csv(TEST_SET_CSV, low_memory=False)
+    test_df = pd.read_csv(TEST_SET_CSV, usecols=usecols, low_memory=False)
     print(f"[+] Đã nạp {len(test_df):,} dòng test trong {time.time() - t0:.2f}s.")
 
     y_test = (test_df["label"].astype(str).str.lower().str.contains("malicious")).astype(int).values
-
-    # Tiền xử lý Test features
-    X_te_num_raw = np.zeros((len(test_df), len(NUMERIC_FEATURES)), dtype=np.float32)
-    for i, col in enumerate(NUMERIC_FEATURES):
-        if col in test_df.columns:
-            s_te = test_df[col].replace('-', 0).replace('(empty)', 0)
-            X_te_num_raw[:, i] = pd.to_numeric(s_te, errors='coerce').fillna(0.0).values.astype(np.float32)
-
-    X_te_num_scl = scaler.transform(X_te_num_raw).astype(np.float32)
-
-    test_cat_df = pd.DataFrame(index=test_df.index)
-    for col in CATEGORICAL_FEATURES:
-        test_cat_df[col] = test_df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
-
-    X_te_cat_enc = ordinal_encoder.transform(test_cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
-
-    X_te_tree = np.hstack([X_te_num_raw, X_te_cat_enc]).astype(np.float32)
-    X_te_scl = np.hstack([X_te_num_scl, X_te_cat_enc]).astype(np.float32)
+    X_te_tree, X_te_scl = extract_features(test_df, ordinal_encoder, scaler=scaler)
 
     # Nạp Train để huấn luyện 4 mô hình đối chứng nếu chưa có
     print(f"[*] Nạp dữ liệu Train từ: {TRAIN_SET_CSV}...")
     t1 = time.time()
-    train_df = pd.read_csv(TRAIN_SET_CSV, low_memory=False)
+    train_df = pd.read_csv(TRAIN_SET_CSV, usecols=usecols, low_memory=False)
     print(f"[+] Đã nạp {len(train_df):,} dòng train trong {time.time() - t1:.2f}s.")
 
     y_train = (train_df["label"].astype(str).str.lower().str.contains("malicious")).astype(int).values
-
-    X_tr_num_raw = np.zeros((len(train_df), len(NUMERIC_FEATURES)), dtype=np.float32)
-    for i, col in enumerate(NUMERIC_FEATURES):
-        if col in train_df.columns:
-            s_tr = train_df[col].replace('-', 0).replace('(empty)', 0)
-            X_tr_num_raw[:, i] = pd.to_numeric(s_tr, errors='coerce').fillna(0.0).values.astype(np.float32)
-
-    X_tr_num_scl = scaler.transform(X_tr_num_raw).astype(np.float32)
-
-    train_cat_df = pd.DataFrame(index=train_df.index)
-    for col in CATEGORICAL_FEATURES:
-        train_cat_df[col] = train_df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
-
-    X_tr_cat_enc = ordinal_encoder.transform(train_cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
-
-    X_tr_tree = np.hstack([X_tr_num_raw, X_tr_cat_enc]).astype(np.float32)
-    X_tr_scl = np.hstack([X_tr_num_scl, X_tr_cat_enc]).astype(np.float32)
+    X_tr_tree, X_tr_scl = extract_features(train_df, ordinal_encoder, scaler=scaler)
 
     # Định nghĩa 5 mô hình
     models = {

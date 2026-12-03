@@ -18,18 +18,13 @@ from sklearn.model_selection import train_test_split
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
+from nids_encoders import ALL_FEATURES, extract_features
+
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TEST_SET_PATH = os.path.join(BASE_DIR, "test_set.csv")
 ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
 OUTPUT_FIG = os.path.join(ASSETS_DIR, "fig24_shap_summary.png")
 OUTPUT_CSV = os.path.join(BASE_DIR, "shap_feature_importance.csv")
-
-NUMERIC_FEATURES = [
-    'id.orig_p', 'id.resp_p', 'duration', 'orig_bytes', 'resp_bytes',
-    'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes'
-]
-CATEGORICAL_FEATURES = ['proto', 'conn_state', 'history']
-ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 
 def run_shap_analysis(sample_size: int = 10000):
@@ -52,18 +47,7 @@ def run_shap_analysis(sample_size: int = 10000):
         random_state=42, stratify=y_all
     )
 
-    num_raw = np.zeros((len(test_df), len(NUMERIC_FEATURES)), dtype=np.float32)
-    for i, col in enumerate(NUMERIC_FEATURES):
-        if col in test_df.columns:
-            s = test_df[col].replace('-', 0).replace('(empty)', 0)
-            num_raw[:, i] = pd.to_numeric(s, errors='coerce').fillna(0.0).values.astype(np.float32)
-
-    cat_df = pd.DataFrame(index=test_df.index)
-    for col in CATEGORICAL_FEATURES:
-        cat_df[col] = test_df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
-
-    cat_enc = ordinal_encoder.transform(cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
-    X_sample = np.hstack([num_raw, cat_enc]).astype(np.float32)
+    X_sample = extract_features(test_df, ordinal_encoder)
 
     booster = model.booster_
     print("[*] Đang tính toán TreeSHAP contributions (pred_contrib=True)...")

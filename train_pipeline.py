@@ -36,15 +36,9 @@ from sklearn.tree import DecisionTreeClassifier
 from sklearn.ensemble import RandomForestClassifier
 import xgboost as xgb
 import lightgbm as lgb
-from nids_encoders import SingleColOrdinalWrapper
-
-# 12 chuẩn đặc trưng hành vi luồng mạng (loại bỏ hoàn toàn các định danh tĩnh)
-NUMERIC_FEATURES = [
-    'id.orig_p', 'id.resp_p', 'duration', 'orig_bytes', 'resp_bytes',
-    'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes'
-]
-CATEGORICAL_FEATURES = ['proto', 'conn_state', 'history']
-ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+from nids_encoders import (
+    SingleColOrdinalWrapper, NUMERIC_FEATURES, CATEGORICAL_FEATURES, ALL_FEATURES, extract_features
+)
 
 MULTICLASS_LABELS = ['Benign', 'PortScan', 'DDoS', 'C&C (Generic)', 'Attack/BruteForce', 'Torii (C&C)']
 
@@ -94,36 +88,27 @@ def prepare_features(train_df: pd.DataFrame, test_df: pd.DataFrame):
     """
     print("\n[*] Tiền xử lý dữ liệu chuẩn Anti-Leakage...")
 
-    # 1. Làm sạch cột số học
+    # 1. Làm sạch cột số học trên Train
     X_train_num_raw = np.zeros((len(train_df), len(NUMERIC_FEATURES)), dtype=np.float32)
-    X_test_num_raw = np.zeros((len(test_df), len(NUMERIC_FEATURES)), dtype=np.float32)
-
     for i, col in enumerate(NUMERIC_FEATURES):
         if col in train_df.columns:
             s_tr = train_df[col].replace('-', 0).replace('(empty)', 0)
             X_train_num_raw[:, i] = pd.to_numeric(s_tr, errors='coerce').fillna(0.0).values.astype(np.float32)
-        if col in test_df.columns:
-            s_te = test_df[col].replace('-', 0).replace('(empty)', 0)
-            X_test_num_raw[:, i] = pd.to_numeric(s_te, errors='coerce').fillna(0.0).values.astype(np.float32)
 
     # 2. Fit StandardScaler CHỈ trên 9 cột số học Train
     scaler = StandardScaler()
     X_train_num_scaled = scaler.fit_transform(X_train_num_raw).astype(np.float32)
-    X_test_num_scaled = scaler.transform(X_test_num_raw).astype(np.float32)
 
     assert scaler.mean_.shape == (9,), f"Scaler shape must be (9,), got {scaler.mean_.shape}"
     print(f"[+] StandardScaler fit thành công trên đúng 9 cột số học: shape={scaler.mean_.shape}")
 
     # 3. Fit OrdinalEncoder CHỈ trên Train
     train_cat_df = pd.DataFrame(index=train_df.index)
-    test_cat_df = pd.DataFrame(index=test_df.index)
     for col in CATEGORICAL_FEATURES:
         train_cat_df[col] = train_df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
-        test_cat_df[col] = test_df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
 
     ordinal_encoder = OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)
     X_train_cat_enc = ordinal_encoder.fit_transform(train_cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
-    X_test_cat_enc = ordinal_encoder.transform(test_cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
 
     # Tạo dictionary wrapper tương thích từng cột
     encoder_dict = {}
@@ -135,14 +120,10 @@ def prepare_features(train_df: pd.DataFrame, test_df: pd.DataFrame):
     for col, enc in encoder_dict.items():
         print(f"    - {col}: {len(enc.classes_)} categories")
 
-    # 4. Tạo ma trận đặc trưng cho các mô hình
-    # Mô hình cây nhận [raw_9, encoded_3]
+    # 4. Tạo ma trận đặc trưng cho Train (tree / scaled) và Test qua helper chuẩn hóa
     X_train_tree = np.hstack([X_train_num_raw, X_train_cat_enc]).astype(np.float32)
-    X_test_tree = np.hstack([X_test_num_raw, X_test_cat_enc]).astype(np.float32)
-
-    # Mô hình tuyến tính nhận [scaled_9, encoded_3]
     X_train_scaled = np.hstack([X_train_num_scaled, X_train_cat_enc]).astype(np.float32)
-    X_test_scaled = np.hstack([X_test_num_scaled, X_test_cat_enc]).astype(np.float32)
+    X_test_tree, X_test_scaled = extract_features(test_df, ordinal_encoder, scaler=scaler)
 
     return (
         X_train_tree, X_test_tree,

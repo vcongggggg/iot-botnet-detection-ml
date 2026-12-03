@@ -22,6 +22,8 @@ import lightgbm as lgb
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
+from nids_encoders import ALL_FEATURES, extract_features
+
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TRAIN_SET_PATH = os.path.join(BASE_DIR, "train_set.csv")
 TEST_SET_PATH = os.path.join(BASE_DIR, "test_set.csv")
@@ -29,28 +31,6 @@ OUTPUT_CSV = os.path.join(BASE_DIR, "ablation_study_results.csv")
 PERM_CSV = os.path.join(BASE_DIR, "permutation_importance_results.csv")
 ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
 OUTPUT_FIG = os.path.join(ASSETS_DIR, "figure_ablation_study.png")
-
-NUMERIC_FEATURES = [
-    'id.orig_p', 'id.resp_p', 'duration', 'orig_bytes', 'resp_bytes',
-    'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes'
-]
-CATEGORICAL_FEATURES = ['proto', 'conn_state', 'history']
-ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
-
-
-def extract_feature_matrix(df: pd.DataFrame, ordinal_encoder) -> np.ndarray:
-    num_raw = np.zeros((len(df), len(NUMERIC_FEATURES)), dtype=np.float32)
-    for i, col in enumerate(NUMERIC_FEATURES):
-        if col in df.columns:
-            s = df[col].replace('-', 0).replace('(empty)', 0)
-            num_raw[:, i] = pd.to_numeric(s, errors='coerce').fillna(0.0).values.astype(np.float32)
-
-    cat_df = pd.DataFrame(index=df.index)
-    for col in CATEGORICAL_FEATURES:
-        cat_df[col] = df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
-
-    cat_enc = ordinal_encoder.transform(cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
-    return np.hstack([num_raw, cat_enc]).astype(np.float32)
 
 
 def plot_ablation_chart(res_df: pd.DataFrame):
@@ -113,7 +93,7 @@ def run_ablation_study(reuse_ablation_csv: bool = False):
     test_df = pd.read_csv(TEST_SET_PATH, usecols=usecols, low_memory=False)
     print(f"[+] Đã nạp {len(test_df):,} luồng kiểm thử trong {time.time() - t0:.2f}s.")
     y_test = (test_df["label"].astype(str).str.lower().str.contains("malicious")).astype(int).values
-    X_test_full = extract_feature_matrix(test_df, ordinal_encoder)
+    X_test_full = extract_features(test_df, ordinal_encoder)
 
     # 1. Stratified Permutation Importance trên 50,000 mẫu đại diện của test_set.csv
     print("\n[*] Đang tính toán Permutation Importance phân tầng trên 50,000 mẫu test...")
@@ -148,7 +128,7 @@ def run_ablation_study(reuse_ablation_csv: bool = False):
     train_df = pd.read_csv(TRAIN_SET_PATH, usecols=usecols, low_memory=False)
     print(f"[+] Đã nạp {len(train_df):,} luồng huấn luyện trong {time.time() - t1:.2f}s.")
     y_train = (train_df["label"].astype(str).str.lower().str.contains("malicious")).astype(int).values
-    X_train_full = extract_feature_matrix(train_df, ordinal_encoder)
+    X_train_full = extract_features(train_df, ordinal_encoder)
 
     ablation_scenarios = [
         ("Baseline (Full 12 Features)", []),

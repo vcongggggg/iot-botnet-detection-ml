@@ -15,6 +15,7 @@ import pandas as pd
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
+from nids_encoders import extract_features
 
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 MULTI_BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_multiclass_bundle.joblib")
@@ -89,17 +90,7 @@ def run_audit():
     assert os.path.exists(SAMPLE_PATH), "Missing Sample Test Data"
     df = pd.read_csv(SAMPLE_PATH)
     y_true = (df["label"].astype(str).apply(lambda x: 0 if "benign" in x.lower() else 1)).values
-
-    X_test_prep = df[features].copy()
-    for col in categorical_cols:
-        le = encoders[col]
-        classes_dict = {c: i for i, c in enumerate(le.classes_)}
-        X_test_prep[col] = X_test_prep[col].astype(str).map(classes_dict).fillna(-1).astype(np.float32)
-
-    for col in numeric_cols:
-        X_test_prep[col] = pd.to_numeric(X_test_prep[col].replace("-", "0"), errors="coerce").fillna(0.0).astype(np.float32)
-
-    X_arr = X_test_prep[features].values.astype(np.float32)
+    X_arr = extract_features(df, bundle["ordinal_encoder"])
 
     t0 = time.perf_counter()
     y_pred = model.predict(X_arr)

@@ -24,44 +24,20 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.metrics import classification_report, confusion_matrix, precision_recall_fscore_support
-from sklearn.preprocessing import OrdinalEncoder
+from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
+from nids_encoders import ALL_FEATURES, extract_features
+from train_pipeline import MULTICLASS_LABELS, vectorize_attack_classes
+
 BINARY_BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 MULTI_BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_multiclass_bundle.joblib")
 TEST_SET_PATH = os.path.join(BASE_DIR, "test_set.csv")
 OUTPUT_CSV = os.path.join(BASE_DIR, "multiclass_evaluation_results.csv")
 ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
 OUTPUT_CM_FIG = os.path.join(ASSETS_DIR, "figure_multiclass_confusion_matrix.png")
-
-NUMERIC_FEATURES = [
-    'id.orig_p', 'id.resp_p', 'duration', 'orig_bytes', 'resp_bytes',
-    'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes'
-]
-CATEGORICAL_FEATURES = ['proto', 'conn_state', 'history']
-ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
-MULTICLASS_LABELS = ['Benign', 'PortScan', 'DDoS', 'C&C (Generic)', 'Attack/BruteForce', 'Torii (C&C)']
-
-
-def vectorize_attack_classes(df: pd.DataFrame) -> pd.Series:
-    """Phân nhóm 6 lớp hành vi mạng chuẩn xác từ label, detailed-label và scenario_tag."""
-    lbl = df['label'].astype(str).str.lower()
-    det = df['detailed-label'].astype(str) if 'detailed-label' in df.columns else pd.Series('', index=df.index)
-    tag = df['scenario_tag'].astype(str) if 'scenario_tag' in df.columns else pd.Series('', index=df.index)
-
-    is_benign = lbl.str.contains('benign') | (det == '-')
-    is_torii = (~is_benign) & (tag.str.contains('Torii', case=False) | det.str.contains('Torii', case=False))
-    is_cnc = (~is_benign) & (~is_torii) & (det.str.contains('C&C', case=False) | tag.str.contains('C&C', case=False))
-    is_ddos = (~is_benign) & (~is_torii) & (~is_cnc) & det.str.contains('DDoS', case=False)
-    is_portscan = (~is_benign) & (~is_torii) & (~is_cnc) & (~is_ddos) & det.str.contains('PortScan', case=False)
-    is_attack = (~is_benign) & (~is_torii) & (~is_cnc) & (~is_ddos) & (~is_portscan) & det.str.contains('Attack', case=False)
-
-    conditions = [is_benign, is_torii, is_cnc, is_ddos, is_portscan, is_attack]
-    choices = ['Benign', 'Torii (C&C)', 'C&C (Generic)', 'DDoS', 'PortScan', 'Attack/BruteForce']
-    return pd.Series(np.select(conditions, choices, default='Other_Malicious'), index=df.index)
 
 
 def run_multiclass_evaluation():
@@ -86,20 +62,7 @@ def run_multiclass_evaluation():
     print(f"[+] Đã nạp {len(test_df):,} luồng kiểm thử trong {time.time() - t0:.2f}s.")
 
     test_df['attack_class'] = vectorize_attack_classes(test_df)
-
-    # Tiền xử lý test features
-    num_raw = np.zeros((len(test_df), len(NUMERIC_FEATURES)), dtype=np.float32)
-    for i, col in enumerate(NUMERIC_FEATURES):
-        if col in test_df.columns:
-            s = test_df[col].replace('-', 0).replace('(empty)', 0)
-            num_raw[:, i] = pd.to_numeric(s, errors='coerce').fillna(0.0).values.astype(np.float32)
-
-    cat_df = pd.DataFrame(index=test_df.index)
-    for col in CATEGORICAL_FEATURES:
-        cat_df[col] = test_df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
-
-    cat_enc = ordinal_encoder.transform(cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
-    X_test_tree = np.hstack([num_raw, cat_enc]).astype(np.float32)
+    X_test_tree = extract_features(test_df, ordinal_encoder)
 
     # =========================================================================
     # PHẦN 1: ĐÁNH GIÁ DEPLOYED BINARY MODEL THEO TỪNG HỌ / HÀNH VI

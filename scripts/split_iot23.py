@@ -29,12 +29,6 @@ DEFAULT_INPUT_CSV = os.path.join(BASE_DIR, "IoT23_Diverse_Combined_1GB.csv")
 TRAIN_OUTPUT_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_OUTPUT_CSV = os.path.join(BASE_DIR, "test_set.csv")
 
-TARGET_COLS_12 = [
-    'id.orig_p', 'id.resp_p', 'duration', 'orig_bytes', 'resp_bytes',
-    'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes',
-    'proto', 'conn_state', 'history', 'label'
-]
-
 
 def split_iot23_dataset(input_csv: str, train_out: str, test_out: str, random_state: int = 42):
     print("=" * 76)

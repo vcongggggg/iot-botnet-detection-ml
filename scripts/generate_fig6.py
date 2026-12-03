@@ -18,16 +18,11 @@ from sklearn.metrics import confusion_matrix, accuracy_score, precision_score, r
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
+from nids_encoders import ALL_FEATURES, extract_features
+
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
 OUT_FIG = os.path.join(BASE_DIR, "report_assets", "fig6_confusion_matrix.png")
-
-NUMERIC_FEATURES = [
-    'id.orig_p', 'id.resp_p', 'duration', 'orig_bytes', 'resp_bytes',
-    'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes'
-]
-CATEGORICAL_FEATURES = ['proto', 'conn_state', 'history']
-ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
 
 
 def generate_fig6():
@@ -37,15 +32,7 @@ def generate_fig6():
 
     test_df = pd.read_csv(TEST_CSV, usecols=ALL_FEATURES + ['label'], low_memory=False)
     y_true = (test_df['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
-
-    num = np.zeros((len(test_df), len(NUMERIC_FEATURES)), dtype=np.float32)
-    for i, c in enumerate(NUMERIC_FEATURES):
-        s = test_df[c].replace('-', 0).replace('(empty)', 0)
-        num[:, i] = pd.to_numeric(s, errors='coerce').fillna(0.0).values.astype(np.float32)
-    cat = pd.DataFrame(index=test_df.index)
-    for c in CATEGORICAL_FEATURES:
-        cat[c] = test_df[c].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
-    X_test = np.hstack([num, oe.transform(cat[CATEGORICAL_FEATURES]).astype(np.float32)]).astype(np.float32)
+    X_test = extract_features(test_df, oe)
 
     y_pred = model.predict(X_test)
     cm = confusion_matrix(y_true, y_pred, labels=[0, 1])

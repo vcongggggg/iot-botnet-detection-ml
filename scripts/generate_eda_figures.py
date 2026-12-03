@@ -249,59 +249,9 @@ def plot_fig14_botnet_family_breakdown(df):
     print(f"  [+] Đã lưu: {out_path}")
 
 
-def plot_fig16_time_comparison():
-    print("[*] Đang vẽ fig16_time_comparison.png ...")
-    # Dữ liệu đối sánh thời gian từ Bảng 2.3 và thực nghiệm
-    models = ['Logistic\nRegression', 'Decision\nTree (CART)', 'Random\nForest', 'XGBoost\n(Hist)', 'LightGBM\n(Đề xuất)']
-    train_times = [28.67, 55.12, 71.61, 31.46, 19.83]
-    # Độ trễ suy luận batch ms / 1,000 flows
-    infer_latencies = [0.012, 0.008, 0.045, 0.018, 0.0043]
-
-    x = np.arange(len(models))
-    width = 0.38
-
-    fig, ax1 = plt.subplots(figsize=(10, 5.8), dpi=300)
-    ax2 = ax1.twinx()
-
-    b1 = ax1.bar(x - width/2, train_times, width, label='Thời gian huấn luyện trên 4.55M dòng (Giây)', color='#3B82F6', edgecolor='#1E3A8A', linewidth=0.8)
-    b2 = ax2.bar(x + width/2, infer_latencies, width, label='Độ trễ suy luận Batch (ms/luồng)', color='#10B981', edgecolor='#065F46', linewidth=0.8)
-
-    ax1.set_title('ĐỐI SÁNH THỜI GIAN HUẤN LUYỆN VÀ ĐỘ TRỄ SUY LUẬN 5 MÔ HÌNH MACHINE LEARNING\n(LightGBM đạt tốc độ train nhanh nhất 19.83s và độ trễ thấp nhất 0.0043 ms/luồng)',
-                  fontsize=12.5, fontweight='bold', pad=15, color='#0F172A')
-    ax1.set_xticks(x)
-    ax1.set_xticklabels(models, fontsize=10.5, fontweight='bold')
-
-    ax1.set_ylabel('Thời gian huấn luyện (Giây - thấp hơn là tốt hơn)', fontsize=11, fontweight='bold', color='#1E40AF', labelpad=8)
-    ax2.set_ylabel('Độ trễ suy luận Batch (ms/luồng - thấp hơn là tốt hơn)', fontsize=11, fontweight='bold', color='#065F46', labelpad=8)
-
-    ax1.grid(True, linestyle='--', alpha=0.5, axis='y')
-    ax2.grid(False)
-
-    for bar in b1:
-        h = bar.get_height()
-        ax1.annotate(f"{h:.1f}s", xy=(bar.get_x() + bar.get_width() / 2, h),
-                     xytext=(0, 3), textcoords="offset points", ha='center', va='bottom', fontsize=9.5, fontweight='bold', color='#1E3A8A')
-
-    for bar in b2:
-        h = bar.get_height()
-        ax2.annotate(f"{h:.4f}", xy=(bar.get_x() + bar.get_width() / 2, h),
-                     xytext=(0, 3), textcoords="offset points", ha='center', va='bottom', fontsize=9.5, fontweight='bold', color='#065F46')
-
-    # Hợp nhất legend
-    lines1, labels1 = ax1.get_legend_handles_labels()
-    lines2, labels2 = ax2.get_legend_handles_labels()
-    ax1.legend(lines1 + lines2, labels1 + labels2, loc='upper left', frameon=True, facecolor='#FFFFFF', edgecolor='#CBD5E1', fontsize=10)
-
-    plt.tight_layout()
-    out_path = os.path.join(ASSETS_DIR, "fig16_time_comparison.png")
-    plt.savefig(out_path, dpi=300)
-    plt.close()
-    print(f"  [+] Đã lưu: {out_path}")
-
-
 def main():
     print("=" * 76)
-    print("  SINH BỘ BIỂU ĐỒ EDA KHOA HỌC BỔ SUNG (FIG09 - FIG16) CHUẨN 300 DPI")
+    print("  SINH BỘ BIỂU ĐỒ EDA KHOA HỌC BỔ SUNG (FIG09 - FIG14) CHUẨN 300 DPI")
     print("=" * 76)
 
     df_sample = load_eda_sample(n_rows=300000)
@@ -311,9 +261,8 @@ def main():
     plot_fig12_bytes_distribution(df_sample)
     plot_fig13_packets_distribution(df_sample)
     plot_fig14_botnet_family_breakdown(df_sample)
-    plot_fig16_time_comparison()
 
-    print("\n[+] HOÀN THÀNH TẤT CẢ 7 BIỂU ĐỒ MỚI TẠI:", ASSETS_DIR)
+    print("\n[+] HOÀN THÀNH 6 BIỂU ĐỒ EDA BỔ SUNG TẠI:", ASSETS_DIR)
 
 
 if __name__ == "__main__":

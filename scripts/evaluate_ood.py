@@ -37,6 +37,7 @@ import lightgbm as lgb
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
+from nids_encoders import CATEGORICAL_FEATURES, ALL_FEATURES, extract_features
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TRAIN_SET_PATH = os.path.join(BASE_DIR, "train_set.csv")
 TEST_SET_PATH = os.path.join(BASE_DIR, "test_set.csv")
@@ -57,28 +58,13 @@ ZEEK_COLUMNS = [
     'resp_ip_bytes', 'tunnel_parents', 'label', 'detailed-label'
 ]
 
-NUMERIC_FEATURES = [
-    'id.orig_p', 'id.resp_p', 'duration', 'orig_bytes', 'resp_bytes',
-    'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes'
-]
-CATEGORICAL_FEATURES = ['proto', 'conn_state', 'history']
-ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+# Dùng schema & extractor chuẩn từ nids_encoders (extract_features)
 
 
 def load_zeek_labeled(file_path: str) -> pd.DataFrame:
     return pd.read_csv(file_path, sep=r'\s+', comment='#', names=ZEEK_COLUMNS, low_memory=False)
 
 
-def build_feature_matrix(df: pd.DataFrame, oe: OrdinalEncoder) -> np.ndarray:
-    num = np.zeros((len(df), len(NUMERIC_FEATURES)), dtype=np.float32)
-    for i, c in enumerate(NUMERIC_FEATURES):
-        s = df[c].replace('-', 0).replace('(empty)', 0)
-        num[:, i] = pd.to_numeric(s, errors='coerce').fillna(0.0).values.astype(np.float32)
-    cat = pd.DataFrame(index=df.index)
-    for c in CATEGORICAL_FEATURES:
-        cat[c] = df[c].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
-    cat_enc = oe.transform(cat[CATEGORICAL_FEATURES]).astype(np.float32)
-    return np.hstack([num, cat_enc]).astype(np.float32)
 
 
 def compute_metrics_row(name, family, train_count, mal_count, ben_count, y_true, y_pred, y_prob):
@@ -184,8 +170,8 @@ def run_ood_evaluation():
             tr_cat[c] = fold_train_df[c].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
         fold_oe.fit(tr_cat[CATEGORICAL_FEATURES])
 
-        X_tr = build_feature_matrix(fold_train_df, fold_oe)
-        X_te = build_feature_matrix(fold_test_df, fold_oe)
+        X_tr = extract_features(fold_train_df, fold_oe)
+        X_te = extract_features(fold_test_df, fold_oe)
 
         clf_fold = lgb.LGBMClassifier(
             n_estimators=100, max_depth=6, learning_rate=0.1,
@@ -217,7 +203,7 @@ def run_ood_evaluation():
     print("=" * 112)
 
     # Đối chứng trực tiếp trên 6,495 luồng Torii gốc (Capture 20-1 & 21-1: 30 malicious + 6,465 benign)
-    X_torii_dep = build_feature_matrix(df_torii_raw, deployed_oe)
+    X_torii_dep = extract_features(df_torii_raw, deployed_oe)
     dep_pred = deployed_model.predict(X_torii_dep)
     dep_prob = deployed_model.predict_proba(X_torii_dep)[:, 1]
     row_dep = compute_metrics_row(
@@ -228,7 +214,7 @@ def run_ood_evaluation():
     )
     loso_results.append(row_dep)
 
-    X_torii_strict = build_feature_matrix(df_torii_raw, strict_torii_oe)
+    X_torii_strict = extract_features(df_torii_raw, strict_torii_oe)
     strict_pred = strict_torii_model.predict(X_torii_strict)
     strict_prob = strict_torii_model.predict_proba(X_torii_strict)[:, 1]
     row_strict = compute_metrics_row(
