@@ -1,7 +1,7 @@
 # BẢNG KÊ KHAI DỮ LIỆU & HÌNH ẢNH TRÌNH CHIẾU SLIDE (MANIFEST)
-## HỆ THỐNG PHÁT HIỆN XÂM NHẬP IoT-NIDS (STRATOSPHERE IoT-23 — OPTION A CANONICAL)
+## HỆ THỐNG PHÁT HIỆN XÂM NHẬP IoT-NIDS (STRATOSPHERE IoT-23)
 
-- **Mục đích:** Cung cấp đầy đủ số liệu thực nghiệm định lượng chuẩn hóa Option A và các biểu đồ khoa học độ phân giải cao (300 DPI, nền trắng, nhãn trục rõ ràng) phục vụ thiết kế bộ Slide thuyết trình đề tài (`Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx` / `.pdf`).
+- **Mục đích:** Cung cấp đầy đủ số liệu thực nghiệm định lượng chuẩn hóa và các biểu đồ khoa học độ phân giải cao (300 DPI, nền trắng, nhãn trục rõ ràng) phục vụ thiết kế bộ Slide thuyết trình đề tài (`Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx` / `.pdf`).
 - **Cam kết chất lượng:** 100% hình ảnh và số liệu được sinh ra từ các lần chạy thật trên máy trạm cục bộ, không dùng số liệu ước lượng, không sử dụng file mẫu giả.
 
 ---
@@ -24,7 +24,7 @@
 
 ## 2. BẢNG SỐ LIỆU ĐỐI SÁNH 5 MÔ HÌNH MACHINE LEARNING (FULL 1,139,259 TEST SET)
 
-Số liệu chuẩn từ `benchmark_results.csv` và `roc_auc_results.csv` (huấn luyện trên toàn bộ `4,557,036` dòng `train_set.csv` với quy trình Anti-Leakage Option A: `StandardScaler` fit chỉ trên 9 cột số học, `OrdinalEncoder(-1)` fit chỉ trên Train; kiểm thử trên toàn bộ `1,139,259` dòng `test_set.csv`):
+Số liệu chuẩn từ `benchmark_results.csv` và `roc_auc_results.csv` (huấn luyện trên toàn bộ `4,557,036` dòng `train_set.csv` với quy trình chống rò rỉ dữ liệu: `StandardScaler` fit chỉ trên 9 cột số học, `OrdinalEncoder(-1)` fit chỉ trên Train; kiểm thử trên toàn bộ `1,139,259` dòng `test_set.csv`):
 
 | Thuật Toán | Siêu Tham Số Chuẩn | Accuracy | Precision | Recall | F1-Score | ROC-AUC | PR-AUC | Train (s) | Infer (s) |
 |---|---|---|---|---|---|---|---|---|---|

@@ -4,7 +4,7 @@
 - **Dự án:** Hệ thống Phát hiện & Phân loại Mã độc Botnet IoT (IoT-NIDS) dựa trên Học máy
 - **Bộ dữ liệu chuẩn:** Stratosphere IoT-23 (Zeek / Bro Network Monitor — 5,696,295 luồng mạng)
 - **Tập kiểm thử:** 1,139,259 luồng mạng (`test_set.csv` độc lập) + Fixed 50,000 Benign Hold-out Pool + 6,495 luồng OOD Torii thô (Capture 20-1 & 21-1)
-- **Chuẩn huấn luyện:** Option A Canonical Anti-Leakage (`StandardScaler` fit chỉ trên 9 cột số học, `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` fit chỉ trên 3 cột phân loại của tập Train)
+- **Chuẩn huấn luyện:** Quy trình chống rò rỉ dữ liệu (`StandardScaler` fit chỉ trên 9 cột số học, `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` fit chỉ trên 3 cột phân loại của tập Train)
 - **Mã nguồn và script kiểm chứng:** `scripts/evaluate_multiclass.py`, `scripts/evaluate_ablation.py`, `scripts/evaluate_ood.py`, `scripts/evaluate_shap.py`
 
 ---

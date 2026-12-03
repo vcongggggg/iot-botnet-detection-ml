@@ -14,7 +14,7 @@ Hệ sinh thái Internet vạn vật (IoT) bùng nổ với hàng tỷ thiết b
 
 Đề tài này xây dựng giải pháp phòng vệ mạng cấp độ cổng biên (**AI NIDS/IPS**):
 1. **Huấn luyện & Đánh giá trên 100% dữ liệu lớn (Big Data ML):** Xử lý toàn bộ **5.696.295 bản ghi** luồng mạng Zeek Conn-Log của bộ dữ liệu quốc tế **Stratosphere IoT-23** (Đại học Kỹ thuật Séc - CTU), có script tái lập từ raw `.labeled` logs (`scripts/build_combined_dataset.py`).
-2. **Quy trình chuẩn quốc tế chống Data Leakage (Option A Canonical):** Áp dụng chia tách phân tầng **Stratified Train-Test Split 80/20** (`4.557.036` dòng Train / `1.139.259` dòng Test độc lập). `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` và `StandardScaler` (`scaler.mean_.shape == (9,)`) **chỉ được `fit` trên tập Train** và `transform` sang tập Test.
+2. **Quy trình chuẩn chống Data Leakage:** Áp dụng chia tách phân tầng **Stratified Train-Test Split 80/20** (`4.557.036` dòng Train / `1.139.259` dòng Test độc lập). `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` và `StandardScaler` (`scaler.mean_.shape == (9,)`) **chỉ được `fit` trên tập Train** và `transform` sang tập Test.
 3. **Thực nghiệm đối sánh 5 thuật toán Machine Learning + Đa lớp 6 hành vi:** Logistic Regression, Decision Tree, Random Forest, XGBoost và **LightGBM** (đạt **Accuracy 99.99%**, **F1-Score 99.9955%**, **ROC-AUC 0.999992**, **PR-AUC 0.999999**, độ trễ batch ~`0.00134 ms/flow`, đơn luồng C++ Booster `0.1232 ms/flow`), kèm mô hình **Multiclass LightGBM (6 lớp)** đạt Macro F1 `97.95%` và Overall Accuracy `99.94%`.
 4. **Đánh giá Khoa học Nâng cao (Explainability, True Retrain Ablation & Clean LOSO OOD):** Giải thích bằng **Native TreeSHAP** (10k stratified), **Stratified 50k Permutation Importance**, **True Retrain Ablation** và **Clean 4-Scenario LOSO OOD** (`ood_evaluation_results.csv`).
 5. **Hệ thống Giả lập Tấn công - Phòng thủ 3 Bên Thời gian thực (Live 3-Tier Testbed + Hybrid-L2):**
@@ -87,7 +87,7 @@ Số liệu chuẩn từ `benchmark_results.csv` và `roc_auc_results.csv` (hu�
 ```bash
 python test_quick_audit.py
 ```
-Lệnh này kiểm tra toàn bộ artifact, Option A provenance (`scaler.mean_.shape == (9,)`), single-flow latency (`< 0.5 ms` trên C++ Booster), và kiểm thử mù trên `sample_test_data/sample_test_flows_5000.csv`. Có thể chạy thêm `pytest tests/test_nids_full_suite.py` để kiểm tra bảo mật HTTP `X-SOC-Token`, chống XSS và kiến trúc demo.
+Lệnh này kiểm tra toàn bộ artifact, metadata nguồn gốc huấn luyện (`scaler.mean_.shape == (9,)`), single-flow latency (`< 0.5 ms` trên C++ Booster), và kiểm thử mù trên `sample_test_data/sample_test_flows_5000.csv`. Có thể chạy thêm `pytest tests/test_nids_full_suite.py` để kiểm tra bảo mật HTTP `X-SOC-Token`, chống XSS và kiến trúc demo.
 
 ### 4.2. Khởi chạy Hệ thống Demo 3 Bên (1-Click trên Windows):
 Nhấp đúp chuột vào file:
@@ -106,7 +106,7 @@ Xem chi tiết kịch bản 4 bước bảo vệ và cách chạy 2 laptop qua L
 ## 5. CẤU TRÚC THƯ MỤC DỰ ÁN
 
 ```text
-├── train_pipeline.py                            # Pipeline Option A Anti-Leakage (Train 5 ML + Binary & Multiclass bundles)
+├── train_pipeline.py                            # Pipeline huấn luyện chống rò rỉ (Train 5 ML + Binary & Multiclass bundles)
 ├── nids_encoders.py                             # Helper đóng gói OrdinalEncoder an toàn
 ├── test_quick_audit.py                          # Script tự động audit toàn bộ hệ thống & đo latency C++ Booster
 ├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx     # Báo cáo Word chuẩn 100% FORM_BAOCAO.pptx
@@ -140,7 +140,7 @@ Xem chi tiết kịch bản 4 bước bảo vệ và cách chạy 2 laptop qua L
 │   ├── run_demo_and_capture.py                  # Tự động chạy Live Demo 2 chế độ & chụp ảnh UI thật
 │   ├── build_full_docx_report.py                # Sinh báo cáo Word hoàn chỉnh
 │   ├── build_full_pptx_slides.py                # Sinh Slide PowerPoint 14 trang
-│   └── verify_report_numbers.py                 # Kiểm tra tính nhất quán số liệu Option A
+│   └── verify_report_numbers.py                 # Kiểm tra tính nhất quán số liệu toàn dự án
 ├── docs/                                        # Tài liệu học phần: Đề cương & Bảng đăng ký
 ├── sample_test_data/                            # Dữ liệu mẫu phục vụ audit độc lập (5.000 flows)
 ├── report_assets/                               # 27 biểu đồ khoa học chuẩn in ấn 300 DPI

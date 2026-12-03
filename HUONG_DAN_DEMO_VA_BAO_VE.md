@@ -18,7 +18,7 @@ Copy nội dung dưới đây để điền vào file Google Sheets đăng ký �
 - **Dataset sử dụng:**
   > Stratosphere IoT-23 Malware Dataset (Czech Technical University, 2020) — 5.696.295 bản ghi lưu lượng mạng Zeek Conn-Log (`https://www.stratosphereips.org/datasets-iot23`)
 - **Mô hình & Công nghệ:**
-  > Huấn luyện và đối sánh 5 thuật toán (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGBM) theo chuẩn chia tách Stratified 80/20 (4.557.036 dòng Train / 1.139.259 dòng Test độc lập) với quy trình Anti-Leakage Option A (`StandardScaler` fit chỉ trên 9 cột số học, `OrdinalEncoder` fit chỉ trên Train). Tích hợp mô hình LightGBM Nhị phân (Accuracy 99.99%, F1-Score 99.9955%, ROC-AUC 0.999992, PR-AUC 0.999999, suy luận batch ~0.00134 ms/flow, đơn luồng C++ Booster 0.1232 ms/flow) cùng LightGBM Đa lớp 6 hành vi và phòng tuyến Hybrid-L2 vào Hệ thống Phòng vệ NIDS/IPS 3 bên (Attacker - AI NIDS Guardian - Victim IoT Device).
+  > Huấn luyện và đối sánh 5 thuật toán (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGBM) theo chuẩn chia tách Stratified 80/20 (4.557.036 dòng Train / 1.139.259 dòng Test độc lập) với quy trình chống rò rỉ dữ liệu (`StandardScaler` fit chỉ trên 9 cột số học, `OrdinalEncoder` fit chỉ trên Train). Tích hợp mô hình LightGBM Nhị phân (Accuracy 99.99%, F1-Score 99.9955%, ROC-AUC 0.999992, PR-AUC 0.999999, suy luận batch ~0.00134 ms/flow, đơn luồng C++ Booster 0.1232 ms/flow) cùng LightGBM Đa lớp 6 hành vi và phòng tuyến Hybrid-L2 vào Hệ thống Phòng vệ NIDS/IPS 3 bên (Attacker - AI NIDS Guardian - Victim IoT Device).
 
 ---
 
@@ -108,7 +108,7 @@ Giả sử **Laptop 1 (Nguyễn Công Minh - Blue Team & IoT)** có địa chỉ
 - **Trả lời:** Trong quá trình khảo sát dữ liệu (EDA), nhóm phát hiện cách chia cũ theo từng file kịch bản rời rạc khiến tập Train ban đầu bị lệch hoàn toàn phân phối (hoặc thiếu nhãn `Benign`), dẫn tới mô hình học vẹt. Do đó, nhóm đã hợp nhất toàn bộ `5.696.295` bản ghi (có script tái lập `scripts/build_combined_dataset.py`) và thực hiện chia tách phân tầng (**Stratified Train-Test Split 80/20** với `random_state=42`):
   - **Tập Train (80%):** `4.557.036` bản ghi (`4.158.670` Malicious — `91.26%`, `398.366` Benign — `8.74%`).
   - **Tập Test độc lập (20%):** `1.139.259` bản ghi (`1.039.667` Malicious — `91.26%`, `99.592` Benign — `8.74%`).
-  - Quy trình **Option A Anti-Leakage**: `StandardScaler` chỉ `fit` trên 9 cột số học của Train (`scaler.mean_.shape == (9,)`), `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` chỉ `fit` trên 3 cột phân loại của Train. Loại bỏ hoàn toàn định danh tĩnh (`ts`, `uid`, `id.orig_h`, `id.resp_h`, `service`, `local_orig`, `local_resp`, `missed_bytes`).
+  - Quy trình **chống rò rỉ dữ liệu (Anti-Leakage)**: `StandardScaler` chỉ `fit` trên 9 cột số học của Train (`scaler.mean_.shape == (9,)`), `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` chỉ `fit` trên 3 cột phân loại của Train. Loại bỏ hoàn toàn định danh tĩnh (`ts`, `uid`, `id.orig_h`, `id.resp_h`, `service`, `local_orig`, `local_resp`, `missed_bytes`).
 
 ### Câu hỏi 2: Tại sao nhóm chọn LightGBM để đóng gói vào hệ thống NIDS thời gian thực mà không chọn Random Forest hay Decision Tree?
 - **Trả lời:** Khi thực nghiệm trên `4,557,036` dòng huấn luyện và kiểm thử trên `1,139,259` dòng độc lập (`benchmark_results.csv` & `roc_auc_results.csv`):

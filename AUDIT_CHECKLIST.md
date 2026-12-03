@@ -15,7 +15,7 @@ pytest tests/test_nids_full_suite.py
 ```
 Script `test_quick_audit.py` sẽ tự động kiểm tra:
 1. Tính toàn vẹn của Báo cáo Word (`Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx`), Slide PowerPoint (`Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx`), `benchmark_results.csv`, `roc_auc_results.csv` và 27 biểu đồ khoa học 300 DPI trong `report_assets/`.
-2. Kiểm tra bộ đôi mô hình `iot_nids_bundle.joblib` (Binary LightGBM) và `iot_nids_multiclass_bundle.joblib` (Multiclass 6 lớp), xác minh Option A Provenance, đúng 12 đặc trưng hành vi (không có `service`, `missed_bytes`, `id.orig_h`, `id.resp_h`), và `StandardScaler.mean_.shape == (9,)`.
+2. Kiểm tra bộ đôi mô hình `iot_nids_bundle.joblib` (Binary LightGBM) và `iot_nids_multiclass_bundle.joblib` (Multiclass 6 lớp), xác minh metadata nguồn gốc huấn luyện (provenance), đúng 12 đặc trưng hành vi (không có `service`, `missed_bytes`, `id.orig_h`, `id.resp_h`), và `StandardScaler.mean_.shape == (9,)`.
 3. Đánh giá kiểm thử mù trên `sample_test_data/sample_test_flows_5000.csv` và đo độ trễ suy luận đơn luồng C++ Booster (`< 0.5 ms/flow`).
 4. Xác minh sự sẵn sàng của hệ thống giả lập Tấn công - Phòng thủ 3 bên (và `pytest` kiểm tra xác thực `X-SOC-Token` header, chống XSS, Fail-Closed).
 
@@ -23,7 +23,7 @@ Script `test_quick_audit.py` sẽ tự động kiểm tra:
 
 ## 2. NỘI DUNG VÀ TIÊU CHÍ THẨM ĐỊNH (AUDIT MATRIX)
 
-### Tiêu chí 1: Phòng chống rò rỉ dữ liệu (Anti-Data Leakage & Option A Canonical Pipeline)
+### Tiêu chí 1: Phòng chống rò rỉ dữ liệu (Anti-Data Leakage Pipeline)
 - **Vấn đề lịch sử:** Nhiều nghiên cứu trước đây chia Train/Test theo từng file log riêng lẻ khiến tập Train bị mất cân bằng cực đoan hoặc thiếu nhãn `Benign`.
 - **Giải pháp của đề tài:**
   - Hợp nhất toàn bộ `5.696.295` dòng của Stratosphere IoT-23 (`scripts/build_combined_dataset.py` hỗ trợ `--dry-run`) và chia tách phân tầng (**Stratified Split 80/20** với `random_state=42`).
