@@ -63,8 +63,9 @@ def extract_sample_test_flows(
     mal_df = mal_pool.sample(n=n_malicious, random_state=random_state)
     ben_df = ben_pool.sample(n=n_benign, random_state=random_state)
 
-    # Hợp nhất và xáo trộn ngẫu nhiên có kiểm soát
+    # Hợp nhất, chuẩn hóa nhãn Benign/Malicious và xáo trộn ngẫu nhiên có kiểm soát
     sample_df = pd.concat([mal_df, ben_df]).sample(frac=1.0, random_state=random_state).reset_index(drop=True)
+    sample_df[target_col] = ["Malicious" if v == 1 else "Benign" for v in binary_label(sample_df[target_col])]
 
     sample_df.to_csv(output_sample_path, index=False)
     file_size_kb = os.path.getsize(output_sample_path) / 1024

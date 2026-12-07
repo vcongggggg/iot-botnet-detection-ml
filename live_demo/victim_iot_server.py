@@ -205,17 +205,8 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         client_ip = self.client_address[0]
         parsed = urlparse(self.path)
-        if parsed.path == "/api/user_action":
-            qs = parse_qs(parsed.query, keep_blank_values=True)
-            act_vals = qs.get("act", [])
-            act = act_vals[0] if len(act_vals) == 1 else ""
-        elif parsed.path.startswith("/api/user_action/"):
-            act = parsed.path[len("/api/user_action/"):]
-        else:
-            self._send_json_err(404, "Not found")
-            return
 
-        # Luôn đọc + bỏ body theo Content-Length, chặn header lỗi hoặc body > 1 MB
+        # Luôn đọc + bỏ body theo Content-Length cho mọi nhánh (kể cả 404/400), chặn header lỗi hoặc body > 1 MB
         try:
             raw_len = self.headers.get("Content-Length", "0")
             length = int(raw_len)
@@ -230,6 +221,16 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
             return
         if length > 0:
             _ = self.rfile.read(length)
+
+        if parsed.path == "/api/user_action":
+            qs = parse_qs(parsed.query, keep_blank_values=True)
+            act_vals = qs.get("act", [])
+            act = act_vals[0] if len(act_vals) == 1 else ""
+        elif parsed.path.startswith("/api/user_action/"):
+            act = parsed.path[len("/api/user_action/"):]
+        else:
+            self._send_json_err(404, "Not found")
+            return
 
         if act not in ALLOWED_USER_ACTIONS:
             self._send_json_err(400, f"Invalid action; allowed: {sorted(ALLOWED_USER_ACTIONS)}")

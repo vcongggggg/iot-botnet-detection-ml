@@ -20,6 +20,7 @@ Verifies consistency across:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -276,8 +277,10 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
         try:
             mean_ms = float(lat["mean"])
             p95_ms = float(lat["p95"])
-            if not (0.0 < mean_ms <= p95_ms < 1000.0):
-                errors.append(f"demo_results_summary.json invalid latency bounds: mean={mean_ms}, p95={p95_ms}")
+            if not (0.0 < mean_ms <= 20.0 and mean_ms <= p95_ms <= 50.0):
+                errors.append(
+                    f"demo_results_summary.json HTTP E2E latency out of tight bounds (<=20/<=50 ms): mean={mean_ms}, p95={p95_ms}"
+                )
         except (ValueError, TypeError):
             errors.append("demo_results_summary.json non-numeric latency values")
 
@@ -286,6 +289,13 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
         if not isinstance(mode_data, dict):
             errors.append(f"demo_results_summary.json missing '{mode}' object")
             continue
+        ema_val = mode_data.get("guardian_avg_inference_ms")
+        try:
+            ema_f = float(ema_val)
+            if not (0.0 < ema_f < 1.0):
+                errors.append(f"demo_results_summary.json '{mode}' guardian_avg_inference_ms={ema_f} expected in (0, 1.0) ms")
+        except (ValueError, TypeError):
+            errors.append(f"demo_results_summary.json '{mode}' missing numeric guardian_avg_inference_ms")
 
         for key in ("ml_direct_detections", "ml_direct_total", "ml_direct_rate_pct"):
             if key not in mode_data or mode_data[key] is None:
@@ -733,7 +743,7 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
     ]
     errors.extend(_assert_any_groups_present(combined_md, global_md_markers, "Markdown Docs"))
 
-    # Validate pytest JUnit XML results file
+    # Validate pytest JUnit XML results file & provenance properties
     xml_path = os.path.join(base_dir, "tests", "pytest_results.xml")
     _require_file(xml_path, "tests/pytest_results.xml")
     try:
@@ -747,6 +757,21 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
             errors.append(
                 f"tests/pytest_results.xml invalid status: tests={total_tests}, failures={failures}, errors={errors_cnt}"
             )
+        props = {p.attrib.get("name"): p.attrib.get("value", "") for p in suite.findall("./properties/property")}
+        def _file_sha(path: str) -> str:
+            h = hashlib.sha256()
+            with open(path, "rb") as fh:
+                for chunk in iter(lambda: fh.read(65536), b""):
+                    h.update(chunk)
+            return h.hexdigest().upper()
+        bin_sha = _file_sha(os.path.join(base_dir, "iot_nids_bundle.joblib"))
+        mc_sha = _file_sha(os.path.join(base_dir, "iot_nids_multiclass_bundle.joblib"))
+        if props.get("binary_bundle_sha256", "").upper() != bin_sha:
+            errors.append("tests/pytest_results.xml missing or mismatched binary_bundle_sha256 property")
+        if props.get("multiclass_bundle_sha256", "").upper() != mc_sha:
+            errors.append("tests/pytest_results.xml missing or mismatched multiclass_bundle_sha256 property")
+        if len(props.get("git_head", "")) < 7:
+            errors.append("tests/pytest_results.xml missing git_head property")
     except Exception as exc:
         errors.append(f"tests/pytest_results.xml parse error: {exc}")
 

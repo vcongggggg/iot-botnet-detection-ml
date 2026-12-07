@@ -1328,7 +1328,7 @@ def build_complete_word_report():
     )
 
     live_test_rows = [
-        ("0", "Benign SmartHome Traffic", "443, 123, 53, 8088 (SF)", "0/4\n(0,0% FP)", "0/4\n(0,0% FP)", "0/4\n(0,0% FP)", "100% ALLOW hợp lệ ở cả 3 lớp"),
+        ("0", "benign_traffic", "443, 123, 53, 8088 (SF)", "0/4\n(0,0% FP)", "0/4\n(0,0% FP)", "0/4\n(0,0% FP)", "100% ALLOW hợp lệ ở cả 3 lớp"),
         ("1", "Mirai Port Scan (S0)", "23, 2323, 22, 80, 5555, 8080, 7547, 37215", "4/8\n(50,0%)", "8/8\n(100,0%)", "8/8\n(100,0%)", "ML bắt 4/8 cổng; gate IP-Blacklist re-block 4 luồng sau"),
         ("2", "Credential Brute-Force", "2323 x 6 (RSTO / ShADar)", "6/6\n(100,0%)", "6/6\n(100,0%)", "6/6\n(100,0%)", "ML chặn 6/6 + tự động đưa IP vào Blacklist"),
         ("3", "Torii C&C Reverse Shell", "4444 (x2), 6667, 8443 (SF, ShADadFf)", "1/4\n(25,0%)", "3/4\n(75,0%)", "4/4\n(100,0%)", "ML bắt cổng 6667; gate re-block 2 luồng sau; L2 chặn nốt 4444 đầu"),

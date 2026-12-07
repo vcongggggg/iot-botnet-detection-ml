@@ -1726,7 +1726,7 @@ ts,uid,id.orig_h,id.orig_p,id.resp_h,id.resp_p,proto,service,duration,orig_bytes
 1532532515.004791,CfFsuzd4JVHFjtKK9,192.168.100.111,26588,115.138.77.114,81,tcp,-,-,-,-,S0,-,-,0,S,1,40,0,0,(empty),Malicious,PartOfAHorizontalPortScan,Hajime
 1526074773.022744,C77ARt3afRNYB04dVg,192.168.100.103,38611,134.54.184.146,8080,tcp,-,-,-,-,S0,-,-,0,S,1,60,0,0,(empty),Malicious,PartOfAHorizontalPortScan,Mirai/Kenjiro
 1532538969.001958,CYl4iw1akFpbmvreF6,192.168.100.111,56186,147.32.177.39,23,tcp,-,-,-,-,S0,-,-,0,S,1,40,0,0,(empty),Malicious,PartOfAHorizontalPortScan,Hajime
-1540479532.01968,CB7ALp4YViqgQDMZI3,192.168.1.132,46724,216.239.35.12,123,udp,-,0.269841,48,48,SF,-,-,0,Dd,1,76,1,76,-,benign,-,Benign-Pure1
+1540479532.01968,CB7ALp4YViqgQDMZI3,192.168.1.132,46724,216.239.35.12,123,udp,-,0.269841,48,48,SF,-,-,0,Dd,1,76,1,76,-,Benign,-,Benign-Pure1
 1551401462.435323,CUaKyzynlKpkOQhY6,192.168.1.200,54260,89.111.118.106,23,tcp,-,3.109985,0,0,S0,-,-,0,S,6,360,0,0,-,Malicious,PartOfAHorizontalPortScan,Mirai-48
 1526196003.022952,Cuo5GL1KsFhz2gaqC5,192.168.100.103,43763,205.96.26.81,31575,udp,-,-,-,-,S0,-,-,0,D,1,40,0,0,(empty),Benign,-,Mirai/Kenjiro
 1526035915.040888,C6OXDR30aUa99kiwqb,192.168.100.103,57917,200.208.193.146,23,tcp,-,-,-,-,S0,-,-,0,S,1,60,0,0,(empty),Malicious,PartOfAHorizontalPortScan,Mirai/Kenjiro
@@ -1977,7 +1977,7 @@ ts,uid,id.orig_h,id.orig_p,id.resp_h,id.resp_p,proto,service,duration,orig_bytes
 1525920593.019205,CjKuwY2yxRdtvm48V7,192.168.100.103,45774,212.70.143.87,8080,tcp,-,-,-,-,S0,-,-,0,S,1,60,0,0,(empty),Malicious,PartOfAHorizontalPortScan,Mirai/Kenjiro
 1551386791.150233,CekpjDPFD6OIj39g1,192.168.1.200,35520,53.62.140.32,23,tcp,-,0.000002,0,0,S0,-,-,0,S,2,120,0,0,-,Malicious,PartOfAHorizontalPortScan,Mirai-48
 1526269387.032122,CSmVq92sYi3EtrFvUi,192.168.100.103,49816,219.58.55.130,23,tcp,-,2.998561,0,0,S0,-,-,0,S,3,180,0,0,(empty),Malicious,PartOfAHorizontalPortScan,Mirai/Kenjiro
-1537527156.490449,CZlr5j2mPEwhtcQ6I4,192.168.2.3,59860,192.168.2.1,53,udp,dns,0.020922,43,111,SF,-,-,0,Dd,1,71,1,139,-,benign,-,Benign-Pure2
+1537527156.490449,CZlr5j2mPEwhtcQ6I4,192.168.2.3,59860,192.168.2.1,53,udp,dns,0.020922,43,111,SF,-,-,0,Dd,1,71,1,139,-,Benign,-,Benign-Pure2
 1526095344.009415,CShw024o8NsUxmZxNk,192.168.100.103,43763,113.158.219.186,42554,udp,-,-,-,-,S0,-,-,0,D,1,40,0,0,(empty),Benign,-,Mirai/Kenjiro
 1551401695.863608,CtQSG733C5X5caNMrf,192.168.1.200,44634,137.155.32.26,23,tcp,-,0.000001,0,0,S0,-,-,0,S,2,120,0,0,-,Malicious,PartOfAHorizontalPortScan,Mirai-48
 1551388353.600622,CzPi413wx4yrmIGRZc,192.168.1.200,43622,72.95.148.78,23,tcp,-,3.143490,0,0,S0,-,-,0,S,6,360,0,0,-,Malicious,PartOfAHorizontalPortScan,Mirai-48
@@ -4011,7 +4011,7 @@ ts,uid,id.orig_h,id.orig_p,id.resp_h,id.resp_p,proto,service,duration,orig_bytes
 1532526337.007738,CmtdcchNRw1c3qaz,192.168.100.111,48585,43.169.245.55,23,tcp,-,-,-,-,S0,-,-,0,S,1,40,0,0,(empty),Malicious,PartOfAHorizontalPortScan,Hajime
 1551402108.581328,CXxg0b1T53RTc9CKQl,192.168.1.200,43398,145.159.119.135,23,tcp,-,0.000002,0,0,S0,-,-,0,S,2,120,0,0,-,Malicious,PartOfAHorizontalPortScan,Mirai-48
 1532526069.006533,CQNM6i24NJlodMIpU8,192.168.100.111,422,144.218.228.155,81,tcp,-,-,-,-,S0,-,-,0,S,1,40,0,0,(empty),Malicious,PartOfAHorizontalPortScan,Hajime
-1537542433.366091,ClnTEC3yxbY9A266Cg,::,135,ff02::1:ff3e:adf4,136,icmp,-,-,-,-,OTH,-,-,0,-,1,72,0,0,-,benign,-,Benign-Pure2
+1537542433.366091,ClnTEC3yxbY9A266Cg,::,135,ff02::1:ff3e:adf4,136,icmp,-,-,-,-,OTH,-,-,0,-,1,72,0,0,-,Benign,-,Benign-Pure2
 1551399662.127796,CryIin1PNgp0lNmmNf,192.168.1.200,52286,111.155.22.73,23,tcp,-,3.094023,0,0,S0,-,-,0,S,6,360,0,0,-,Malicious,PartOfAHorizontalPortScan,Mirai-48
 1532537804.999956,Ck6y3u1bpW51sXKjG9,192.168.100.111,27887,102.189.252.174,81,tcp,-,-,-,-,S0,-,-,0,S,1,40,0,0,(empty),Malicious,PartOfAHorizontalPortScan,Hajime
 1551401315.306553,CmPX952wQ1OcQhUPCf,192.168.1.200,55590,153.121.138.148,23,tcp,-,0.000002,0,0,S0,-,-,0,S,2,120,0,0,-,Malicious,PartOfAHorizontalPortScan,Mirai-48

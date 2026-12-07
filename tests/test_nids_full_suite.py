@@ -13,6 +13,7 @@ Covers:
    - Stored XSS prevention
 """
 
+import hashlib
 import os
 import sys
 import time
@@ -48,6 +49,27 @@ from live_demo import ssrf_guard
 # ---------------------------------------------------------------------------
 # FIXTURES
 # ---------------------------------------------------------------------------
+@pytest.fixture(scope="session", autouse=True)
+def record_junit_provenance(record_testsuite_property):
+    """Ghi bundle SHA-256 & git base commit vào JUnit XML properties để audit truy vết."""
+    def _sha256(path: str) -> str:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                h.update(chunk)
+        return h.hexdigest().upper()
+
+    if os.path.exists(BUNDLE_PATH):
+        record_testsuite_property("binary_bundle_sha256", _sha256(BUNDLE_PATH))
+    if os.path.exists(MULTI_BUNDLE_PATH):
+        record_testsuite_property("multiclass_bundle_sha256", _sha256(MULTI_BUNDLE_PATH))
+    try:
+        git_head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=BASE_DIR, text=True).strip()
+    except Exception:
+        git_head = "unknown"
+    record_testsuite_property("git_head", git_head)
+
+
 @pytest.fixture(scope="session")
 def bundle():
     assert os.path.exists(BUNDLE_PATH), f"Bundle not found: {BUNDLE_PATH}"
@@ -142,7 +164,8 @@ class TestModelLatency:
         mean_lat = np.mean(times_ms)
         p95_lat = np.percentile(times_ms, 95)
         print(f"\n[LATENCY] E2E inspect_single_flow Mean: {mean_lat:.4f} ms | P95: {p95_lat:.4f} ms")
-        # E2E function latency bao gồm Dual-Model (Binary + Multiclass 6-Class) + IPS lock + logging (Guardian EMA 0.56-0.63 ms)
+        # E2E function latency trên malicious flow (pred==1 kích hoạt cả Binary + Multiclass 6-Class booster:
+        # cProfile đo 2 boosters ~0.636 ms/call; đo thực tế mean=0.8653 ms vs Guardian mixed-flow EMA 0.28-0.36 ms)
         assert mean_lat < 1.50, f"E2E inspect flow latency exceeded 1.5 ms: {mean_lat:.4f} ms"
 
 
