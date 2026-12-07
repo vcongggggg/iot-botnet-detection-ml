@@ -24,6 +24,7 @@ import json
 import math
 import os
 import re
+import time
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -32,9 +33,11 @@ from typing import Iterable, List, Sequence, Tuple
 
 import docx
 import joblib
+import numpy as np
 import pandas as pd
 from pptx import Presentation
 from pypdf import PdfReader
+from sklearn.metrics import f1_score, roc_auc_score
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -269,6 +272,14 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
     lat = demo_data.get("e2e_http_latency_ms")
     if not isinstance(lat, dict) or "mean" not in lat or "p95" not in lat:
         errors.append("demo_results_summary.json missing valid 'e2e_http_latency_ms' dict with mean & p95")
+    else:
+        try:
+            mean_ms = float(lat["mean"])
+            p95_ms = float(lat["p95"])
+            if not (0.0 < mean_ms <= p95_ms < 1000.0):
+                errors.append(f"demo_results_summary.json invalid latency bounds: mean={mean_ms}, p95={p95_ms}")
+        except (ValueError, TypeError):
+            errors.append("demo_results_summary.json non-numeric latency values")
 
     for mode, expected_blocked in [("ml_only", 27), ("hybrid_l2", 28)]:
         mode_data = demo_data.get(mode)
@@ -384,6 +395,39 @@ def verify_bundles(base_dir: str) -> List[str]:
     mc_classes = list(mc_bundle["target_encoder"].classes_)
     if len(mc_classes) != 6:
         errors.append(f"iot_nids_multiclass_bundle.joblib len(target_encoder.classes_)={len(mc_classes)}, expected 6")
+    elif set(str(c) for c in mc_bundle.get("class_names", [])) != set(str(c) for c in mc_classes):
+        errors.append("iot_nids_multiclass_bundle.joblib class_names set mismatch with target_encoder")
+
+    # Independent metric recomputation from blind 5,000-flow sample & latency check
+    from nids_encoders import binary_label, extract_features
+    sample_path = os.path.join(base_dir, "sample_test_data", "sample_test_flows_5000.csv")
+    _require_file(sample_path, "sample_test_flows_5000.csv")
+    df_s = pd.read_csv(sample_path)
+    if len(df_s) != 5000:
+        errors.append(f"sample_test_flows_5000.csv expected 5000 rows, got {len(df_s)}")
+    else:
+        y_s = binary_label(df_s["label"]).values
+        X_s = extract_features(df_s, bundle["ordinal_encoder"])
+        y_prob_s = bundle["model"].predict_proba(X_s)[:, 1]
+        y_pred_s = (y_prob_s >= 0.5).astype(int)
+        s_f1 = float(f1_score(y_s, y_pred_s, zero_division=0))
+        s_auc = float(roc_auc_score(y_s, y_prob_s))
+        if s_f1 < 0.99 or s_auc < 0.999:
+            errors.append(f"Blind sample recomputed metrics too low: F1={s_f1:.6f}, ROC-AUC={s_auc:.6f}")
+
+        booster = bundle["model"].booster_
+        row0 = X_s[0:1]
+        for _ in range(20):
+            _ = booster.predict(row0, num_threads=1)
+        t_list = []
+        for _ in range(200):
+            t0 = time.perf_counter()
+            _ = booster.predict(row0, num_threads=1)
+            t_list.append((time.perf_counter() - t0) * 1000.0)
+        mean_lat = float(np.mean(t_list))
+        p95_lat = float(np.percentile(t_list, 95))
+        if mean_lat >= 0.5 or p95_lat >= 1.0:
+            errors.append(f"Single-flow latency exceeds bounds: mean={mean_lat:.4f} ms (<0.5), p95={p95_lat:.4f} ms (<1.0)")
 
     return errors
 
@@ -451,6 +495,8 @@ def verify_docx(base_dir: str) -> List[str]:
     errors: List[str] = []
     docx_path = os.path.join(base_dir, "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx")
     _require_file(docx_path, "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx")
+    if os.path.getsize(docx_path) < 100 * 1024:
+        errors.append("Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx size < 100 KB (corrupt/empty deliverable)")
 
     full_text, has_pg_borders, has_toc, media_count = _extract_docx_text(docx_path)
 
@@ -530,6 +576,8 @@ def verify_pptx(base_dir: str) -> List[str]:
     errors: List[str] = []
     pptx_path = os.path.join(base_dir, "Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx")
     _require_file(pptx_path, "Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx")
+    if os.path.getsize(pptx_path) < 100 * 1024:
+        errors.append("Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx size < 100 KB (corrupt/empty deliverable)")
 
     pptx_text = _extract_pptx_text(pptx_path)
 
@@ -684,6 +732,23 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
         ("Hybrid-L2",),
     ]
     errors.extend(_assert_any_groups_present(combined_md, global_md_markers, "Markdown Docs"))
+
+    # Validate pytest JUnit XML results file
+    xml_path = os.path.join(base_dir, "tests", "pytest_results.xml")
+    _require_file(xml_path, "tests/pytest_results.xml")
+    try:
+        tree = ET.parse(xml_path)
+        ts_node = tree.getroot().find(".//testsuite")
+        suite = ts_node if ts_node is not None else tree.getroot()
+        failures = int(suite.attrib.get("failures", 0))
+        errors_cnt = int(suite.attrib.get("errors", 0))
+        total_tests = int(suite.attrib.get("tests", 0))
+        if failures != 0 or errors_cnt != 0 or total_tests < 20:
+            errors.append(
+                f"tests/pytest_results.xml invalid status: tests={total_tests}, failures={failures}, errors={errors_cnt}"
+            )
+    except Exception as exc:
+        errors.append(f"tests/pytest_results.xml parse error: {exc}")
 
     return errors
 

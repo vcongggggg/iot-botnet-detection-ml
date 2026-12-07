@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Script sinh toàn bộ các biểu đồ phân tích khám phá dữ liệu (EDA) bổ sung (fig09 - fig16)
+Script sinh toàn bộ các biểu đồ phân tích khám phá dữ liệu (EDA) bổ sung (fig09 - fig14)
 chạy trực tiếp trên tập dữ liệu THẬT (train_set.csv và test_set.csv).
 Đạt chuẩn xuất bản khoa học: độ phân giải 300 DPI, tiếng Việt chuẩn, trục có đơn vị rõ ràng.
 """

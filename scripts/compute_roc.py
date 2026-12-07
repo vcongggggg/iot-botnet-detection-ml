@@ -21,18 +21,15 @@ import pandas as pd
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from sklearn.linear_model import LogisticRegression
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.ensemble import RandomForestClassifier
-import xgboost as xgb
 from sklearn.metrics import roc_curve, roc_auc_score, precision_recall_curve, average_precision_score
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import ALL_FEATURES, extract_features
+from nids_encoders import ALL_FEATURES, binary_label, extract_features, get_binary_model_specs
 
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
+BENCHMARK_CACHE_PATH = os.path.join(BASE_DIR, "models", "binary_benchmark_cache.joblib")
 TRAIN_SET_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_SET_CSV = os.path.join(BASE_DIR, "test_set.csv")
 ROC_CSV_OUT = os.path.join(BASE_DIR, "roc_auc_results.csv")
@@ -58,54 +55,42 @@ def compute_roc_curves():
     test_df = pd.read_csv(TEST_SET_CSV, usecols=usecols, low_memory=False)
     print(f"[+] Đã nạp {len(test_df):,} dòng test trong {time.time() - t0:.2f}s.")
 
-    y_test = (test_df["label"].astype(str).str.lower().str.contains("malicious")).astype(int).values
+    y_test = binary_label(test_df["label"]).values
     X_te_tree, X_te_scl = extract_features(test_df, ordinal_encoder, scaler=scaler)
 
-    # Nạp Train để huấn luyện 4 mô hình đối chứng nếu chưa có
-    print(f"[*] Nạp dữ liệu Train từ: {TRAIN_SET_CSV}...")
-    t1 = time.time()
-    train_df = pd.read_csv(TRAIN_SET_CSV, usecols=usecols, low_memory=False)
-    print(f"[+] Đã nạp {len(train_df):,} dòng train trong {time.time() - t1:.2f}s.")
+    specs = get_binary_model_specs(n_jobs=-1)
+    cached_models = {}
+    if os.path.exists(BENCHMARK_CACHE_PATH):
+        print(f"[*] Tải cache 5 mô hình nhị phân từ {BENCHMARK_CACHE_PATH} (bỏ qua retrain trùng lặp)...")
+        cached_models = joblib.load(BENCHMARK_CACHE_PATH).get("models", {})
 
-    y_train = (train_df["label"].astype(str).str.lower().str.contains("malicious")).astype(int).values
-    X_tr_tree, X_tr_scl = extract_features(train_df, ordinal_encoder, scaler=scaler)
+    X_tr_tree = X_tr_scl = y_train = None
+    if not all(name in cached_models for name in specs if name != "LightGBM"):
+        print(f"[*] Chưa có cache đầy đủ, nạp dữ liệu Train từ: {TRAIN_SET_CSV}...")
+        t1 = time.time()
+        train_df = pd.read_csv(TRAIN_SET_CSV, usecols=usecols, low_memory=False)
+        print(f"[+] Đã nạp {len(train_df):,} dòng train trong {time.time() - t1:.2f}s.")
+        y_train = binary_label(train_df["label"]).values
+        X_tr_tree, X_tr_scl = extract_features(train_df, ordinal_encoder, scaler=scaler)
 
-    # Định nghĩa 5 mô hình
-    models = {
-        "Logistic Regression": {
-            "model": LogisticRegression(max_iter=200, random_state=42),
-            "X_tr": X_tr_scl,
-            "X_te": X_te_scl,
-            "color": "#1f77b4"
-        },
-        "Decision Tree": {
-            "model": DecisionTreeClassifier(max_depth=12, random_state=42),
-            "X_tr": X_tr_tree,
-            "X_te": X_te_tree,
-            "color": "#ff7f0e"
-        },
-        "Random Forest": {
-            "model": RandomForestClassifier(n_estimators=25, max_depth=12, n_jobs=-1, random_state=42),
-            "X_tr": X_tr_tree,
-            "X_te": X_te_tree,
-            "color": "#2ca02c"
-        },
-        "XGBoost": {
-            "model": xgb.XGBClassifier(
-                n_estimators=100, max_depth=6, learning_rate=0.1,
-                eval_metric='logloss', random_state=42, n_jobs=-1, tree_method='hist'
-            ),
-            "X_tr": X_tr_tree,
-            "X_te": X_te_tree,
-            "color": "#9467bd"
-        },
-        "LightGBM": {
-            "model": lgbm_model,
-            "X_tr": None,
-            "X_te": X_te_tree,
-            "color": "#d62728"
-        }
-    }
+    models = {}
+    for name, spec in specs.items():
+        if name == "LightGBM":
+            models[name] = {"model": lgbm_model, "X_tr": None, "X_te": X_te_tree, "color": spec["color"]}
+        elif name in cached_models:
+            models[name] = {
+                "model": cached_models[name],
+                "X_tr": None,
+                "X_te": X_te_scl if spec["scaled"] else X_te_tree,
+                "color": spec["color"],
+            }
+        else:
+            models[name] = {
+                "model": spec["model"],
+                "X_tr": X_tr_scl if spec["scaled"] else X_tr_tree,
+                "X_te": X_te_scl if spec["scaled"] else X_te_tree,
+                "color": spec["color"],
+            }
 
     results = []
     plot_data = []

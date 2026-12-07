@@ -18,7 +18,8 @@ import sys
 import time
 import json
 import hmac
-import secrets
+import socket
+import subprocess
 import threading
 import urllib.request
 import urllib.error
@@ -28,16 +29,20 @@ import pytest
 import numpy as np
 import pandas as pd
 
+os.environ.setdefault("SOC_ADMIN_TOKEN", "pytest-soc-admin-token-local")
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
+MULTI_BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_multiclass_bundle.joblib")
 SAMPLE_PATH = os.path.join(BASE_DIR, "sample_test_data", "sample_test_flows_5000.csv")
 
 sys.path.insert(0, BASE_DIR)
-from nids_encoders import extract_features
+from nids_encoders import binary_label, clean_categorical_frame, extract_features
 from live_demo import ai_nids_guardian_server as guardian
 from live_demo import victim_iot_server as victim
 from live_demo import live_pcap_bridge as pcap_bridge
 from live_demo import attacker_botnet_console as attacker
+from live_demo import ssrf_guard
 
 
 # ---------------------------------------------------------------------------
@@ -49,11 +54,7 @@ def bundle():
     return joblib.load(BUNDLE_PATH)
 
 
-@pytest.fixture
-def clean_soc_state(monkeypatch):
-    """Reset soc_state and ip_port_history before each test (và bỏ qua HTTP_PROXY cho loopback 127.0.0.1)."""
-    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
-    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+def _reset_guardian_runtime_state():
     with guardian.soc_lock:
         guardian.soc_state["auto_block_enabled"] = True
         guardian.soc_state["hybrid_l2_enabled"] = False
@@ -67,7 +68,18 @@ def clean_soc_state(monkeypatch):
         guardian.soc_state["blocked_ips"].clear()
         guardian.soc_state["flow_logs"].clear()
         guardian.ip_port_history.clear()
-    yield guardian.soc_state
+
+
+@pytest.fixture
+def clean_soc_state(monkeypatch):
+    """Reset soc_state and ip_port_history before and after each test (bypassing HTTP_PROXY for localhost)."""
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+    _reset_guardian_runtime_state()
+    try:
+        yield guardian.soc_state
+    finally:
+        _reset_guardian_runtime_state()
 
 
 # ---------------------------------------------------------------------------
@@ -130,8 +142,8 @@ class TestModelLatency:
         mean_lat = np.mean(times_ms)
         p95_lat = np.percentile(times_ms, 95)
         print(f"\n[LATENCY] E2E inspect_single_flow Mean: {mean_lat:.4f} ms | P95: {p95_lat:.4f} ms")
-        # E2E function latency (với C++ booster) phải < 0.5 ms
-        assert mean_lat < 0.50, f"E2E inspect flow latency exceeded 0.5 ms: {mean_lat:.4f} ms"
+        # E2E function latency bao gồm Dual-Model (Binary + Multiclass 6-Class) + IPS lock + logging (Guardian EMA 0.56-0.63 ms)
+        assert mean_lat < 1.50, f"E2E inspect flow latency exceeded 1.5 ms: {mean_lat:.4f} ms"
 
 
 # ---------------------------------------------------------------------------
@@ -151,17 +163,10 @@ class TestAntiLeakageAndBundle:
         ]
         assert bundle["features"] == expected_features
 
-    def test_scaler_mean_shape_conditional(self, bundle):
-        """
-        Kiểm tra hình dạng scaler:
-        - Option A (canonical retrain): shape phải là (9,) chỉ fit trên 9 cột số học.
-        - Bước 1 / Option B (bundle hiện hành): shape là (12,) do pipeline cũ.
-        """
+    def test_scaler_mean_shape_unconditional(self, bundle):
+        """Kiểm tra hình dạng scaler luôn là (9,) chỉ fit trên 9 cột số học."""
         scaler_shape = bundle["scaler"].mean_.shape
-        if bundle.get("provenance", {}).get("option") == "A":
-            assert scaler_shape == (9,), f"Option A requires scaler fitted only on 9 numeric cols, got {scaler_shape}"
-        else:
-            assert scaler_shape in [(9,), (12,)], f"Unexpected scaler shape: {scaler_shape}"
+        assert scaler_shape == (9,), f"Requires scaler fitted strictly on 9 numeric cols, got {scaler_shape}"
 
     def test_encoders_known_categories(self, bundle):
         """Xác minh các bộ mã hóa định danh (Categorical Encoders) chứa các lớp cơ bản."""
@@ -340,18 +345,17 @@ class TestLiveDemoSecurityAndFixes:
         assert v_hybrid["l2_triggered"] is True
         assert v_hybrid["action"] == "BLOCK"
         assert "Hybrid-L2" in v_hybrid["behavior"]
-        assert clean_soc_state["l2_triggered_count"] >= 1
+        assert clean_soc_state["l2_triggered_count"] == 1
 
     def test_hybrid_l2_sliding_window_port_scan(self, clean_soc_state):
         """
         Kiểm tra luật quét cổng trượt (Sliding-window) của Hybrid L2:
-        >= 5 cổng đích phân biệt trong 60s từ cùng 1 IP sẽ kích hoạt cảnh báo quét cổng.
-        Lưu lượng Benign (chỉ dùng 1-3 cổng) sẽ không kích hoạt.
+        4 cổng đầu tiên phải có l2_triggered is False; cổng thứ 5 mới kích hoạt.
         """
         clean_soc_state["hybrid_l2_enabled"] = True
         attacker_ip = "192.168.1.199"
 
-        # Gửi 4 cổng khác nhau (chưa đủ 5)
+        # Gửi 4 cổng khác nhau (chưa đủ 5 -> l2_triggered phải False ở cả 4)
         for p in [80, 81, 82, 83]:
             flow = {
                 "src_ip": attacker_ip,
@@ -369,6 +373,7 @@ class TestLiveDemoSecurityAndFixes:
                 "history": "ShADadFf"
             }
             v = guardian.inspect_single_flow(flow)
+            assert v["l2_triggered"] is False, f"Port #{p} triggered L2 prematurely before 5 distinct ports"
 
         # Cổng thứ 5 phân biệt xuất hiện -> Kích hoạt L2 Rapid Port Scan
         flow5 = dict(flow)
@@ -487,7 +492,8 @@ class TestLiveDemoSecurityAndFixes:
         assert int(X[0, 11]) == 218  # history 'UNKNOWN' index khớp bundle đã huấn luyện
 
         res = guardian.inspect_single_flow(parsed)
-        assert res["action"] in ("ALLOW", "BLOCK")
+        assert res["action"] == "ALLOW"
+        assert res["ml_only_pred"] == "Benign"
 
     def test_victim_post_user_action_fail_closed_and_block(self, clean_soc_state):
         """Victim POST /api/user_action phải fail-closed 503 khi Guardian chết, 403 khi IP bị block, và 404 sai path."""
@@ -598,3 +604,341 @@ class TestLiveDemoSecurityAndFixes:
                 guardian.soc_state["hybrid_l2_enabled"] = False
                 guardian.soc_state["blocked_ips"].clear()
                 guardian.ip_port_history.clear()
+
+
+# ---------------------------------------------------------------------------
+# 4. REGRESSION TESTS (SECURITY, HYGIENE, ENDPOINTS & PIPELINE HELPERS)
+# ---------------------------------------------------------------------------
+class TestSecurityAndRegression:
+    def test_guardian_requires_env_token_and_no_stdout_leak(self):
+        """Guardian bắt buộc phải có env SOC_ADMIN_TOKEN và không được in giá trị token ra stdout."""
+        env_no_tok = os.environ.copy()
+        env_no_tok.pop("SOC_ADMIN_TOKEN", None)
+        proc_fail = subprocess.run(
+            [sys.executable, "-c", "from live_demo import ai_nids_guardian_server"],
+            cwd=BASE_DIR, env=env_no_tok, capture_output=True, text=True
+        )
+        assert proc_fail.returncode != 0
+        assert "SOC_ADMIN_TOKEN" in (proc_fail.stderr + proc_fail.stdout)
+
+        sentinel = "audit-sentinel-secret-998877"
+        env_with_tok = os.environ.copy()
+        env_with_tok["SOC_ADMIN_TOKEN"] = sentinel
+        proc_ok = subprocess.run(
+            [sys.executable, "-c", "from live_demo import ai_nids_guardian_server"],
+            cwd=BASE_DIR, env=env_with_tok, capture_output=True, text=True
+        )
+        assert proc_ok.returncode == 0
+        assert sentinel not in proc_ok.stdout
+        assert sentinel not in proc_ok.stderr
+
+    def test_admin_post_endpoints_and_ip_history_cleanup(self, clean_soc_state):
+        """Kiểm tra toàn bộ 4 admin POST endpoints + unblock_ip/clear_logs luôn xóa ip_port_history."""
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            headers = {"Content-Type": "application/json", "X-SOC-Token": guardian.SOC_ADMIN_TOKEN}
+
+            # Seed L2 sliding-window history cho 1 IP
+            with guardian.soc_lock:
+                guardian.soc_state["hybrid_l2_enabled"] = True
+                guardian.ip_port_history["10.0.0.77"] = [(time.time(), p) for p in [80, 81, 82, 83]]
+
+            # toggle_autoblock
+            req1 = urllib.request.Request(f"{base}/api/admin/toggle_autoblock", data=b"{}", headers=headers, method="POST")
+            with urllib.request.urlopen(req1, timeout=2) as r1:
+                assert r1.status == 200
+                assert json.loads(r1.read())["auto_block_enabled"] is False
+
+            # block_ip (normalized)
+            req2 = urllib.request.Request(
+                f"{base}/api/admin/block_ip",
+                data=json.dumps({"ip": "10.0.0.77 (Attacker-Note)", "reason": "ManualTest"}).encode("utf-8"),
+                headers=headers, method="POST"
+            )
+            with urllib.request.urlopen(req2, timeout=2) as r2:
+                assert r2.status == 200
+                assert json.loads(r2.read())["ip"] == "10.0.0.77"
+                assert "10.0.0.77" in guardian.soc_state["blocked_ips"]
+
+            # unblock_ip phải xóa cả blocked_ips lẫn ip_port_history
+            req3 = urllib.request.Request(
+                f"{base}/api/admin/unblock_ip",
+                data=json.dumps({"ip": "10.0.0.77 (Attacker-Note)"}).encode("utf-8"),
+                headers=headers, method="POST"
+            )
+            with urllib.request.urlopen(req3, timeout=2) as r3:
+                assert r3.status == 200
+            assert "10.0.0.77" not in guardian.soc_state["blocked_ips"]
+            assert "10.0.0.77" not in guardian.ip_port_history
+
+            # clear_logs (clear_blacklist=False) vẫn phải xóa ip_port_history
+            with guardian.soc_lock:
+                guardian.ip_port_history["10.0.0.88"] = [(time.time(), 443)]
+                guardian.soc_state["blocked_ips"]["10.0.0.89"] = {"reason": "Keep", "time": "00:00:00", "count": 1}
+            req4 = urllib.request.Request(
+                f"{base}/api/admin/clear_logs",
+                data=json.dumps({"clear_blacklist": False}).encode("utf-8"),
+                headers=headers, method="POST"
+            )
+            with urllib.request.urlopen(req4, timeout=2) as r4:
+                assert r4.status == 200
+            assert len(guardian.ip_port_history) == 0
+            assert "10.0.0.89" in guardian.soc_state["blocked_ips"]
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_guardian_overflow_1e999_and_content_length_bounds(self, clean_soc_state):
+        """Guardian không crash với 1e999 và từ chối Content-Length lỗi (400) / >1MB (413)."""
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            req_inf = urllib.request.Request(
+                f"{base}/api/inspect_flow",
+                data=json.dumps({"src_ip": "10.0.0.55", "id.resp_p": "1e999", "duration": "1e999"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST"
+            )
+            with urllib.request.urlopen(req_inf, timeout=2) as r_inf:
+                assert r_inf.status == 200
+                body = json.loads(r_inf.read())
+                assert body["dst_port"] == 0
+
+            # Bad Content-Length -> 400
+            with socket.create_connection(("127.0.0.1", port), timeout=2) as s:
+                s.sendall(b"POST /api/inspect_flow HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: notanint\r\n\r\n")
+                resp_line = s.recv(256).decode("utf-8", errors="ignore")
+                assert "400" in resp_line
+
+            # Oversized Content-Length > 1MB -> 413
+            with socket.create_connection(("127.0.0.1", port), timeout=2) as s:
+                s.sendall(b"POST /api/inspect_flow HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2000000\r\n\r\n")
+                resp_line = s.recv(256).decode("utf-8", errors="ignore")
+                assert "413" in resp_line
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_normalized_src_ip_blocking_and_max_ports_cap(self, clean_soc_state):
+        """Chuẩn hóa src_ip chống lách nhãn + giới hạn MAX_PORTS_PER_IP=100."""
+        orig_ports_cap = guardian.MAX_PORTS_PER_IP
+        guardian.MAX_PORTS_PER_IP = 5
+        try:
+            v1 = guardian.inspect_single_flow({
+                "src_ip": "192.168.1.105 (Attacker-Mirai)",
+                "id.orig_p": 45123, "id.resp_p": 23, "proto": "tcp",
+                "duration": 0.0, "orig_bytes": 0, "resp_bytes": 0,
+                "orig_pkts": 1, "orig_ip_bytes": 60, "resp_pkts": 0, "resp_ip_bytes": 0,
+                "conn_state": "S0", "history": "S",
+            })
+            assert v1["action"] == "BLOCK"
+            assert v1["src_ip"] == "192.168.1.105"
+
+            # Gửi gói benign nhưng cùng IP với tag khác vẫn phải BLOCK do key chuẩn hóa
+            v2 = guardian.inspect_single_flow({
+                "src_ip": "192.168.1.105 (Benign-Spoof)",
+                "id.orig_p": 51000, "id.resp_p": 443, "proto": "tcp",
+                "duration": 1.5, "orig_bytes": 200, "resp_bytes": 400,
+                "orig_pkts": 4, "orig_ip_bytes": 360, "resp_pkts": 4, "resp_ip_bytes": 560,
+                "conn_state": "SF", "history": "ShADadFf",
+            })
+            assert v2["action"] == "BLOCK"
+
+            with guardian.soc_lock:
+                guardian.soc_state["hybrid_l2_enabled"] = True
+                guardian.ip_port_history["10.0.0.66"] = [(time.time(), 1000 + i) for i in range(12)]
+                guardian._cap_ip_port_history()
+                assert len(guardian.ip_port_history["10.0.0.66"]) <= 5
+        finally:
+            guardian.MAX_PORTS_PER_IP = orig_ports_cap
+
+    def test_victim_http_200_act_validation_and_telnet_honeypot(self, clean_soc_state):
+        """Kiểm tra Victim 200 path, 400 invalid act, body drain và Telnet honeypot đa luồng."""
+        g_srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        v_srv = ThreadingHTTPServer(("127.0.0.1", 0), victim.IoTDeviceHTTPHandler)
+        gt = threading.Thread(target=g_srv.serve_forever, daemon=True)
+        vt = threading.Thread(target=v_srv.serve_forever, daemon=True)
+        gt.start()
+        vt.start()
+
+        old_url = victim.GUARDIAN_URL
+        with victim.device_state_lock:
+            orig_lock = victim.device_state["door_lock"]
+            orig_tel = victim.device_state["telemetry_sent"]
+        try:
+            victim.GUARDIAN_URL = f"http://127.0.0.1:{g_srv.server_address[1]}"
+            v_base = f"http://127.0.0.1:{v_srv.server_address[1]}"
+
+            # Valid action + non-empty body drained -> 200
+            req_ok = urllib.request.Request(
+                f"{v_base}/api/user_action?act=toggle_lock",
+                data=b'{"extra":"ignored"}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_ok, timeout=2) as r_ok:
+                assert r_ok.status == 200
+                assert json.loads(r_ok.read())["status"] == "ok"
+
+            # Invalid action -> 400
+            req_bad = urllib.request.Request(f"{v_base}/api/user_action?act=arbitrary_cmd", data=b"{}", method="POST")
+            with pytest.raises(urllib.error.HTTPError) as exc_bad:
+                urllib.request.urlopen(req_bad, timeout=2)
+            assert exc_bad.value.code == 400
+
+            # Multi-client Telnet honeypot handler test
+            srv_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            srv_sock.bind(("127.0.0.1", 0))
+            srv_sock.listen(5)
+            h_port = srv_sock.getsockname()[1]
+
+            def _accept_two():
+                for _ in range(2):
+                    c, a = srv_sock.accept()
+                    threading.Thread(target=victim._handle_telnet_client, args=(c, a), daemon=True).start()
+
+            acc_t = threading.Thread(target=_accept_two, daemon=True)
+            acc_t.start()
+            with socket.create_connection(("127.0.0.1", h_port), timeout=2) as cli:
+                banner = cli.recv(128)
+                assert b"Login:" in banner
+                cli.sendall(b"root\r\n")
+                prompt2 = cli.recv(128)
+                assert b"Password:" in prompt2
+                cli.sendall(b"vizxv\r\n")
+            with socket.create_connection(("127.0.0.1", h_port), timeout=2) as cli2:
+                assert b"Login:" in cli2.recv(128)
+                cli2.sendall(b"admin\r\n")
+                assert b"Password:" in cli2.recv(128)
+                cli2.sendall(b"admin\r\n")
+            acc_t.join(timeout=2)
+            srv_sock.close()
+        finally:
+            victim.GUARDIAN_URL = old_url
+            with victim.device_state_lock:
+                victim.device_state["door_lock"] = orig_lock
+                victim.device_state["telemetry_sent"] = orig_tel
+            v_srv.shutdown()
+            v_srv.server_close()
+            g_srv.shutdown()
+            g_srv.server_close()
+
+    def test_attacker_http_launch_and_ssrf_guard(self, clean_soc_state):
+        """Kiểm tra Attacker /api/launch HTTP, error resilience trong launch_scenario và ssrf_guard."""
+        g_srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        a_srv = ThreadingHTTPServer(("127.0.0.1", 0), attacker.AttackerWebHandler)
+        threading.Thread(target=g_srv.serve_forever, daemon=True).start()
+        threading.Thread(target=a_srv.serve_forever, daemon=True).start()
+        old_g = attacker.GUARDIAN_URL
+        try:
+            g_base = f"http://127.0.0.1:{g_srv.server_address[1]}"
+            a_base = f"http://127.0.0.1:{a_srv.server_address[1]}"
+            attacker.GUARDIAN_URL = g_base
+
+            req_launch = urllib.request.Request(
+                f"{a_base}/api/launch",
+                data=json.dumps({"scenario": "benign_traffic", "guardian_url": g_base}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req_launch, timeout=5) as r_l:
+                assert r_l.status == 200
+                body = json.loads(r_l.read())
+                assert body["status"] == "ok"
+                assert len(body["results"]) == 4
+
+            # SSRF guard checks: userinfo, unspecified, multicast, literal_only, and redirect block
+            for bad in (
+                "http://user@127.0.0.1:5000",
+                "http://0.0.0.0:5000",
+                "http://224.0.0.1:5000",
+                "http://169.254.169.254/latest",
+            ):
+                with pytest.raises(ValueError):
+                    ssrf_guard.validate_target_url(bad)
+            with pytest.raises(ValueError):
+                ssrf_guard.validate_target_url("http://my-lan-host.local:5000", default_url="http://my-lan-host.local:5000", literal_only=True)
+
+            # Per-flow resilience when Guardian port is unreachable
+            dead_port = 59998
+            res_err = attacker.launch_scenario("benign_traffic", guardian_url=f"http://127.0.0.1:{dead_port}")
+            assert len(res_err) == 4
+            assert all(r["action"] == "ERROR" for r in res_err)
+        finally:
+            attacker.GUARDIAN_URL = old_g
+            a_srv.shutdown()
+            a_srv.server_close()
+            g_srv.shutdown()
+            g_srv.server_close()
+
+    def test_pcap_bridge_forward_and_tail(self, tmp_path, clean_soc_state):
+        """Kiểm tra forward_payload và tail_zeek_log (from_start & seek-to-end)."""
+        g_srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        threading.Thread(target=g_srv.serve_forever, daemon=True).start()
+        try:
+            g_base = f"http://127.0.0.1:{g_srv.server_address[1]}"
+            payload = pcap_bridge.parse_zeek_line(
+                "1545403850.0\tC1\t192.168.1.111\t45123\t192.168.1.50\t23\ttcp\t-\t0.00\t0\t0\tS0\t-\t-\t0\tS\t1\t60\t0\t0\t-"
+            )
+            res = pcap_bridge.forward_payload(g_base, payload)
+            assert res["action"] == "BLOCK"
+
+            log_file = tmp_path / "conn.log"
+            log_file.write_text(
+                "1545403850.0\tC2\t192.168.1.112\t45123\t192.168.1.50\t23\ttcp\t-\t0.00\t0\t0\tS0\t-\t-\t0\tS\t1\t60\t0\t0\t-\n",
+                encoding="utf-8",
+            )
+            stop_ev = threading.Event()
+            th = threading.Thread(
+                target=pcap_bridge.tail_zeek_log,
+                args=(str(log_file), g_base, False, True, stop_ev),
+                daemon=True,
+            )
+            th.start()
+            deadline = time.time() + 3.0
+            while time.time() < deadline and "192.168.1.112" not in guardian.soc_state["blocked_ips"]:
+                time.sleep(0.05)
+            stop_ev.set()
+            th.join(timeout=2)
+            assert "192.168.1.112" in guardian.soc_state["blocked_ips"]
+        finally:
+            g_srv.shutdown()
+            g_srv.server_close()
+
+    def test_helpers_multiclass_bundle_and_temporal_split(self, tmp_path):
+        """Kiểm tra binary_label NaN->0, clean_categorical_frame, multiclass bundle (6 lớp) và split temporal."""
+        lbl_out = binary_label(pd.Series([None, np.nan, "Benign", "Malicious", "UNKNOWN_X"])).tolist()
+        assert lbl_out == [0, 0, 0, 1, 0]
+
+        cat_df = clean_categorical_frame(pd.DataFrame([{"proto": "tcp", "conn_state": "-", "history": np.nan}]))
+        assert cat_df.loc[0, "conn_state"] == "UNKNOWN"
+        assert cat_df.loc[0, "history"] == "UNKNOWN"
+
+        assert os.path.exists(MULTI_BUNDLE_PATH)
+        mb = joblib.load(MULTI_BUNDLE_PATH)
+        assert len(mb["target_encoder"].classes_) == 6
+
+        from scripts.split_iot23 import split_iot23_dataset
+        in_csv = tmp_path / "mini.csv"
+        tr_csv = tmp_path / "tr.csv"
+        te_csv = tmp_path / "te.csv"
+        pd.DataFrame([
+            {"ts": i, "label": "Malicious" if i % 2 else "Benign", "scenario_tag": "S1"}
+            for i in range(10)
+        ] + [
+            {"ts": 100 + i, "label": "Benign", "scenario_tag": "S2"}
+            for i in range(10)
+        ]).to_csv(in_csv, index=False)
+        split_iot23_dataset(str(in_csv), str(tr_csv), str(te_csv), mode="temporal")
+        df_tr = pd.read_csv(tr_csv)
+        df_te = pd.read_csv(te_csv)
+        assert set(df_tr["scenario_tag"]) == {"S1", "S2"}
+        assert set(df_te["scenario_tag"]) == {"S1", "S2"}
+        assert df_tr[df_tr["scenario_tag"] == "S1"]["ts"].max() < df_te[df_te["scenario_tag"] == "S1"]["ts"].min()

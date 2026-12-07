@@ -12,6 +12,93 @@ NUMERIC_FEATURES = [
 ]
 CATEGORICAL_FEATURES = ['proto', 'conn_state', 'history']
 ALL_FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+ZEEK_COLUMNS = [
+    'ts', 'uid', 'id.orig_h', 'id.orig_p', 'id.resp_h', 'id.resp_p',
+    'proto', 'service', 'duration', 'orig_bytes', 'resp_bytes',
+    'conn_state', 'local_orig', 'local_resp', 'missed_bytes', 'history',
+    'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes',
+    'tunnel_parents', 'label', 'detailed-label'
+]
+
+_MISSING_CAT_MAP = {'-': 'UNKNOWN', '(empty)': 'UNKNOWN', '': 'UNKNOWN'}
+
+
+def binary_label(label_input):
+    """Unified binary label rule: 1 iff 'malicious' in lower(val), else 0 (NaN/unknown -> 0)."""
+    if isinstance(label_input, pd.Series):
+        return (
+            label_input.fillna('')
+            .astype(str)
+            .str.lower()
+            .str.contains('malicious', regex=False)
+            .astype(np.int8)
+        )
+    if label_input is None or (isinstance(label_input, float) and np.isnan(label_input)):
+        return 0
+    return 1 if 'malicious' in str(label_input).lower() else 0
+
+
+def clean_numeric_matrix(df: pd.DataFrame) -> np.ndarray:
+    """Coerce 9 numeric flow columns to float32 with NaN/errors -> 0.0."""
+    num_raw = np.zeros((len(df), len(NUMERIC_FEATURES)), dtype=np.float32)
+    for i, col in enumerate(NUMERIC_FEATURES):
+        if col in df.columns:
+            num_raw[:, i] = pd.to_numeric(df[col], errors='coerce').fillna(0.0).values.astype(np.float32)
+    return num_raw
+
+
+def clean_categorical_frame(df: pd.DataFrame) -> pd.DataFrame:
+    """Normalize 3 categorical columns uniformly for train fit and inference transform."""
+    cat_df = pd.DataFrame(index=df.index)
+    for col in CATEGORICAL_FEATURES:
+        if col in df.columns:
+            cat_df[col] = df[col].fillna('UNKNOWN').astype(str).replace(_MISSING_CAT_MAP)
+        else:
+            cat_df[col] = 'UNKNOWN'
+    return cat_df
+
+
+def get_binary_model_specs(n_jobs: int = -1):
+    """Canonical hyperparameters for the 5 binary benchmark models across training & ROC scripts."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.tree import DecisionTreeClassifier
+    from sklearn.ensemble import RandomForestClassifier
+    import xgboost as xgb
+    import lightgbm as lgb
+
+    return {
+        "Logistic Regression": {
+            "model": LogisticRegression(max_iter=200, random_state=42),
+            "scaled": True,
+            "color": "#1f77b4",
+        },
+        "Decision Tree": {
+            "model": DecisionTreeClassifier(max_depth=12, random_state=42),
+            "scaled": False,
+            "color": "#ff7f0e",
+        },
+        "Random Forest": {
+            "model": RandomForestClassifier(n_estimators=25, max_depth=12, n_jobs=n_jobs, random_state=42),
+            "scaled": False,
+            "color": "#2ca02c",
+        },
+        "XGBoost": {
+            "model": xgb.XGBClassifier(
+                n_estimators=100, max_depth=6, learning_rate=0.1,
+                eval_metric='logloss', random_state=42, n_jobs=n_jobs, tree_method='hist',
+            ),
+            "scaled": False,
+            "color": "#9467bd",
+        },
+        "LightGBM": {
+            "model": lgb.LGBMClassifier(
+                n_estimators=100, max_depth=6, learning_rate=0.1,
+                random_state=42, n_jobs=n_jobs, verbose=-1,
+            ),
+            "scaled": False,
+            "color": "#d62728",
+        },
+    }
 
 
 class SingleColOrdinalWrapper:
@@ -28,18 +115,8 @@ class SingleColOrdinalWrapper:
 
 def extract_features(df: pd.DataFrame, ordinal_encoder, scaler=None):
     """Chuẩn hóa 9 cột số học & 3 cột phân loại bằng encoder đã fit sẵn trên Train (chống leak & drift)."""
-    num_raw = np.zeros((len(df), len(NUMERIC_FEATURES)), dtype=np.float32)
-    for i, col in enumerate(NUMERIC_FEATURES):
-        if col in df.columns:
-            num_raw[:, i] = pd.to_numeric(df[col], errors='coerce').fillna(0.0).values.astype(np.float32)
-
-    cat_df = pd.DataFrame(index=df.index)
-    for col in CATEGORICAL_FEATURES:
-        if col in df.columns:
-            cat_df[col] = df[col].fillna('UNKNOWN').astype(str).replace({'-': 'UNKNOWN', '(empty)': 'UNKNOWN', '': 'UNKNOWN'})
-        else:
-            cat_df[col] = 'UNKNOWN'
-
+    num_raw = clean_numeric_matrix(df)
+    cat_df = clean_categorical_frame(df)
     cat_enc = ordinal_encoder.transform(cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
     X_tree = np.hstack([num_raw, cat_enc]).astype(np.float32)
     if scaler is None:

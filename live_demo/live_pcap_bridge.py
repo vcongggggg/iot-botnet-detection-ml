@@ -11,6 +11,11 @@ import json
 import argparse
 import urllib.request
 
+try:
+    from live_demo.ssrf_guard import safe_urlopen, validate_target_url
+except ImportError:
+    from ssrf_guard import safe_urlopen, validate_target_url
+
 DEFAULT_FIELDS = [
     'ts', 'uid', 'id.orig_h', 'id.orig_p', 'id.resp_h', 'id.resp_p',
     'proto', 'service', 'duration', 'orig_bytes', 'resp_bytes',
@@ -53,33 +58,59 @@ def parse_zeek_line(line: str, fields=None):
 
 
 def forward_payload(guardian_url: str, payload: dict):
-    url = guardian_url.rstrip("/") + "/api/inspect_flow"
+    base = validate_target_url(guardian_url, literal_only=True)
+    url = base if base.endswith("/api/inspect_flow") else base + "/api/inspect_flow"
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST"
     )
-    with urllib.request.urlopen(req, timeout=2) as resp:
+    with safe_urlopen(req, timeout=2, literal_only=True) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def tail_zeek_log(log_path: str, guardian_url: str, dry_run: bool = False):
+def _open_tail_file(log_path: str, from_start: bool):
+    f = open(log_path, "r", encoding="utf-8", errors="ignore")
+    st = os.fstat(f.fileno())
+    if not from_start:
+        f.seek(0, os.SEEK_END)
+    return f, st.st_ino
+
+
+def tail_zeek_log(
+    log_path: str,
+    guardian_url: str,
+    dry_run: bool = False,
+    from_start: bool = False,
+    stop_event=None,
+):
     sample_line = "1545403850.0\tC123\t192.168.1.105\t45123\t192.168.1.50\t23\ttcp\t-\t0.00\t0\t0\tS0\t-\t-\t0\tS\t1\t60\t0\t0\t-"
     if dry_run:
         parsed = parse_zeek_line(sample_line)
         print("[DRY-RUN] Parsed Zeek conn.log line:", json.dumps(parsed))
         return
 
+    validate_target_url(guardian_url, literal_only=True)
     if not os.path.exists(log_path):
         raise FileNotFoundError(f"Không tìm thấy Zeek conn.log tại: {log_path}")
 
     fields = list(DEFAULT_FIELDS)
     print(f"[*] Đang theo dõi Zeek log {log_path} -> {guardian_url}...")
-    with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
-        while True:
+    f, cur_ino = _open_tail_file(log_path, from_start=from_start)
+    try:
+        while stop_event is None or not stop_event.is_set():
             line = f.readline()
             if not line:
+                try:
+                    st = os.stat(log_path)
+                    if st.st_ino != cur_ino or st.st_size < f.tell():
+                        f.close()
+                        f, cur_ino = _open_tail_file(log_path, from_start=True)
+                        fields = list(DEFAULT_FIELDS)
+                        continue
+                except FileNotFoundError:
+                    pass
                 time.sleep(0.2)
                 continue
             if line.startswith("#fields"):
@@ -92,6 +123,8 @@ def tail_zeek_log(log_path: str, guardian_url: str, dry_run: bool = False):
                     print(f"[{res.get('action')}] {payload['src_ip']} -> :{payload['id.resp_p']} ({res.get('prediction')})")
                 except Exception as exc:
                     print(f"[!] Guardian unreachable ({guardian_url}): {exc}")
+    finally:
+        f.close()
 
 
 if __name__ == "__main__":
@@ -99,5 +132,6 @@ if __name__ == "__main__":
     parser.add_argument("--log-path", default="conn.log", help="Đường dẫn tới Zeek conn.log")
     parser.add_argument("--guardian-url", default="http://127.0.0.1:5000", help="URL Guardian API")
     parser.add_argument("--dry-run", action="store_true", help="Parse thử 1 dòng Zeek mẫu không gửi HTTP")
+    parser.add_argument("--from-start", action="store_true", help="Đọc từ đầu file thay vì cuối file (seek-to-end)")
     args = parser.parse_args()
-    tail_zeek_log(args.log_path, args.guardian_url, dry_run=args.dry_run)
+    tail_zeek_log(args.log_path, args.guardian_url, dry_run=args.dry_run, from_start=args.from_start)

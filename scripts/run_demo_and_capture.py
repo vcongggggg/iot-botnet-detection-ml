@@ -13,7 +13,9 @@ import os
 import sys
 import time
 import json
+import uuid
 import subprocess
+from datetime import datetime
 import http.client
 import urllib.request
 import urllib.error
@@ -41,7 +43,7 @@ DASHBOARD_URL = "http://127.0.0.1:5000"
 ATTACKER_URL = "http://127.0.0.1:9090"
 VICTIM_URL = "http://127.0.0.1:8088"
 GUARDIAN_BASE = "http://127.0.0.1:5000"
-SOC_TOKEN = "demo-automation-token-2026"
+SOC_TOKEN = os.environ.get("SOC_ADMIN_TOKEN", "").strip()
 
 
 def start_server(script_path, port, log_name, extra_args=None, extra_env=None):
@@ -186,11 +188,11 @@ def run_mode_suite(mode_name: str, l2_enabled: bool, n_runs: int = 3):
     set_hybrid_l2(l2_enabled)
 
     scenario_by_src_ip = {
-        "192.168.1.20 (SmartHome-User)": "Benign SmartHome Traffic",
-        "192.168.1.105 (Attacker-Mirai)": "Mirai Port Scan (S0)",
-        "192.168.1.106 (Attacker-Brute)": "Credential Brute-Force",
-        "192.168.1.107 (Infected-Torii)": "Torii C&C Reverse Shell",
-        "192.168.1.108 (Attacker-DDoS)": "Hajime DDoS SYN Flood",
+        "192.168.1.20": "Benign SmartHome Traffic",
+        "192.168.1.105": "Mirai Port Scan (S0)",
+        "192.168.1.106": "Credential Brute-Force",
+        "192.168.1.107": "Torii C&C Reverse Shell",
+        "192.168.1.108": "Hajime DDoS SYN Flood",
     }
 
     rows = []
@@ -285,6 +287,9 @@ def run_mode_suite(mode_name: str, l2_enabled: bool, n_runs: int = 3):
 
 
 def run_demo_and_capture():
+    if not SOC_TOKEN:
+        raise RuntimeError("SOC_ADMIN_TOKEN environment variable must be set before running run_demo_and_capture.py")
+
     print("=" * 84)
     print("  DEMO 3 BÊN TÁCH BIỆT 2 CHẾ ĐỘ (ML-ONLY VS HYBRID-L2) & RESET SẠCH MỖI VÒNG")
     print("=" * 84)
@@ -293,20 +298,29 @@ def run_demo_and_capture():
     victim_proc, f_v = start_server(VICTIM_SCRIPT, 8088, "victim_server")
     attacker_proc, f_a = start_server(ATTACKER_SCRIPT, 9090, "attacker_server")
 
-    ready = False
-    for _ in range(30):
-        try:
-            status, _, _ = _http_json("GET", f"{DASHBOARD_URL}/api/stats", timeout=1)
-            if status == 200:
+    try:
+        ready = False
+        for _ in range(50):
+            for srv_name, proc in [("guardian", guardian_proc), ("victim", victim_proc), ("attacker", attacker_proc)]:
+                if proc.poll() is not None:
+                    raise RuntimeError(f"Demo server '{srv_name}' exited prematurely with code {proc.returncode}")
+            all_up = True
+            for probe_url in (f"{DASHBOARD_URL}/api/stats", f"{VICTIM_URL}/api/status", f"{ATTACKER_URL}/api/history"):
+                try:
+                    status, _, _ = _http_json("GET", probe_url, timeout=1)
+                    if status != 200:
+                        all_up = False
+                        break
+                except Exception:
+                    all_up = False
+                    break
+            if all_up:
                 ready = True
                 break
-        except Exception:
             time.sleep(0.3)
 
-    if not ready:
-        raise RuntimeError("Guardian Server không khởi động được! Kiểm tra logs/guardian_server.log")
-
-    try:
+        if not ready:
+            raise RuntimeError("Demo servers (5000/8088/9090) không phản hồi kịp thời! Kiểm tra logs/")
         # Chụp ảnh giao diện Attacker & Victim khi hệ thống sạch
         capture_screenshot(ATTACKER_URL, os.path.join(SLIDE_FIG_DIR, "attacker_console.png"), width=1574, height=860)
         capture_screenshot(VICTIM_URL, os.path.join(SLIDE_FIG_DIR, "victim_portal.png"), width=1574, height=860)
@@ -392,6 +406,8 @@ def run_demo_and_capture():
 
         # Lưu file JSON tổng hợp đầy đủ số liệu thật
         summary_out = {
+            "run_id": uuid.uuid4().hex[:12],
+            "timestamp": datetime.now().isoformat(),
             "e2e_http_latency_ms": {"mean": round(e2e_mean_ms, 3), "p95": round(e2e_p95_ms, 3)},
             "ml_only": {
                 "ml_direct_detections": ml_direct_int if abs(ml_direct_mean - ml_direct_int) < 1e-6 else round(ml_direct_mean, 2),
@@ -432,12 +448,15 @@ def run_demo_and_capture():
 
     finally:
         print("[*] Dọn dẹp: Dừng 3 tiến trình nền máy chủ demo...")
-        guardian_proc.terminate()
-        victim_proc.terminate()
-        attacker_proc.terminate()
-        guardian_proc.wait(timeout=5)
-        victim_proc.wait(timeout=5)
-        attacker_proc.wait(timeout=5)
+        for proc in (guardian_proc, victim_proc, attacker_proc):
+            if proc.poll() is None:
+                proc.terminate()
+        for proc in (guardian_proc, victim_proc, attacker_proc):
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=3)
         f_g.close()
         f_v.close()
         f_a.close()

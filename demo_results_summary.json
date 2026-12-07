@@ -1,7 +1,9 @@
 {
+  "run_id": "8416cf5e235d",
+  "timestamp": "2026-12-07T21:26:21.749103",
   "e2e_http_latency_ms": {
-    "mean": 9.716,
-    "p95": 26.674
+    "mean": 7.035,
+    "p95": 12.373
   },
   "ml_only": {
     "ml_direct_detections": 21,
@@ -48,7 +50,7 @@
         "benign_ml_direct_fp": 0
       }
     ],
-    "guardian_avg_inference_ms": 0.63,
+    "guardian_avg_inference_ms": 0.28,
     "per_scenario": {
       "Benign SmartHome Traffic": {
         "total": 4,
@@ -132,7 +134,7 @@
         "benign_ml_direct_fp": 0
       }
     ],
-    "guardian_avg_inference_ms": 0.56,
+    "guardian_avg_inference_ms": 0.36,
     "per_scenario": {
       "Benign SmartHome Traffic": {
         "total": 4,

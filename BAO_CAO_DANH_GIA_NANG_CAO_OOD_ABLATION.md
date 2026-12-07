@@ -152,7 +152,7 @@ Thay vì thay giá trị bằng `0` lúc suy luận, mỗi kịch bản Ablation
    - Trong hệ thống triển khai thực tế (`ai_nids_guardian_server.py`, số liệu `demo_results_summary.json`):
      * **ML trực tiếp (LightGBM, `pred==1`):** Phát hiện `21/28 (75.0%)` luồng độc hại (`Benign 0/4 = 0.0% FP`, `Mirai Scan 4/8 = 50.0%`, `Telnet Brute-Force 6/6 = 100.0%`, `Torii C&C 1/4 = 25.0%` tại cổng `6667`, `Hajime DDoS 10/10 = 100.0%`).
      * **Hệ thống (`ML + IP-Blacklist`, không L2):** Chặn `27/28 (96.4%)` (`21` luồng bắt trực tiếp bởi ML + `6` luồng bị chặn thêm qua cổng khóa IP-Blacklist gồm `4` Mirai + `2` Torii sau luồng đầu tiên; `Benign 0/4 = 0.0% FP`).
-     * **Hệ thống Hybrid-L2:** Chặn **`28/28 (100.0%)`** (`21` ML + `1` L2-only trên luồng Torii cổng `4444` đầu tiên + `6` IP-Blacklist; `Torii 4/4 = 100.0%`, `Benign 0/4 = 0.0% FP`). Độ trễ Guardian AI EMA `0.56–0.63 ms` (dao động `0.33–0.63 ms`), HTTP E2E `/api/inspect_flow` mean `9.72 ms` (`P95 = 26.67 ms`).
+     * **Hệ thống Hybrid-L2:** Chặn **`28/28 (100.0%)`** (`21` ML + `1` L2-only trên luồng Torii cổng `4444` đầu tiên + `6` IP-Blacklist; `Torii 4/4 = 100.0%`, `Benign 0/4 = 0.0% FP`). Độ trễ Guardian AI EMA `0.56–0.63 ms`, HTTP E2E `/api/inspect_flow` mean `9.72 ms` (`P95 = 26.67 ms`).
      * *Công bố minh bạch về profile Torii demo:* Việc mức hệ thống không L2 tăng từ `24/28 -> 27/28` khi KHÔNG retrain hoàn toàn là do sửa kịch bản Torii giả lập sang hành vi thực tế (`SF`, `ShADadFf`, phiên dài thay cho `S0`/1-gói mâu thuẫn), không phải mô hình ML tự mạnh lên; năng lực khoa học thật trên Torii vẫn đo qua OOD (`11/30` Deployed Overlap, `0/30` Strict OOD).
 
 *File dữ liệu chi tiết:* `ood_evaluation_results.csv`

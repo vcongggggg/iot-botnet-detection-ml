@@ -15,8 +15,17 @@ import socket
 import argparse
 import threading
 import urllib.request
+from urllib.parse import urlparse, parse_qs
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from datetime import datetime
+
+try:
+    from live_demo.ssrf_guard import safe_urlopen, validate_target_url
+except ImportError:
+    from ssrf_guard import safe_urlopen, validate_target_url
+
+MAX_BODY_BYTES = 1_048_576
+ALLOWED_USER_ACTIONS = {"sync_ntp", "send_mqtt", "toggle_lock"}
 
 GUARDIAN_URL = os.environ.get("GUARDIAN_URL", "http://127.0.0.1:5000")
 VICTIM_HTTP_PORT = int(os.environ.get("VICTIM_HTTP_PORT", 8088))
@@ -43,13 +52,14 @@ device_state = {
 def forward_flow_to_guardian(flow_data):
     """Gửi thông tin luồng mạng sang Bên 2 (Trạm Gác AI NIDS) để phân tích và kiểm tra."""
     try:
+        base_url = validate_target_url(GUARDIAN_URL, default_url=GUARDIAN_URL)
         req = urllib.request.Request(
-            f"{GUARDIAN_URL}/api/inspect_flow",
+            f"{base_url}/api/inspect_flow",
             data=json.dumps(flow_data).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST"
         )
-        with urllib.request.urlopen(req, timeout=2) as resp:
+        with safe_urlopen(req, timeout=2, default_url=GUARDIAN_URL) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except Exception as e:
         # Fail-closed / Degraded Alert khi mất kết nối tới AI NIDS (không trả fake ALLOW)
@@ -186,13 +196,43 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
 </html>"""
         self.wfile.write(html.encode("utf-8"))
 
+    def _send_json_err(self, status: int, error_msg: str):
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(json.dumps({"error": error_msg}).encode("utf-8"))
+
     def do_POST(self):
         client_ip = self.client_address[0]
-        if not self.path.startswith("/api/user_action"):
-            self.send_response(404)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.end_headers()
-            self.wfile.write(json.dumps({"error": "Not found"}).encode("utf-8"))
+        parsed = urlparse(self.path)
+        if parsed.path == "/api/user_action":
+            qs = parse_qs(parsed.query, keep_blank_values=True)
+            act_vals = qs.get("act", [])
+            act = act_vals[0] if len(act_vals) == 1 else ""
+        elif parsed.path.startswith("/api/user_action/"):
+            act = parsed.path[len("/api/user_action/"):]
+        else:
+            self._send_json_err(404, "Not found")
+            return
+
+        # Luôn đọc + bỏ body theo Content-Length, chặn header lỗi hoặc body > 1 MB
+        try:
+            raw_len = self.headers.get("Content-Length", "0")
+            length = int(raw_len)
+        except (ValueError, TypeError):
+            self._send_json_err(400, "Invalid Content-Length")
+            return
+        if length < 0:
+            self._send_json_err(400, "Negative Content-Length")
+            return
+        if length > MAX_BODY_BYTES:
+            self._send_json_err(413, "Payload Too Large")
+            return
+        if length > 0:
+            _ = self.rfile.read(length)
+
+        if act not in ALLOWED_USER_ACTIONS:
+            self._send_json_err(400, f"Invalid action; allowed: {sorted(ALLOWED_USER_ACTIONS)}")
             return
 
         # Kiểm tra luồng qua AI NIDS TRƯỚC khi thay đổi trạng thái thiết bị (Fail-Closed)
@@ -200,8 +240,8 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
             "src_ip": client_ip,
             "src_port": random.randint(40000, 60000),
             "dst_ip": "192.168.1.50",
-            "id.resp_p": 123 if "ntp" in self.path else (1883 if "mqtt" in self.path else 8088),
-            "proto": "udp" if "ntp" in self.path else "tcp",
+            "id.resp_p": 123 if act == "sync_ntp" else (1883 if act == "send_mqtt" else 8088),
+            "proto": "udp" if act == "sync_ntp" else "tcp",
             "duration": round(random.uniform(0.12, 2.40), 3),
             "orig_bytes": random.randint(90, 260),
             "resp_bytes": random.randint(120, 480),
@@ -210,7 +250,7 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
             "resp_pkts": random.randint(2, 6),
             "resp_ip_bytes": random.randint(180, 600),
             "conn_state": "SF",
-            "history": "ShADadFf" if "ntp" not in self.path else "Dd"
+            "history": "Dd" if act == "sync_ntp" else "ShADadFf"
         }
         verdict = forward_flow_to_guardian(flow)
         if verdict.get("action") == "BLOCK":
@@ -237,7 +277,7 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
             device_state["temperature"] = round(random.uniform(24.5, 28.5), 1)
             device_state["humidity"] = round(random.uniform(55.0, 68.0), 1)
             device_state["last_update"] = datetime.now().strftime("%H:%M:%S")
-            if "toggle_lock" in self.path:
+            if act == "toggle_lock":
                 device_state["door_lock"] = "ĐANG MỞ (Unlocked)" if "KHÓA" in device_state["door_lock"] else "ĐÃ KHÓA (Locked)"
 
         self.send_response(200)
@@ -249,8 +289,36 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
         }, ensure_ascii=False).encode("utf-8"))
 
 
+def _recv_telnet_line(conn: socket.socket, max_bytes: int = 256) -> str:
+    buf = bytearray()
+    while len(buf) < max_bytes:
+        chunk = conn.recv(1)
+        if not chunk or chunk == b"\n":
+            break
+        if chunk != b"\r":
+            buf.extend(chunk)
+    return buf.decode("utf-8", errors="replace").strip()
+
+
+def _handle_telnet_client(conn: socket.socket, addr):
+    try:
+        conn.settimeout(2.0)
+        conn.sendall(b"DUT-SmartCam-Pro-X1 Login: ")
+        username = _recv_telnet_line(conn)
+        conn.sendall(b"Password: ")
+        password = _recv_telnet_line(conn)
+        print(f"[HONEYPOT] Telnet auth attempt from {addr[0]}:{addr[1]} user={username!r} pass={password!r}")
+    except Exception:
+        pass
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
 def run_telnet_honeypot():
-    """Giả lập cổng Telnet 2323 trên thiết bị IoT để nhận kết nối từ xa hoặc bị Botnet Mirai tấn công."""
+    """Giả lập cổng Telnet 2323 đa luồng trên thiết bị IoT để ghi nhận thông tin đăng nhập thử từ Botnet."""
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
@@ -259,15 +327,8 @@ def run_telnet_honeypot():
         print(f"[+] [VICTIM IoT] Dịch vụ Telnet IoT đang mở tại {VICTIM_HOST}:{VICTIM_TELNET_PORT}")
         while True:
             conn, addr = srv.accept()
-            try:
-                conn.settimeout(1.5)
-                conn.sendall(b"DUT-SmartCam-Pro-X1 Login: ")
-                data = conn.recv(256)
-                conn.sendall(b"Password: ")
-            except Exception:
-                pass
-            finally:
-                conn.close()
+            t = threading.Thread(target=_handle_telnet_client, args=(conn, addr), daemon=True)
+            t.start()
     except Exception as e:
         print(f"[!] Lỗi cổng Telnet giả lập: {e}")
 

@@ -10,13 +10,16 @@ Phục vụ Chương 3 (Mục 3.2.1 - Chức năng Người Quản Trị Admin):
 """
 
 import os
+import re
 import sys
 import csv
 import io
+import math
 import time
 import json
 import hmac
-import secrets
+import ipaddress
+from functools import lru_cache
 import argparse
 import joblib
 import threading
@@ -36,11 +39,13 @@ BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 GUARDIAN_PORT = int(os.environ.get("GUARDIAN_PORT", 5000))
 GUARDIAN_HOST = os.environ.get("GUARDIAN_HOST", "127.0.0.1")
 
-# Quản trị Token xác thực lớp học X-SOC-Token
-SOC_ADMIN_TOKEN = os.environ.get("SOC_ADMIN_TOKEN")
+# Quản trị Token xác thực lớp học X-SOC-Token (Bắt buộc set env, không hardcode fallback)
+SOC_ADMIN_TOKEN = os.environ.get("SOC_ADMIN_TOKEN", "").strip()
 if not SOC_ADMIN_TOKEN:
-    SOC_ADMIN_TOKEN = secrets.token_hex(16)
-print(f"[+] Token xác thực quản trị X-SOC-Token: {SOC_ADMIN_TOKEN}")
+    raise RuntimeError(
+        "SOC_ADMIN_TOKEN environment variable is required and must not be unset or empty."
+    )
+print(f"[+] X-SOC-Token đã được cấu hình qua biến môi trường SOC_ADMIN_TOKEN (length={len(SOC_ADMIN_TOKEN)})")
 
 print(f"[*] Đang nạp mô hình AI NIDS từ: {BUNDLE_PATH} ...")
 bundle = joblib.load(BUNDLE_PATH)
@@ -75,6 +80,8 @@ print(f"[+] Nạp thành công mô hình {model.__class__.__name__} với {len(f
 # Khóa luồng bảo vệ trạng thái SOC
 soc_lock = threading.Lock()
 MAX_TRACKED_IPS = 10000
+MAX_PORTS_PER_IP = 100
+MAX_BODY_BYTES = 1_048_576
 
 # Lịch sử cổng quét trượt (Sliding Window): src_ip -> list of (timestamp, dst_port)
 ip_port_history = {}
@@ -91,16 +98,37 @@ soc_state = {
     "l2_triggered_count": 0,
     "avg_inference_ms": 0.0,
     "blocked_ips": {},  # ip -> {"reason": ..., "time": ..., "count": ...}
-    "flow_logs": []     # Lưu tối đa 150 luồng gần nhất
+    "flow_logs": []     # Lưu tối đa 120 luồng gần nhất
 }
+
+
+@lru_cache(maxsize=4096)
+def _normalize_src_ip_str(s: str) -> str:
+    if not s:
+        return "0.0.0.0"
+    token = re.split(r"[\s(]+", s, maxsplit=1)[0].strip()
+    if token:
+        try:
+            return str(ipaddress.ip_address(token))
+        except ValueError:
+            pass
+    return s
+
+
+def _normalize_src_ip(raw) -> str:
+    """Chuẩn hóa src_ip bằng cách tách tại khoảng trắng/'(' đầu tiên và parse IP chuẩn nếu hợp lệ (cached)."""
+    return _normalize_src_ip_str(str(raw or "").strip())
 
 
 def _safe_int(val, default=0):
     if val in (None, "", "-", "(empty)"):
         return default
     try:
-        return int(float(val))
-    except (ValueError, TypeError):
+        fval = float(val)
+        if not math.isfinite(fval):
+            return default
+        return int(fval)
+    except (ValueError, TypeError, OverflowError):
         return default
 
 
@@ -108,6 +136,21 @@ def _cap_blocked_ips():
     """Giữ kích thước blocked_ips trong giới hạn MAX_TRACKED_IPS (chạy dưới soc_lock)."""
     while len(soc_state["blocked_ips"]) >= MAX_TRACKED_IPS and soc_state["blocked_ips"]:
         soc_state["blocked_ips"].pop(next(iter(soc_state["blocked_ips"])))
+
+
+def _cap_ip_port_history(now_ts=None):
+    """Dọn entry quá hạn 60s và giới hạn MAX_PORTS_PER_IP / MAX_TRACKED_IPS vô điều kiện (chạy dưới soc_lock)."""
+    if not ip_port_history:
+        return
+    now_ts = time.time() if now_ts is None else now_ts
+    stale_ips = [ip for ip, hist in ip_port_history.items() if not hist or now_ts - hist[-1][0] > 60.0]
+    for ip in stale_ips:
+        ip_port_history.pop(ip, None)
+    for ip, hist in list(ip_port_history.items()):
+        if len(hist) > MAX_PORTS_PER_IP:
+            ip_port_history[ip] = hist[-MAX_PORTS_PER_IP:]
+    while len(ip_port_history) > MAX_TRACKED_IPS and ip_port_history:
+        ip_port_history.pop(next(iter(ip_port_history)), None)
 
 
 def classify_botnet_behavior(flow_dict, pred_label):
@@ -134,7 +177,9 @@ def classify_botnet_behavior(flow_dict, pred_label):
 def inspect_single_flow(flow_dict):
     """Đưa 1 luồng mạng qua mô hình LightGBM và trả về kết quả phân loại + hành động IPS."""
     t0 = time.perf_counter()
-    src_ip = str(flow_dict.get("src_ip", "127.0.0.1"))
+    if not isinstance(flow_dict, dict):
+        raise ValueError("flow_dict must be a JSON object")
+    src_ip = _normalize_src_ip(flow_dict.get("src_ip", "127.0.0.1"))
     dst_p = _safe_int(flow_dict.get("id.resp_p", 0))
 
     # Chuẩn bị vector 12 đặc trưng đúng thứ tự features như khi huấn luyện LGBMClassifier
@@ -145,8 +190,9 @@ def inspect_single_flow(flow_dict):
             if col == "id.orig_p" and "src_port" in flow_dict:
                 val = flow_dict["src_port"]
             try:
-                val = float(val)
-            except Exception:
+                fval = float(val)
+                val = fval if math.isfinite(fval) else 0.0
+            except (ValueError, TypeError, OverflowError):
                 val = 0.0
             row_vals.append(val)
         elif col in categorical_cols:
@@ -164,36 +210,26 @@ def inspect_single_flow(flow_dict):
 
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
-    # Đánh giá tầng Hybrid L2 (nếu bật)
+    # Đánh giá tầng Hybrid L2 (nếu bật) + luôn áp dụng giới hạn bộ nhớ ip_port_history
     l2_triggered = False
     l2_reason = ""
+    now_ts = time.time()
     with soc_lock:
         hybrid_enabled = soc_state.get("hybrid_l2_enabled", False)
-
-    if hybrid_enabled:
-        # Luật L2.1: Cổng C&C nhạy cảm dựa trên căn cứ IoT-23 (Torii: 4444, 8443; IRC: 6667)
-        if dst_p in [4444, 6667, 8443]:
-            l2_triggered = True
-            l2_reason = f"Hybrid-L2: Known Botnet C&C Port ({dst_p})"
-        else:
-            # Luật L2.2: Quét cổng trượt (Sliding-window) >= 5 distinct dst ports / 60s
-            now_ts = time.time()
-            with soc_lock:
+        if hybrid_enabled:
+            if dst_p in [4444, 6667, 8443]:
+                l2_triggered = True
+                l2_reason = f"Hybrid-L2: Known Botnet C&C Port ({dst_p})"
+            else:
                 port_hist = ip_port_history.setdefault(src_ip, [])
                 port_hist.append((now_ts, dst_p))
-                # Prune older than 60s
-                port_hist = [(ts, p) for ts, p in port_hist if now_ts - ts <= 60.0]
+                port_hist = [(ts, p) for ts, p in port_hist if now_ts - ts <= 60.0][-MAX_PORTS_PER_IP:]
                 ip_port_history[src_ip] = port_hist
                 distinct_ports = len(set(p for _, p in port_hist))
-                if len(ip_port_history) > MAX_TRACKED_IPS:
-                    stale_ips = [ip for ip, hist in ip_port_history.items() if not hist or now_ts - hist[-1][0] > 60.0]
-                    for ip in stale_ips:
-                        ip_port_history.pop(ip, None)
-                    while len(ip_port_history) > MAX_TRACKED_IPS:
-                        ip_port_history.pop(next(iter(ip_port_history)), None)
-            if distinct_ports >= 5:
-                l2_triggered = True
-                l2_reason = f"Hybrid-L2: Rapid Port Scan (>=5 distinct ports in 60s: {distinct_ports})"
+                if distinct_ports >= 5:
+                    l2_triggered = True
+                    l2_reason = f"Hybrid-L2: Rapid Port Scan (>=5 distinct ports in 60s: {distinct_ports})"
+        _cap_ip_port_history(now_ts)
 
     behavior_detail = classify_botnet_behavior(flow_dict, pred)
     if pred == 1 and multi_booster is not None and multi_classes is not None:
@@ -635,7 +671,18 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         self.wfile.write(html.encode("utf-8"))
 
     def do_POST(self):
-        length = int(self.headers.get("Content-Length", 0))
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except (ValueError, TypeError):
+            self._send_json({"error": "Invalid Content-Length"}, status=400)
+            return
+        if length < 0:
+            self._send_json({"error": "Negative Content-Length"}, status=400)
+            return
+        if length > MAX_BODY_BYTES:
+            self._send_json({"error": "Payload Too Large"}, status=413)
+            return
+
         body_raw = self.rfile.read(length).decode("utf-8", errors="replace") if length > 0 else "{}"
         try:
             payload = json.loads(body_raw)
@@ -647,7 +694,11 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/api/inspect_flow":
-            result = inspect_single_flow(payload)
+            try:
+                result = inspect_single_flow(payload)
+            except Exception as exc:
+                self._send_json({"error": f"Bad flow payload: {exc}"}, status=400)
+                return
             self._send_json(result)
             return
 
@@ -670,14 +721,21 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             return
 
         if self.path == "/api/admin/unblock_ip":
-            ip = payload.get("ip", "")
+            raw_ip = str(payload.get("ip", "")).strip()
+            ip = _normalize_src_ip(raw_ip) if raw_ip else ""
             with soc_lock:
                 soc_state["blocked_ips"].pop(ip, None)
+                if raw_ip and raw_ip != ip:
+                    soc_state["blocked_ips"].pop(raw_ip, None)
+                ip_port_history.pop(ip, None)
+                if raw_ip and raw_ip != ip:
+                    ip_port_history.pop(raw_ip, None)
             self._send_json({"status": "unblocked", "ip": ip})
             return
 
         if self.path == "/api/admin/block_ip":
-            ip = payload.get("ip", "")
+            raw_ip = str(payload.get("ip", "")).strip()
+            ip = _normalize_src_ip(raw_ip) if raw_ip else ""
             if ip:
                 with soc_lock:
                     if ip not in soc_state["blocked_ips"]:
@@ -700,9 +758,9 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
                 soc_state["hybrid_l2_blocked"] = 0
                 soc_state["l2_triggered_count"] = 0
                 soc_state["avg_inference_ms"] = 0.0
+                ip_port_history.clear()
                 if payload.get("clear_blacklist", False):
                     soc_state["blocked_ips"].clear()
-                    ip_port_history.clear()
             self._send_json({"status": "cleared", "blacklist_cleared": bool(payload.get("clear_blacklist", False))})
             return
 

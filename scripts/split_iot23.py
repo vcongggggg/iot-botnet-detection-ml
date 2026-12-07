@@ -20,19 +20,28 @@ import os
 import sys
 import time
 import argparse
-import numpy as np
 import pandas as pd
 from sklearn.model_selection import train_test_split
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from nids_encoders import binary_label
+
 DEFAULT_INPUT_CSV = os.path.join(BASE_DIR, "IoT23_Diverse_Combined_1GB.csv")
 TRAIN_OUTPUT_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_OUTPUT_CSV = os.path.join(BASE_DIR, "test_set.csv")
 
 
-def split_iot23_dataset(input_csv: str, train_out: str, test_out: str, random_state: int = 42):
+def split_iot23_dataset(
+    input_csv: str,
+    train_out: str,
+    test_out: str,
+    random_state: int = 42,
+    mode: str = "temporal",
+):
     print("=" * 76)
-    print("  CHIẾN LƯỢC CHIA TÁCH PHÂN TẦNG STRATIFIED 80/20 CHỐNG DATA LEAKAGE")
+    print(f"  CHIẾN LƯỢC CHIA TÁCH DỮ LIỆU IOT-23 (MODE={mode.upper()}) CHỐNG DATA LEAKAGE")
     print(f"  Nguồn dữ liệu: {input_csv}")
     print("=" * 76)
 
@@ -45,24 +54,43 @@ def split_iot23_dataset(input_csv: str, train_out: str, test_out: str, random_st
     total_rows = len(df)
     print(f"[+] Đã nạp thành công {total_rows:,} bản ghi trong {time.time() - t0:.2f}s.")
 
-    # Chuẩn hóa nhãn nhị phân
+    # Chuẩn hóa nhãn nhị phân qua helper chung
     target_col = 'label' if 'label' in df.columns else df.columns[-1]
-    df['target_binary'] = df[target_col].astype(str).apply(
-        lambda x: 0 if 'benign' in x.lower() else 1
-    )
+    df['target_binary'] = binary_label(df[target_col]).values
 
     class_counts = df['target_binary'].value_counts()
     print(f"[*] Phân bố toàn cục: Benign (0)={class_counts.get(0, 0):,} ({class_counts.get(0, 0)/total_rows*100:.2f}%), "
           f"Malicious (1)={class_counts.get(1, 0):,} ({class_counts.get(1, 0)/total_rows*100:.2f}%)")
 
-    # Chia tách phân tầng Stratified 80/20
-    print(f"\n[*] Đang thực thi train_test_split(test_size=0.2, random_state={random_state}, stratify=target)...")
-    train_df, test_df = train_test_split(
-        df,
-        test_size=0.20,
-        random_state=random_state,
-        stratify=df['target_binary']
-    )
+    if mode == "temporal":
+        print("\n[*] Thực thi chia tách theo thời gian (80% đầu Train / 20% cuối Test trong từng kịch bản)...")
+        if 'scenario_tag' in df.columns:
+            tr_parts, te_parts = [], []
+            for _, grp in df.groupby('scenario_tag', sort=False):
+                grp_sorted = grp.sort_values('ts', kind='mergesort') if 'ts' in grp.columns else grp
+                split_idx = max(1, min(len(grp_sorted) - 1, int(len(grp_sorted) * 0.80)))
+                tr_parts.append(grp_sorted.iloc[:split_idx])
+                te_parts.append(grp_sorted.iloc[split_idx:])
+            train_df = pd.concat(tr_parts, ignore_index=True)
+            test_df = pd.concat(te_parts, ignore_index=True)
+        else:
+            df_sorted = df.sort_values('ts', kind='mergesort') if 'ts' in df.columns else df
+            split_idx = int(len(df_sorted) * 0.80)
+            train_df = df_sorted.iloc[:split_idx].reset_index(drop=True)
+            test_df = df_sorted.iloc[split_idx:].reset_index(drop=True)
+    else:
+        print(f"\n[*] Thực thi train_test_split(test_size=0.2, random_state={random_state}, stratify=target)...")
+        train_df, test_df = train_test_split(
+            df,
+            test_size=0.20,
+            random_state=random_state,
+            stratify=df['target_binary']
+        )
+
+    if 'scenario_tag' in df.columns:
+        expected_tags = set(df['scenario_tag'].dropna().unique())
+        assert expected_tags == set(train_df['scenario_tag'].dropna().unique()), "Thiếu scenario_tag ở tập Train"
+        assert expected_tags == set(test_df['scenario_tag'].dropna().unique()), "Thiếu scenario_tag ở tập Test"
 
     # Loại bỏ cột phụ trợ
     train_df = train_df.drop(columns=['target_binary'])
@@ -88,9 +116,10 @@ def main():
     parser.add_argument("--train-out", type=str, default=TRAIN_OUTPUT_CSV, help="File train đầu ra")
     parser.add_argument("--test-out", type=str, default=TEST_OUTPUT_CSV, help="File test đầu ra")
     parser.add_argument("--seed", type=int, default=42, help="Random seed phân tầng")
+    parser.add_argument("--mode", choices=["temporal", "stratified"], default="temporal", help="Chế độ tách dữ liệu (mặc định temporal theo kịch bản)")
     args = parser.parse_args()
 
-    split_iot23_dataset(args.input, args.train_out, args.test_out, random_state=args.seed)
+    split_iot23_dataset(args.input, args.train_out, args.test_out, random_state=args.seed, mode=args.mode)
 
 
 if __name__ == "__main__":

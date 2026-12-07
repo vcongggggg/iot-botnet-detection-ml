@@ -6,6 +6,7 @@ Phong cách: Executive Midnight Navy + Teal Trust, Widescreen 16:9 (13.333" x 7.
 """
 
 import os
+import argparse
 from PIL import Image
 from pptx import Presentation
 from pptx.util import Inches, Pt
@@ -23,6 +24,7 @@ PROJECT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
 ASSETS_DIR = os.path.join(PROJECT_DIR, "report_assets")
 SLIDE_FIGS_DIR = os.path.join(PROJECT_DIR, "figures_slide")
 OUTPUT_PPTX = os.path.join(PROJECT_DIR, "Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx")
+OUTPUT_PDF = os.path.join(PROJECT_DIR, "Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf")
 
 TOTAL_SLIDES = 14
 
@@ -507,7 +509,7 @@ def build_presentation():
     tb_cap4 = s4.shapes.add_textbox(Inches(0.82), Inches(6.35), Inches(6.3), Inches(0.36))
     p_c4 = tb_cap4.text_frame.paragraphs[0]
     r_c4 = p_c4.add_run()
-    r_c4.text = "Ghi chú: 90,87% mẫu Test tập trung ở nhóm PortScan trạng thái S0 (cổng 23/2323)."
+    r_c4.text = "Ghi chú: 90,87% lưu lượng Benign mang trạng thái S0 (chủ yếu UDP cổng 53/123)."
     r_c4.font.name = FONT_BODY
     r_c4.font.size = Pt(12)
     r_c4.font.color.rgb = C_MUTED
@@ -532,8 +534,8 @@ def build_presentation():
         add_bullets(s4, 7.78, ty + 0.56, 4.75, 1.12, spts, font_size=14, space_after=4)
 
     set_notes(s4, (
-        "Biểu đồ heatmap bên trái cho thấy cấu trúc phân bố hành vi trên tập kiểm thử: 90,87 phần trăm luồng "
-        "thuộc nhóm quét cổng ngang trạng thái S0 vào các cổng mục tiêu như Telnet 23. Bên phải là ba bước tiền xử lý "
+        "Biểu đồ heatmap bên trái cho thấy cấu trúc phân bố hành vi trên tập kiểm thử: 90,87 phần trăm lưu lượng "
+        "Benign mang trạng thái S0 (chủ yếu lưu lượng UDP cổng 53/123), bác bỏ luật lọc tĩnh theo cờ S0. Bên phải là ba bước tiền xử lý "
         "chống rò rỉ dữ liệu tuyệt đối. Thứ nhất, các dấu gạch ngang hay giá trị rỗng trong log Zeek được ép về 0,0 "
         "cho 9 cột số và chuỗi UNKNOWN cho 3 cột phân loại. Thứ hai, bộ OrdinalEncoder với tham số unknown_value bằng -1 "
         "chỉ được fit duy nhất trên tập Train để không rò rỉ từ điển Test và không bị crash khi gặp nhãn lạ. Thứ ba, "
@@ -677,7 +679,7 @@ def build_presentation():
     add_bullets(s7, 8.88, 4.28, 3.65, 2.45, [
         ("Xếp hạng cao nhất", "ROC-AUC 0,999992 và PR-AUC 0,999999 dẫn đầu toàn bảng."),
         ("Train nhanh nhất", "Chỉ 20,30s cho 4,557 triệu dòng (nhanh gấp ~3,5 lần RF)."),
-        ("Đạt chuẩn IPS inline", "C++ Booster đơn luồng 0,0446 ms/flow (< 0,5 ms)."),
+        ("Đạt chuẩn IPS inline", "C++ Booster đơn luồng 0,0906 ms/flow (Notebook 02, < 0,5 ms)."),
         ("Báo động giả rất thấp", "Benign FPR chỉ 0,08% (81/99.592 luồng sạch)."),
     ], font_size=14, space_after=6)
 
@@ -686,7 +688,7 @@ def build_presentation():
         "99,89 phần trăm Accuracy, bỏ xa Logistic Regression ở mức 98,85 phần trăm do bản chất phi tuyến của dữ liệu mạng. "
         "LightGBM được lựa chọn triển khai vì đồng thời dẫn đầu chỉ số ROC-AUC đạt 0,999992 và PR-AUC đạt 0,999999, "
         "thời gian huấn luyện nhanh nhất chỉ 20,30 giây và đạt F1-Score 99,9955 phần trăm. Khi kiểm thử suy luận đơn luồng "
-        "bằng C++ Booster trên 5.000 mẫu audit, độ trễ chỉ 0,0446 mili-giây mỗi luồng và tỷ lệ báo động giả trên "
+        "bằng C++ Booster trên Notebook 02 (trung bình 1.000 lần đo), độ trễ chỉ 0,0906 mili-giây mỗi luồng và tỷ lệ báo động giả trên "
         "tập Benign giữ ở mức 0,08 phần trăm, tức chỉ 81 trên 99.592 luồng sạch bị nhầm."
     ))
 
@@ -961,7 +963,7 @@ def build_presentation():
     add_card_title(s14, 0.98, 1.72, 5.25, "Kết luận cốt lõi", color=C_TEAL_BRIGHT, size=18)
     add_bullets(s14, 0.98, 2.24, 5.25, 3.00, [
         ("Pipeline sạch & tái lập", "4,557M Train / 1,139M Test, 12 đặc trưng hành vi với OrdinalEncoder chống rò rỉ."),
-        ("Hiệu năng LightGBM", "Acc 99,99%, ROC-AUC 0,999992, Benign FPR 0,08%, Booster 0,0446 ms/flow."),
+        ("Hiệu năng LightGBM", "Acc 99,99%, ROC-AUC 0,999992, Benign FPR 0,08%, Booster 0,0906 ms/flow."),
         ("Kiến trúc Hybrid-L2", "Kết hợp ML + IP-Blacklist + Hybrid-L2 đạt 28/28 (100%) trên Live Demo 3 bên."),
     ], font_size=14.5, text_color=C_LIGHT_TEXT, kw_color=C_TEAL_BRIGHT, space_after=10)
 
@@ -1019,7 +1021,7 @@ def build_presentation():
 
     set_notes(s14, (
         "Tóm lại, đồ án đã xây dựng trọn vẹn từ khâu hợp nhất và làm sạch 5,69 triệu luồng IoT-23 theo quy trình "
-        "chống rò rỉ dữ liệu, lựa chọn LightGBM đạt Accuracy 99,99 phần trăm và suy luận đơn luồng dưới 0,05 mili-giây, "
+        "chống rò rỉ dữ liệu, lựa chọn LightGBM đạt Accuracy 99,99 phần trăm và suy luận đơn luồng 0,0906 mili-giây (Notebook 02), "
         "cho tới hệ thống Live Demo 3 bên đạt 28/28 tức 100 phần trăm khi kết hợp Hybrid-L2. Nhóm cũng thẳng thắn nhìn nhận "
         "hạn chế tại ngưỡng 0,5 đối với các họ zero-day như Hakai và đề xuất ba hướng phát triển tiếp theo: hiệu chỉnh "
         "ngưỡng xác suất động, đưa đặc trưng cửa sổ thời gian vào thẳng mô hình ML và tích hợp bộ phát hiện bất thường "
@@ -1030,5 +1032,22 @@ def build_presentation():
     print(f"[+] Đã xuất Slide mới tại: {OUTPUT_PPTX} ({len(prs.slides)} slides)")
 
 
+def export_pptx_to_pdf(pptx_path: str = OUTPUT_PPTX, pdf_path: str = OUTPUT_PDF):
+    import win32com.client
+    ppt = win32com.client.DispatchEx("PowerPoint.Application")
+    pres = ppt.Presentations.Open(os.path.abspath(pptx_path), ReadOnly=1, Untitled=0, WithWindow=0)
+    try:
+        pres.SaveAs(os.path.abspath(pdf_path), 32)
+    finally:
+        pres.Close()
+        ppt.Quit()
+    print(f"[+] Đã xuất Slide PDF thành công tại: {pdf_path}")
+
+
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Build Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx (+ optional PDF export)")
+    parser.add_argument("--export-pdf", action="store_true", help="Export PPTX to PDF via PowerPoint COM")
+    args = parser.parse_args()
     build_presentation()
+    if args.export_pdf:
+        export_pptx_to_pdf()

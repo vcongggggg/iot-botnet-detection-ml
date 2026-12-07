@@ -37,7 +37,7 @@ import lightgbm as lgb
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import CATEGORICAL_FEATURES, ALL_FEATURES, extract_features
+from nids_encoders import CATEGORICAL_FEATURES, ALL_FEATURES, ZEEK_COLUMNS, binary_label, clean_categorical_frame, extract_features
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TRAIN_SET_PATH = os.path.join(BASE_DIR, "train_set.csv")
 TEST_SET_PATH = os.path.join(BASE_DIR, "test_set.csv")
@@ -50,15 +50,7 @@ OUTPUT_ROC_PR_FIG = os.path.join(ASSETS_DIR, "figure_ood_pr_roc_curve.png")
 OUTPUT_LOSO_FIG = os.path.join(ASSETS_DIR, "fig23_loso_ood_matrix.png")
 SLIDE_OOD_FIG = os.path.join(SLIDE_ASSETS_DIR, "ood_results.png")
 
-ZEEK_COLUMNS = [
-    'ts', 'uid', 'id.orig_h', 'id.orig_p', 'id.resp_h', 'id.resp_p',
-    'proto', 'service', 'duration', 'orig_bytes', 'resp_bytes',
-    'conn_state', 'local_orig', 'local_resp', 'missed_bytes',
-    'history', 'orig_pkts', 'orig_ip_bytes', 'resp_pkts',
-    'resp_ip_bytes', 'tunnel_parents', 'label', 'detailed-label'
-]
-
-# Dùng schema & extractor chuẩn từ nids_encoders (extract_features)
+# Dùng schema & extractor chuẩn từ nids_encoders (extract_features, ZEEK_COLUMNS)
 
 
 def load_zeek_labeled(file_path: str) -> pd.DataFrame:
@@ -115,17 +107,19 @@ def run_ood_evaluation():
     test_df = pd.read_csv(TEST_SET_PATH, usecols=usecols, low_memory=False)
     print(f"[+] Train: {len(train_df):,} dòng | Test: {len(test_df):,} dòng ({time.time() - t0:.2f}s).")
 
-    # Quyết định D1 của Muse: Hold-out Benign Pool cố định 50.000 mẫu CHỈ từ test_set.csv (seed=42)
-    is_test_benign = test_df['label'].astype(str).str.lower().str.contains('benign')
-    non_torii_benign = test_df[is_test_benign & (~test_df['scenario_tag'].astype(str).str.contains('Torii', case=False, na=False))]
-    fixed_benign_pool = non_torii_benign.sample(n=min(50000, len(non_torii_benign)), random_state=42).copy()
-    print(f"[+] Đã khóa Fixed Benign Hold-out Pool: {len(fixed_benign_pool):,} dòng rút 100% từ test_set.csv (0% giao cắt tập Train).")
+    # Hold-out Benign Pool cố định 50.000 mẫu CHỈ từ test_set.csv, loại trừ toàn bộ 4 họ LOSO (seed=42)
+    is_test_benign = ~binary_label(test_df['label']).astype(bool)
+    non_target_benign = test_df[
+        is_test_benign & (~test_df['scenario_tag'].astype(str).str.contains('Hakai|Muhstik|Mirai-Var|Torii', case=False, na=False))
+    ]
+    fixed_benign_pool = non_target_benign.sample(n=min(50000, len(non_target_benign)), random_state=42).copy()
+    print(f"[+] Đã khóa Fixed Benign Hold-out Pool: {len(fixed_benign_pool):,} dòng rút 100% từ test_set.csv (loại 4 họ LOSO, 0% giao cắt tập Train).")
 
     # Nạp kịch bản Torii Capture 20-1 & 21-1 gốc (.labeled) để test đầy đủ 30 mẫu Torii & 6.465 Benign gốc
     df_torii_20 = load_zeek_labeled(TORII_20_PATH)
     df_torii_21 = load_zeek_labeled(TORII_21_PATH)
     df_torii_raw = pd.concat([df_torii_20, df_torii_21], ignore_index=True)
-    y_torii_raw = (df_torii_raw['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
+    y_torii_raw = binary_label(df_torii_raw['label']).values
 
     loso_targets = [
         ("Hakai", "Hakai"),
@@ -149,7 +143,7 @@ def run_ood_evaluation():
 
         if target_name == "Torii":
             # Trên test_set.csv chỉ có 2 mẫu Torii; dùng đủ 30 mẫu Torii malicious từ raw Torii captures (0% overlap với fold_train_df)
-            torii_mal_mask = df_torii_raw['label'].astype(str).str.lower().str.contains('malicious')
+            torii_mal_mask = binary_label(df_torii_raw['label']).astype(bool)
             fold_test_mal = df_torii_raw[torii_mal_mask][ALL_FEATURES + ['label']].copy()
         else:
             test_mal_mask = (
@@ -160,14 +154,12 @@ def run_ood_evaluation():
 
         fold_test_df = pd.concat([fold_test_mal, fixed_benign_pool], ignore_index=True)
 
-        y_tr = (fold_train_df['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
-        y_te = (fold_test_df['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
+        y_tr = binary_label(fold_train_df['label']).values
+        y_te = binary_label(fold_test_df['label']).values
 
-        # Fresh OrdinalEncoder fit CHỈ trên fold_train_df (zero vocabulary leakage)
+        # Fresh OrdinalEncoder fit CHỈ trên fold_train_df qua helper chuẩn hóa chung (zero vocabulary leakage)
         fold_oe = OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)
-        tr_cat = pd.DataFrame(index=fold_train_df.index)
-        for c in CATEGORICAL_FEATURES:
-            tr_cat[c] = fold_train_df[c].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
+        tr_cat = clean_categorical_frame(fold_train_df)
         fold_oe.fit(tr_cat[CATEGORICAL_FEATURES])
 
         X_tr = extract_features(fold_train_df, fold_oe)

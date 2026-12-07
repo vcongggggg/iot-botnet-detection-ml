@@ -15,7 +15,8 @@ import pandas as pd
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import extract_features
+from nids_encoders import binary_label, extract_features
+from sklearn.metrics import f1_score, roc_auc_score
 
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 MULTI_BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_multiclass_bundle.joblib")
@@ -36,11 +37,15 @@ def run_audit():
     # 1. Check Artifacts
     print("\n[1/5] AUDITING REPORT DELIVERABLES & QUANTITATIVE ASSETS...")
     assert os.path.exists(REPORT_DOCX), "Missing Final Word Report (.docx)"
-    docx_size_mb = os.path.getsize(REPORT_DOCX) / (1024 * 1024)
+    docx_size_bytes = os.path.getsize(REPORT_DOCX)
+    assert docx_size_bytes >= 100 * 1024, f"Word Report too small ({docx_size_bytes} bytes < 100 KB)"
+    docx_size_mb = docx_size_bytes / (1024 * 1024)
     print(f"  [PASS] Word Report exists: {os.path.basename(REPORT_DOCX)} ({docx_size_mb:.2f} MB)")
 
     assert os.path.exists(REPORT_PPTX), "Missing Presentation Slide Deck (.pptx)"
-    pptx_size_mb = os.path.getsize(REPORT_PPTX) / (1024 * 1024)
+    pptx_size_bytes = os.path.getsize(REPORT_PPTX)
+    assert pptx_size_bytes >= 100 * 1024, f"Slide Deck too small ({pptx_size_bytes} bytes < 100 KB)"
+    pptx_size_mb = pptx_size_bytes / (1024 * 1024)
     print(f"  [PASS] Slide Deck exists: {os.path.basename(REPORT_PPTX)} ({pptx_size_mb:.2f} MB)")
 
     assert os.path.exists(BENCHMARK_CSV), "Missing benchmark_results.csv"
@@ -80,7 +85,12 @@ def run_audit():
     assert "OrdinalEncoder" in str(provenance.get("encoder_type", "")), "Expected OrdinalEncoder provenance"
     assert not os.path.exists(os.path.join(BASE_DIR, "iot_nids_lightgbm.joblib")), "Legacy bundle must be removed!"
 
-    print(f"  [PASS] Model loaded: {model.__class__.__name__}")
+    mc_bundle = joblib.load(MULTI_BUNDLE_PATH)
+    mc_classes = [str(c) for c in mc_bundle["target_encoder"].classes_]
+    assert len(mc_classes) == 6, f"Expected 6 multiclass classes, got {mc_classes}"
+    assert "Benign" in mc_classes and "Torii (C&C)" in mc_classes, f"Unexpected multiclass classes: {mc_classes}"
+
+    print(f"  [PASS] Model loaded: {model.__class__.__name__} + Multiclass ({len(mc_classes)} classes)")
     print(f"  [PASS] Exactly 12 features verified (zero static IP/service features)")
     print(f"  [PASS] Numeric Scaler mean shape ASSERTED == {scaler.mean_.shape}")
     print(f"  [PASS] Provenance Option A verified ({provenance.get('encoder_type')})")
@@ -89,11 +99,15 @@ def run_audit():
     print("\n[3/5] AUDITING INFERENCE ACCURACY & SINGLE-FLOW LATENCY...")
     assert os.path.exists(SAMPLE_PATH), "Missing Sample Test Data"
     df = pd.read_csv(SAMPLE_PATH)
-    y_true = (df["label"].astype(str).apply(lambda x: 0 if "benign" in x.lower() else 1)).values
+    assert len(df) == 5000, f"Expected exactly 5,000 blind sample rows, got {len(df)}"
+    raw_labels = set(df["label"].dropna().astype(str).str.lower().unique())
+    assert raw_labels.issubset({"benign", "malicious"}) and len(raw_labels) == 2, f"Unexpected label values: {raw_labels}"
+    y_true = binary_label(df["label"]).values
     X_arr = extract_features(df, bundle["ordinal_encoder"])
 
     t0 = time.perf_counter()
-    y_pred = model.predict(X_arr)
+    y_prob = model.predict_proba(X_arr)[:, 1]
+    y_pred = (y_prob >= 0.5).astype(int)
     elapsed_total_s = time.perf_counter() - t0
     batch_latency_ms = (elapsed_total_s / len(df)) * 1000.0
 
@@ -108,6 +122,7 @@ def run_audit():
         _ = booster.predict(single_row, num_threads=1)
         single_times.append((time.perf_counter() - ts0) * 1000.0)
     single_flow_latency_ms = float(np.mean(single_times))
+    single_flow_p95_ms = float(np.percentile(single_times, 95))
 
     acc = np.mean(y_pred == y_true) * 100.0
     tp = np.sum((y_pred == 1) & (y_true == 1))
@@ -117,19 +132,22 @@ def run_audit():
 
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0
     recall = tp / (tp + fn) if (tp + fn) > 0 else 0
-    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0
+    f1 = float(f1_score(y_true, y_pred, zero_division=0))
+    roc_auc = float(roc_auc_score(y_true, y_prob))
 
     print(f"  [PASS] Test Sample Size: {len(df):,} flows (Malicious: {np.sum(y_true==1)}, Benign: {np.sum(y_true==0)})")
-    print(f"  [PASS] Accuracy:  {acc:.4f}% | Precision: {precision * 100:.4f}% | Recall: {recall * 100:.4f}% | F1: {f1 * 100:.4f}%")
+    print(f"  [PASS] Accuracy:  {acc:.4f}% | Precision: {precision * 100:.4f}% | Recall: {recall * 100:.4f}% | F1: {f1 * 100:.4f}% | ROC-AUC: {roc_auc:.6f}")
     print(f"  [PASS] Confusion Matrix: TP={tp}, TN={tn}, FP={fp}, FN={fn}")
-    print(f"  [PASS] Single-Flow Latency (C++ Booster): {single_flow_latency_ms:.4f} ms/flow (< 0.5 ms limit)")
+    print(f"  [PASS] Single-Flow Latency (C++ Booster): mean={single_flow_latency_ms:.4f} ms/flow, p95={single_flow_p95_ms:.4f} ms/flow (< 0.5 ms limit)")
     print(f"  [PASS] Batch Inference Latency (5,000 rows): {batch_latency_ms:.4f} ms/flow")
 
     assert acc >= 99.0, f"FAIL: Accuracy {acc:.2f}% < 99.0%"
     assert f1 * 100.0 >= 99.0, f"FAIL: F1-Score {f1*100.0:.2f}% < 99.0%"
+    assert roc_auc >= 0.999, f"FAIL: ROC-AUC {roc_auc:.6f} < 0.999"
     assert precision * 100.0 >= 99.0, f"FAIL: Precision {precision*100.0:.2f}% < 99.0%"
     assert recall * 100.0 >= 99.0, f"FAIL: Recall {recall*100.0:.2f}% < 99.0%"
-    assert single_flow_latency_ms < 0.5, f"FAIL: Single-flow latency {single_flow_latency_ms:.4f} ms >= 0.5 ms"
+    assert single_flow_latency_ms < 0.5, f"FAIL: Single-flow mean latency {single_flow_latency_ms:.4f} ms >= 0.5 ms"
+    assert single_flow_p95_ms < 1.0, f"FAIL: Single-flow p95 latency {single_flow_p95_ms:.4f} ms >= 1.0 ms"
 
     # 4. Check Reproducibility Scripts
     print("\n[4/5] AUDITING REPRODUCIBILITY SCRIPTS...")

@@ -27,29 +27,24 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.preprocessing import OrdinalEncoder, StandardScaler, LabelEncoder
-from sklearn.metrics import (
-    accuracy_score, precision_score, recall_score, f1_score,
-    classification_report, confusion_matrix
-)
-from sklearn.linear_model import LogisticRegression
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.ensemble import RandomForestClassifier
-import xgboost as xgb
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
 import lightgbm as lgb
 from nids_encoders import (
-    SingleColOrdinalWrapper, NUMERIC_FEATURES, CATEGORICAL_FEATURES, ALL_FEATURES, extract_features
+    SingleColOrdinalWrapper, NUMERIC_FEATURES, CATEGORICAL_FEATURES, ALL_FEATURES,
+    binary_label, clean_numeric_matrix, clean_categorical_frame,
+    extract_features, get_binary_model_specs,
 )
 
 MULTICLASS_LABELS = ['Benign', 'PortScan', 'DDoS', 'C&C (Generic)', 'Attack/BruteForce', 'Torii (C&C)']
 
 
-def vectorize_attack_classes(df: pd.DataFrame) -> pd.Series:
+def vectorize_attack_classes(df: pd.DataFrame, default: str = 'Other_Malicious', log_counts: bool = False) -> pd.Series:
     """Gán 6 lớp hành vi mạng chuẩn xác từ label, detailed-label và scenario_tag."""
-    lbl = df['label'].astype(str).str.lower()
-    det = df['detailed-label'].astype(str) if 'detailed-label' in df.columns else pd.Series('', index=df.index)
-    tag = df['scenario_tag'].astype(str) if 'scenario_tag' in df.columns else pd.Series('', index=df.index)
+    lbl = df['label'].fillna('').astype(str).str.lower()
+    det = df['detailed-label'].fillna('').astype(str) if 'detailed-label' in df.columns else pd.Series('', index=df.index)
+    tag = df['scenario_tag'].fillna('').astype(str) if 'scenario_tag' in df.columns else pd.Series('', index=df.index)
 
-    is_benign = lbl.str.contains('benign') | (det == '-')
+    is_benign = (~lbl.str.contains('malicious', regex=False)) & (lbl.str.contains('benign', regex=False) | (det == '-'))
     is_torii = (~is_benign) & (tag.str.contains('Torii', case=False) | det.str.contains('Torii', case=False))
     is_cnc = (~is_benign) & (~is_torii) & (det.str.contains('C&C', case=False) | tag.str.contains('C&C', case=False))
     is_ddos = (~is_benign) & (~is_torii) & (~is_cnc) & det.str.contains('DDoS', case=False)
@@ -58,7 +53,13 @@ def vectorize_attack_classes(df: pd.DataFrame) -> pd.Series:
 
     conditions = [is_benign, is_torii, is_cnc, is_ddos, is_portscan, is_attack]
     choices = ['Benign', 'Torii (C&C)', 'C&C (Generic)', 'DDoS', 'PortScan', 'Attack/BruteForce']
-    return pd.Series(np.select(conditions, choices, default='Attack/BruteForce'), index=df.index)
+    mapped = pd.Series(np.select(conditions, choices, default=default), index=df.index)
+    if log_counts:
+        counts = mapped.value_counts(dropna=False).to_dict()
+        print("[*] Per-rule multiclass mapping counts:")
+        for k, v in counts.items():
+            print(f"    - {k:<20}: {v:>10,}")
+    return mapped
 
 
 def get_git_head(base_dir: str) -> str:
@@ -88,12 +89,8 @@ def prepare_features(train_df: pd.DataFrame, test_df: pd.DataFrame):
     """
     print("\n[*] Tiền xử lý dữ liệu chuẩn Anti-Leakage...")
 
-    # 1. Làm sạch cột số học trên Train
-    X_train_num_raw = np.zeros((len(train_df), len(NUMERIC_FEATURES)), dtype=np.float32)
-    for i, col in enumerate(NUMERIC_FEATURES):
-        if col in train_df.columns:
-            s_tr = train_df[col].replace('-', 0).replace('(empty)', 0)
-            X_train_num_raw[:, i] = pd.to_numeric(s_tr, errors='coerce').fillna(0.0).values.astype(np.float32)
+    # 1. Làm sạch cột số học trên Train bằng helper chuẩn hóa chung
+    X_train_num_raw = clean_numeric_matrix(train_df)
 
     # 2. Fit StandardScaler CHỈ trên 9 cột số học Train
     scaler = StandardScaler()
@@ -102,10 +99,8 @@ def prepare_features(train_df: pd.DataFrame, test_df: pd.DataFrame):
     assert scaler.mean_.shape == (9,), f"Scaler shape must be (9,), got {scaler.mean_.shape}"
     print(f"[+] StandardScaler fit thành công trên đúng 9 cột số học: shape={scaler.mean_.shape}")
 
-    # 3. Fit OrdinalEncoder CHỈ trên Train
-    train_cat_df = pd.DataFrame(index=train_df.index)
-    for col in CATEGORICAL_FEATURES:
-        train_cat_df[col] = train_df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
+    # 3. Fit OrdinalEncoder CHỈ trên Train qua đúng helper làm sạch của inference
+    train_cat_df = clean_categorical_frame(train_df)
 
     ordinal_encoder = OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)
     X_train_cat_enc = ordinal_encoder.fit_transform(train_cat_df[CATEGORICAL_FEATURES]).astype(np.float32)
@@ -138,38 +133,14 @@ def train_binary_benchmark(X_tr_tree, X_te_tree, X_tr_scl, X_te_scl, y_train, y_
     print(" BẮT ĐẦU HUẤN LUYỆN ĐỐI SÁNH 5 THUẬT TOÁN MACHINE LEARNING NHỊ PHÂN")
     print("=" * 84)
 
+    specs = get_binary_model_specs(n_jobs=-1)
     models = {
-        "Logistic Regression": {
-            "model": LogisticRegression(max_iter=200, random_state=42),
-            "X_train": X_tr_scl,
-            "X_test": X_te_scl
-        },
-        "Decision Tree": {
-            "model": DecisionTreeClassifier(max_depth=12, random_state=42),
-            "X_train": X_tr_tree,
-            "X_test": X_te_tree
-        },
-        "Random Forest": {
-            "model": RandomForestClassifier(n_estimators=25, max_depth=12, n_jobs=-1, random_state=42),
-            "X_train": X_tr_tree,
-            "X_test": X_te_tree
-        },
-        "XGBoost": {
-            "model": xgb.XGBClassifier(
-                n_estimators=100, max_depth=6, learning_rate=0.1,
-                eval_metric='logloss', random_state=42, n_jobs=-1, tree_method='hist'
-            ),
-            "X_train": X_tr_tree,
-            "X_test": X_te_tree
-        },
-        "LightGBM": {
-            "model": lgb.LGBMClassifier(
-                n_estimators=100, max_depth=6, learning_rate=0.1,
-                random_state=42, n_jobs=-1, verbose=-1
-            ),
-            "X_train": X_tr_tree,
-            "X_test": X_te_tree
+        name: {
+            "model": spec["model"],
+            "X_train": X_tr_scl if spec["scaled"] else X_tr_tree,
+            "X_test": X_te_scl if spec["scaled"] else X_te_tree,
         }
+        for name, spec in specs.items()
     }
 
     results = []
@@ -219,8 +190,14 @@ def train_multiclass_model(X_tr_tree, X_te_tree, train_df, test_df):
     print(" HUẤN LUYỆN MÔ HÌNH MULTICLASS LIGHTGBM (6 LỚP HÀNH VI)")
     print("=" * 84)
 
-    train_classes = vectorize_attack_classes(train_df)
-    test_classes = vectorize_attack_classes(test_df)
+    train_classes = vectorize_attack_classes(train_df, default='Other_Malicious', log_counts=True)
+    test_classes = vectorize_attack_classes(test_df, default='Other_Malicious', log_counts=True)
+    tr_mask = (train_classes != 'Other_Malicious').values
+    te_mask = (test_classes != 'Other_Malicious').values
+    X_tr_tree = X_tr_tree[tr_mask]
+    X_te_tree = X_te_tree[te_mask]
+    train_classes = train_classes[tr_mask]
+    test_classes = test_classes[te_mask]
 
     target_encoder = LabelEncoder()
     target_encoder.fit(MULTICLASS_LABELS)
@@ -280,9 +257,9 @@ def main():
         scaler, ordinal_encoder, encoder_dict
     ) = prepare_features(train_df, test_df)
 
-    # Nhãn nhị phân
-    y_train_bin = (train_df['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
-    y_test_bin = (test_df['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
+    # Nhãn nhị phân thống nhất qua helper chung
+    y_train_bin = binary_label(train_df['label']).values
+    y_test_bin = binary_label(test_df['label']).values
 
     print(f"\n[+] Phân bố nhãn Train: Benign={np.sum(y_train_bin==0):,}, Malicious={np.sum(y_train_bin==1):,}")
     print(f"[+] Phân bố nhãn Test:  Benign={np.sum(y_test_bin==0):,}, Malicious={np.sum(y_test_bin==1):,}")
@@ -348,6 +325,13 @@ def main():
     }
     joblib.dump(multi_bundle, multi_bundle_path)
     print(f"[+] Đã đóng gói và lưu iot_nids_multiclass_bundle.joblib mới!")
+
+    # Lưu cache 5 mô hình benchmark phục vụ ROC/PR tránh retrain dư thừa (#18)
+    models_dir = os.path.join(base_dir, "models")
+    os.makedirs(models_dir, exist_ok=True)
+    cache_path = os.path.join(models_dir, "binary_benchmark_cache.joblib")
+    joblib.dump({"models": trained_models, "provenance": provenance}, cache_path)
+    print(f"[+] Đã lưu cache 5 mô hình nhị phân tại: {cache_path}")
 
     # Xóa tệp legacy iot_nids_lightgbm.joblib
     legacy_bundle = os.path.join(base_dir, "iot_nids_lightgbm.joblib")

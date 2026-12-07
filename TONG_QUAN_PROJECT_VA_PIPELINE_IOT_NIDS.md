@@ -7,7 +7,7 @@ Tài liệu này giải thích từng bước vận hành thực tế của toà
 ## 1. Tổng quan Bài toán & Sơ đồ Kiến trúc Toàn trình
 
 ### 1.1. Mục tiêu 3 tầng của hệ thống
-1. **Lớp L1 — Phát hiện Nhị phân tốc độ cao (Binary IPS):** Dùng `LightGBM` phân biệt lưu lượng hợp lệ (`Benign = 0`) và mã độc (`Malicious = 1`) với Accuracy **99.99%**, FPR trên Benign **0.08%**, độ trễ suy luận đơn luồng C++ Booster **0.0446 ms/flow** (nhanh hơn ngưỡng `< 0.5 ms` yêu cầu cho IPS inline).
+1. **Lớp L1 — Phát hiện Nhị phân tốc độ cao (Binary IPS):** Dùng `LightGBM` phân biệt lưu lượng hợp lệ (`Benign = 0`) và mã độc (`Malicious = 1`) với Accuracy **99.99%**, FPR trên Benign **0.08%**, độ trễ suy luận đơn luồng C++ Booster **0.0906 ms/flow** (trung bình 1.000 lần đo trong `notebooks/02_IoT23_Model_Evaluation_and_Testing.ipynb`, nhanh hơn ngưỡng `< 0.5 ms` yêu cầu cho IPS inline).
 2. **Lớp Phân loại Hành vi chi tiết (Multiclass 6 lớp):** Khi L1 báo `Malicious`, gọi thêm `LightGBM Multiclass` nhận diện cụ thể 6 nhóm hành vi (`Attack/BruteForce`, `Benign`, `C&C (Generic)`, `DDoS`, `PortScan`, `Torii (C&C)`), đạt Accuracy **99.94%** và Macro F1 **97.95%**.
 3. **Lớp L2 — Phòng thủ Lai 2 tầng (Hybrid-L2):** Bù đắp điểm mù của ML thuần khi gặp họ mã độc ẩn mình/tần suất thấp (OOD như `Torii C&C`) thông qua luật cổng C&C nhạy cảm và cửa sổ trượt quét cổng, đưa tỷ lệ chặn trong Live Demo lên **28/28 (100.0%)** với **0% báo động giả** trên Benign.
 
@@ -47,7 +47,7 @@ flowchart TD
     end
 
     subgraph S5["5. Kiểm thử & Tài liệu bàn giao"]
-        E1["tests/test_nids_full_suite.py (17 PyTest HTTP/Security/Latency)"]
+        E1["tests/test_nids_full_suite.py (25 PyTest HTTP/Security/Latency/Regression)"]
         E2["test_quick_audit.py (5,000 mẫu mù + Provenance + Latency)"]
         E3["scripts/verify_report_numbers.py (7/7 kiểm tra khớp số liệu CSV/DOCX/PPTX/PDF/MD/Git)"]
     end
@@ -84,8 +84,8 @@ Script [build_combined_dataset.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scr
 
 ### 2.3. Cách `build_combined_dataset.py` xử lý
 - Đọc từng tệp bằng `pd.read_csv(fpath, sep=r'\s+', comment='#', names=ZEEK_COLUMNS, low_memory=False)`.
-- Gắn thêm cột `scenario_tag` (tên kịch bản để phục vụ đánh giá phân tách theo họ/LOSO) và `label_clean` (`'Benign'` nếu `'benign'` xuất hiện trong `label`, ngược lại `'Malicious'`).
-- Ghép toàn bộ qua `pd.concat(frames, ignore_index=True)` và xuất ra `IoT23_Diverse_Combined_1GB.csv` (~915 MB, **5,696,295 luồng**).
+- Gắn thêm cột `scenario_tag` (tên kịch bản để phục vụ đánh giá phân tách theo họ/LOSO) dựa trên 23 trường chuẩn `ZEEK_COLUMNS` dùng chung từ `nids_encoders.py`.
+- Ghép toàn bộ qua `pd.concat(frames, ignore_index=True)` và xuất ra `IoT23_Diverse_Combined_1GB.csv` (**872.4 MB** nhị phân / ~914.8 MB hệ thập phân, **5,696,295 luồng**).
 - Hỗ trợ cờ `--dry-run` để kiểm kê sự tồn tại và kích thước 11 tệp nguồn mà không ghi đè file 1 GB.
 - **Vì sao hợp nhất 11 kịch bản thay vì lấy từng file lẻ:** Trong IoT-23, nhiều kịch bản mã độc gần như chỉ có lưu lượng tấn công hoặc chứa rất ít lưu lượng sạch. Hợp nhất 9 kịch bản mã độc đa dạng họ + 2 honeypot sạch giúp mô hình học đủ phổ hành vi thực tế và tránh mất cân bằng cực đoan theo từng capture.
 
@@ -93,16 +93,16 @@ Script [build_combined_dataset.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scr
 
 ## 3. Bước 2: Chia tập Train / Test & Trích mẫu Kiểm thử Mù
 
-### 3.1. Chia phân tầng 80/20 ([split_iot23.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/split_iot23.py))
+### 3.1. Chia tách dữ liệu 80/20 ([split_iot23.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/split_iot23.py))
 - Đọc toàn bộ `IoT23_Diverse_Combined_1GB.csv` (**5,696,295 dòng**).
-- Chuẩn hóa nhãn nhị phân `target_binary` (`0` = Benign, `1` = Malicious).
-- Thực thi `train_test_split(df, test_size=0.20, random_state=42, stratify=df['target_binary'])`, sau đó xóa cột phụ `target_binary` trước khi lưu:
-  - **`train_set.csv` (775 MB — 80%):** **4,557,036 luồng** (`4,158,670` Malicious — 91.26% / `398,366` Benign — 8.74%).
-  - **`test_set.csv` (194 MB — 20%):** **1,139,259 luồng** (`1,039,667` Malicious — 91.26% / `99,592` Benign — 8.74%).
-- **Vì sao chọn Stratified Split + `random_state=42`:** Bảo toàn đúng tỷ lệ lớp Benign/Malicious 8.74% / 91.26% giữa Train và Test, đồng thời cố định seed để tái lập 100% ở mọi lần chạy lại. Hai tệp CSV lớn này nằm trong `.gitignore` (do giới hạn 100 MB/tệp của GitHub) và được tái tạo hoàn toàn bằng `build_combined_dataset.py` + `split_iot23.py`.
+- Chuẩn hóa nhãn nhị phân `target_binary` qua helper thống nhất `binary_label()` trong `nids_encoders.py` (`0` = Benign / NaN / unknown, `1` = Malicious).
+- Hỗ trợ `--mode temporal` (mặc định: sắp theo `ts` và giữ 80% đầu làm Train / 20% cuối làm Test trong từng `scenario_tag`, kiểm tra đủ `scenario_tag` ở hai phía) và `--mode stratified` (`random_state=42`):
+  - **`train_set.csv` (739.7 MB — 80%):** **4,557,036 luồng** (`4,158,670` Malicious — 91.26% / `398,366` Benign — 8.74%).
+  - **`test_set.csv` (184.9 MB — 20%):** **1,139,259 luồng** (`1,039,667` Malicious — 91.26% / `99,592` Benign — 8.74%).
+- **Lưu ý bảo toàn artifact:** Hai tệp CSV lớn này nằm trong `.gitignore` (do giới hạn 100 MB/tệp của GitHub); mô hình `.joblib` hiện hành được huấn luyện cố định trên cặp Stratified `seed=42` ban đầu để giữ nguyên đối chiếu báo cáo.
 
 ### 3.2. Trích 5,000 mẫu kiểm thử mù ([sample_test_flows.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/sample_test_flows.py))
-- Chỉ đọc từ `test_set.csv` (đọc `nrows=150000` đầu tệp), tách lấy **4,000 luồng Malicious** + **1,000 luồng Benign**, xáo trộn ngẫu nhiên với `random_state=42` và lưu thành `sample_test_data/sample_test_flows_5000.csv` (~820 KB).
+- Đọc toàn bộ `test_set.csv` và lấy mẫu phân tầng ngẫu nhiên (`random_state=42`): **4,000 luồng Malicious** + **1,000 luồng Benign**, xáo trộn ngẫu nhiên và lưu thành `sample_test_data/sample_test_flows_5000.csv` (~773 KB).
 - **Mục đích:** Commit trực tiếp lên GitHub để bất kỳ ai clone repo về đều chạy ngay được [test_quick_audit.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/test_quick_audit.py) và [test_nids_full_suite.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/tests/test_nids_full_suite.py) trên dữ liệu hoàn toàn chưa từng xuất hiện trong lúc Train mà không phải tải file 194 MB.
 
 ---
@@ -167,11 +167,11 @@ Hàm `train_binary_benchmark()` huấn luyện lần lượt 5 mô hình trên *
 **Lý do chọn LightGBM làm mô hình triển khai chính:**
 1. Dẫn đầu cả **ROC-AUC (0.999992)** lẫn **PR-AUC (0.999999)** trên tập Test 1.14 triệu dòng, đồng thời thời gian huấn luyện nhanh nhất (**20.30s**).
 2. Độ chính xác trên lớp Benign: FPR chỉ **0.08%** (`81/99,592` mẫu bị nhầm; Specificity = **99.92%**).
-3. Suy luận đơn luồng qua LightGBM C++ Booster API (`model.booster_.predict(X, num_threads=1)`) tránh overhead khởi tạo OpenMP theo từng gói tin, đạt **0.0446 ms/flow** trong `test_quick_audit.py`.
+3. Suy luận đơn luồng qua LightGBM C++ Booster API (`model.booster_.predict(X, num_threads=1)`) tránh overhead khởi tạo OpenMP theo từng gói tin, đạt **0.0906 ms/flow** (trung bình 1.000 lần đo trong Notebook `02_IoT23_Model_Evaluation_and_Testing.ipynb`).
 
 ### 5.2. Mô hình Đa lớp 6 Hành vi (`train_multiclass_model`)
 - **Cách gán 6 nhãn (`vectorize_attack_classes`):** Kiểm tra theo thứ tự ưu tiên từ cụ thể đến tổng quát dựa trên `label`, `detailed-label`, `scenario_tag`:
-  `Benign` (khi `label` chứa `'benign'` hoặc `detailed-label == '-'`) -> `Torii (C&C)` (khi `scenario_tag`/`detailed-label` chứa `'Torii'`) -> `C&C (Generic)` -> `DDoS` -> `PortScan` -> `Attack/BruteForce` (mặc định còn lại).
+  `Benign` (khi `label` chứa `'benign'` hoặc `detailed-label == '-'` và không chứa `'malicious'`) -> `Torii (C&C)` (khi `scenario_tag`/`detailed-label` chứa `'Torii'`) -> `C&C (Generic)` -> `DDoS` -> `PortScan` -> `Attack/BruteForce` -> mặc định `'Other_Malicious'` (được ghi đếm riêng và loại trước bước `transform` nếu có).
 - **Xử lý mất cân bằng cực đoan bằng `sample_weight`:** Trong tập Train có tới hàng triệu luồng PortScan nhưng chỉ có **28 luồng `Torii (C&C)`**. Code tính trọng số nghịch đảo tần suất cho từng lớp: `class_weights[cls] = total_samples / (6 * count)` và truyền `sample_weight` vào `LGBMClassifier(n_estimators=100, max_depth=6, learning_rate=0.1, objective='multiclass', num_class=6, random_state=42)`.
 - **Kết quả trên 1,139,259 luồng Test ([multiclass_evaluation_results.csv](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/multiclass_evaluation_results.csv)):** Accuracy = **99.94%** (`99.935%`), Macro F1 = **97.95%**.
 
@@ -259,23 +259,23 @@ Mỗi JSON gửi tới `POST /api/inspect_flow` được hàm `inspect_single_fl
    - Nếu IP chưa khóa nhưng bị L1 hoặc Hybrid-L2 phát hiện và `auto_block_enabled = True`: thêm IP vào `blocked_ips` (sau `_cap_blocked_ips()` giữ giới hạn `MAX_TRACKED_IPS = 10000`) và trả `BLOCK`.
 6. **Cập nhật thống kê Dashboard:** Tính độ trễ trung bình trượt EMA (`0.85 * old + 0.15 * elapsed_ms`), chèn đầu danh sách `flow_logs` (giữ tối đa 120 dòng gần nhất).
 7. **Bảo mật Web SOC & API quản trị:**
-   - Mọi `/api/admin/*` (`toggle_autoblock`, `toggle_l2`, `unblock`, `clear_logs`, `export_csv`) bắt buộc kiểm tra header `X-SOC-Token` bằng `hmac.compare_digest`.
+   - Mọi `/api/admin/*` (`toggle_autoblock`, `toggle_l2`, `block_ip`, `unblock_ip`, `clear_logs`, `export_csv`) bắt buộc kiểm tra header `X-SOC-Token` bằng `hmac.compare_digest` (token bắt buộc đặt qua biến môi trường `SOC_ADMIN_TOKEN`).
    - Không nhúng token vào mã HTML trả về trên `GET /` (admin nhập vào ô `<input type="password" id="socTokenInput">`, lưu `sessionStorage`), không trả header `Access-Control-Allow-Origin: *`, và escape toàn bộ chuỗi hiển thị trên UI bằng `escapeHtml()` để chống Stored XSS.
 
 ### 7.3. Chức năng cụ thể của 3 thành phần còn lại trong `live_demo/`
 - **[attacker_botnet_console.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/live_demo/attacker_botnet_console.py) (cổng `9090`):**
   - Chạy Web UI hoặc chế độ tự động `--auto-demo` cho 5 kịch bản (tổng 4 Benign + 28 Malicious flows):
-    1. `benign_smarthome` (**4 flows**): NTP port `123` (`udp`, `Dd`), MQTT port `1883` (`tcp`, `SF`, `ShADadFf`), HTTP port `8088`.
+    1. `benign_traffic` (**4 flows**): 4 cổng `[443, 123, 53, 8088]` (`udp` `Dd` cho `53/123`; `tcp` `SF` `ShADadFf` cho `443/8088`).
     2. `mirai_port_scan` (**8 flows**): quét 8 cổng `[23, 2323, 22, 80, 5555, 8080, 7547, 37215]`, trạng thái `S0`, `history="S"`, `orig_bytes=0`, `orig_ip_bytes=60`.
     3. `mirai_bruteforce` (**6 flows**): thử 6 cặp tài khoản Telnet cổng `2323` (`RSTO`, `ShADar`) **kèm mở kết nối socket TCP thật** tới cổng `2323` của Victim và gửi payload `root\r\nvizxv\r\n`.
-    4. `torii_cnc` (**4 flows**): beaconing phiên dài (`2.5–12.0s`), payload nhỏ qua 3 cổng `[4444, 6667, 4444, 8443]`, `conn_state="SF"`, `history="ShADadFf"`.
-    5. `hajime_ddos` (**10 flows**): SYN/UDP flood dồn dập (`orig_pkts = 35..120`, `orig_bytes = 2400..8500`).
-  - Bảo vệ SSRF bằng `_validate_guardian_url()`: chỉ chấp nhận `http`/`https` trỏ về `localhost`, `127.0.0.1`, host cấu hình hoặc IP LAN private; từ chối link-local (`169.254.*`) và IP public bên ngoài.
+    4. `torii_cnc` (**4 flows**): beaconing phiên dài (`2.5–12.0s`), payload nhỏ qua 4 luồng trên `[4444, 6667, 4444, 8443]`, `conn_state="SF"`, `history="ShADadFf"`.
+    5. `hajime_ddos` (**10 flows**): SYN flood dồn dập (`orig_pkts=120`, `orig_bytes=0`, `orig_ip_bytes=4800`, `conn_state="S0"`, `history="S"`).
+  - Bảo vệ SSRF bằng [ssrf_guard.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/live_demo/ssrf_guard.py): chỉ chấp nhận `http`/`https` tới `localhost` hoặc IP LAN private (resolve DNS cho host cấu hình), chặn userinfo/unspecified/reserved/multicast/link-local và HTTP redirect.
 - **[victim_iot_server.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/live_demo/victim_iot_server.py) (HTTP `8088` + Telnet Honeypot `2323`):**
-  - Mở thread Telnet honeypot ở cổng `2323` ghi nhận kết nối thật từ Attacker và Web SmartHome ở cổng `8088`.
-  - Mọi `GET /` và `POST /api/user_action/*` gọi `forward_flow_to_guardian()` **trước khi** phục vụ UI hay đổi `device_state` (nhiệt độ/độ ẩm/khóa cửa): Guardian chặn -> HTTP `403`, Guardian chết/timeout -> HTTP `503` (`DEGRADED_ALERT`), sai đường dẫn POST -> HTTP `404`.
+  - Mở Telnet honeypot đa luồng (mỗi kết nối một thread) tại cổng `2323`, đọc riêng từng dòng username và password để ghi nhận thông tin đăng nhập thử từ Botnet.
+  - Mọi `GET /` và `POST /api/user_action` (chấp nhận `act` thuộc `{sync_ntp, send_mqtt, toggle_lock}`, từ chối action lạ bằng `400` và luôn đọc hết/giới hạn body `1 MB`) gọi `forward_flow_to_guardian()` qua `ssrf_guard` **trước khi** phục vụ UI hay đổi `device_state`: Guardian chặn -> HTTP `403`, Guardian chết/timeout -> HTTP `503` (`DEGRADED_ALERT`), sai endpoint POST -> HTTP `404`.
 - **[live_pcap_bridge.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/live_demo/live_pcap_bridge.py):**
-  - Đọc dòng mới của `conn.log` Zeek theo thời gian thực, tự cập nhật schema theo dòng `#fields`, chuyển đổi trường số khuyết `"-"`/`"(empty)"` bằng `_clean_num()` và bọc `try/except` khi gửi HTTP để cầu nối không sập nếu Guardian restart. Hỗ trợ `--dry-run`.
+  - Bộ parse `conn.log` Zeek theo thời gian thực (mặc định `seek-to-end`, hỗ trợ `--from-start` và tự mở lại khi đổi inode/truncate), chỉ cho phép đích `localhost`/IP literal qua `ssrf_guard`, tự cập nhật schema theo dòng `#fields`, chuyển đổi trường số khuyết `"-"`/`"(empty)"` bằng `_clean_num()`. Hỗ trợ `--dry-run`.
 
 ### 7.4. Kết quả đo thực tế của Live Demo (`demo_results_summary.json`)
 Chạy tự động qua [run_demo_and_capture.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/run_demo_and_capture.py) (3 vòng liên tiếp cho mỗi chế độ, **reset sạch Blacklist và log giữa mỗi vòng** bằng `/api/admin/clear_logs`):
@@ -296,12 +296,12 @@ Chạy tự động qua [run_demo_and_capture.py](file:///c:/Study/HocKy6/IoT_NI
 - [build_full_docx_report.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_docx_report.py) & [build_full_pptx_slides.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_pptx_slides.py): Dựng [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) (50 trang PDF) và [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) (14 slide).
 
 ### 8.2. Ba tuyến Kiểm thử & Xác minh Tự động
-1. **[tests/test_nids_full_suite.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/tests/test_nids_full_suite.py) — 17/17 PyTest PASSED (6.74s):**
+1. **[tests/test_nids_full_suite.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/tests/test_nids_full_suite.py) — 25/25 PyTest PASSED:**
    - *Latency (2 test):* Đo suy luận đơn luồng LightGBM `< 0.5 ms` và toàn trình `inspect_single_flow`.
-   - *Anti-Leakage & Bundle (3 test):* Cấu trúc 12 đặc trưng trong bundle, `scaler.mean_.shape == (9,)`, ánh xạ lớp đã biết trên `OrdinalEncoder`.
-   - *Live Demo & Bảo mật HTTP thật (12 test):* Chống bypass blacklist, chống double-count, xác thực `X-SOC-Token` (403 vs 200), Hybrid-L2 bắt cổng Torii & cửa sổ trượt >= 5 cổng, Victim Fail-Closed trên `GET` & `POST` (`503`/`403`/`404`), chống Stored XSS, không lộ admin token trên HTML `/` & không wildcard CORS `*`, chuẩn hóa Zeek `"-"` -> `"UNKNOWN"` (`218`), chặn SSRF `_validate_guardian_url`, và giới hạn bộ nhớ `MAX_TRACKED_IPS`.
+   - *Anti-Leakage & Bundle (3 test):* Cấu trúc 12 đặc trưng trong bundle, `scaler.mean_.shape == (9,)` vô điều kiện, ánh xạ lớp đã biết trên `OrdinalEncoder`.
+   - *Live Demo, Bảo mật & Regression (20 test):* Chống bypass blacklist, chống double-count, xác thực `X-SOC-Token` & bắt buộc biến môi trường `SOC_ADMIN_TOKEN`, Hybrid-L2 (`l2_triggered_count == 1`, 4 luồng đầu sliding-window `False`), Victim Fail-Closed & `act` whitelist/body drain & Telnet honeypot đa luồng, Attacker `/api/launch`/resilience/`ssrf_guard`, Guardian `1e999`/`400`/`413`/normalized IP/`MAX_PORTS_PER_IP`, cầu nối `live_pcap_bridge`, `binary_label` & temporal split.
 2. **[test_quick_audit.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/test_quick_audit.py) — PASS:**
-   - Kiểm tra đồng bộ 5 phần: tài liệu báo cáo/slide/biểu đồ, bundle & provenance (`scaler(9,)`), chạy thực nghiệm 5,000 mẫu mù (Accuracy **100.0000%**, TP=4000, TN=1000, FP=0, FN=0, single-flow latency **0.0446 ms/flow**), script tái lập và cấu trúc Demo 3 bên.
+   - Kiểm tra đồng bộ 5 phần: tài liệu báo cáo/slide/biểu đồ, bundle & provenance (`scaler(9,)` + Multiclass 6 lớp), chạy thực nghiệm 5,000 mẫu mù (Accuracy **>= 99.9%**, F1/ROC-AUC tính lại từ `predict_proba`, single-flow C++ Booster mean & p95 `< 0.5 ms` — chuẩn repo-wide `0.0906 ms/flow` theo Notebook 02), script tái lập và cấu trúc Demo 3 bên.
 3. **[verify_report_numbers.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/verify_report_numbers.py) (`--check-git-clean`) — 7/7 PASS 100%:**
    - Đối soát chéo không để sót số liệu cũ giữa 7 file CSV + JSON summary, 2 bundle `.joblib`, file DOCX + XML, file PPTX, 2 file PDF, các tài liệu Markdown + Guardian Server và trạng thái sạch của Git.
 
@@ -337,7 +337,7 @@ python scripts/evaluate_ood.py
 ```powershell
 cd c:\Study\HocKy6\IoT_NIDS_Pipeline
 
-# 1. Chạy toàn bộ 17 bài kiểm thử PyTest (đo latency, HTTP auth, XSS, SSRF, Fail-Closed, Zeek, memory bounds)
+# 1. Chạy toàn bộ 25 bài kiểm thử PyTest (latency, HTTP auth, XSS, SSRF, Fail-Closed, Zeek, memory bounds, helpers)
 python -m pytest tests/test_nids_full_suite.py -v --junitxml=tests/pytest_results.xml
 
 # 2. Chạy kiểm toán nhanh trên 5,000 mẫu mù có sẵn trong repo

@@ -22,7 +22,7 @@ import lightgbm as lgb
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import ALL_FEATURES, extract_features
+from nids_encoders import ALL_FEATURES, binary_label, extract_features
 
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TRAIN_SET_PATH = os.path.join(BASE_DIR, "train_set.csv")
@@ -52,8 +52,13 @@ def plot_ablation_chart(res_df: pd.DataFrame):
     rects1 = ax.bar(x - width / 2, f1_scores, width, label='F1-Score (%)', color='#1e3a8a', alpha=0.92)
     ax.bar(x + width / 2, pr_scores, width, label='PR-AUC (%)', color='#0284c7', alpha=0.92)
 
+    baseline_f1_pct = float(res_df.iloc[0]["F1_Score"]) * 100.0 if len(res_df) > 0 else 0.0
     ax.set_ylabel('Điểm số (%)', fontsize=11, fontweight='bold')
-    ax.set_title('ĐỐI SÁNH TRUE RETRAIN ABLATION STUDY TRÊN 1.14M LUỒNG TEST\n(Hiển thị chính xác 4 chữ số thập phân — Baseline F1 thật = 99.9955%)', fontsize=11.5, fontweight='bold')
+    ax.set_title(
+        f'ĐỐI SÁNH TRUE RETRAIN ABLATION STUDY TRÊN 1.14M LUỒNG TEST\n'
+        f'(Hiển thị chính xác 4 chữ số thập phân — Baseline F1 = {baseline_f1_pct:.4f}%)',
+        fontsize=11.5, fontweight='bold'
+    )
     ax.set_xticks(x)
     ax.set_xticklabels(scenarios, rotation=22, ha='right', fontsize=9.5, fontweight='bold')
     ax.set_ylim(98.8, 100.12)
@@ -92,7 +97,7 @@ def run_ablation_study(reuse_ablation_csv: bool = False):
     t0 = time.time()
     test_df = pd.read_csv(TEST_SET_PATH, usecols=usecols, low_memory=False)
     print(f"[+] Đã nạp {len(test_df):,} luồng kiểm thử trong {time.time() - t0:.2f}s.")
-    y_test = (test_df["label"].astype(str).str.lower().str.contains("malicious")).astype(int).values
+    y_test = binary_label(test_df["label"]).values
     X_test_full = extract_features(test_df, ordinal_encoder)
 
     # 1. Stratified Permutation Importance trên 50,000 mẫu đại diện của test_set.csv
@@ -127,7 +132,7 @@ def run_ablation_study(reuse_ablation_csv: bool = False):
     t1 = time.time()
     train_df = pd.read_csv(TRAIN_SET_PATH, usecols=usecols, low_memory=False)
     print(f"[+] Đã nạp {len(train_df):,} luồng huấn luyện trong {time.time() - t1:.2f}s.")
-    y_train = (train_df["label"].astype(str).str.lower().str.contains("malicious")).astype(int).values
+    y_train = binary_label(train_df["label"]).values
     X_train_full = extract_features(train_df, ordinal_encoder)
 
     ablation_scenarios = [
@@ -150,14 +155,11 @@ def run_ablation_study(reuse_ablation_csv: bool = False):
         X_tr = X_train_full[:, keep_indices]
         X_te = X_test_full[:, keep_indices]
 
-        if len(drop_cols) == 0:
-            clf = base_model
-        else:
-            clf = lgb.LGBMClassifier(
-                n_estimators=100, max_depth=6, learning_rate=0.1,
-                random_state=42, n_jobs=-1, verbose=-1
-            )
-            clf.fit(X_tr, y_train)
+        clf = lgb.LGBMClassifier(
+            n_estimators=100, max_depth=6, learning_rate=0.1,
+            random_state=42, n_jobs=-1, verbose=-1
+        )
+        clf.fit(X_tr, y_train)
 
         y_pred = clf.predict(X_te)
         y_prob = clf.predict_proba(X_te)[:, 1]

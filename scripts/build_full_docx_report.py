@@ -12,7 +12,7 @@ Giảng viên hướng dẫn: ThS. Nguyễn Thế Xuân Ly
 """
 
 import os
-import shutil
+import argparse
 from docx import Document
 from docx.shared import Inches, Pt, Cm, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -25,7 +25,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
 SLIDE_FIG_DIR = os.path.join(BASE_DIR, "figures_slide")
 OUT_DOCX_1 = os.path.join(BASE_DIR, "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx")
-OUT_DOCX_2 = r"c:\Study\HocKy6\Pentest\Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx"
+OUT_PDF = os.path.join(BASE_DIR, "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf")
 
 
 def set_run_font(run, name="Times New Roman", size_pt=13, bold=None, italic=None, color_rgb=None):
@@ -615,7 +615,7 @@ def build_complete_word_report():
     add_heading_custom(doc, "DANH MỤC BẢNG BIỂU", level=1)
     tbl_list = [
         ("Bảng 1.1", "Đối sánh đặc điểm kỹ thuật và dấu hiệu mạng của 3 họ Botnet: Mirai, Hajime, Torii"),
-        ("Bảng 2.1", "Mô tả 21 trường dữ liệu nguyên bản trong Zeek Conn-Log (Stratosphere IoT-23)"),
+        ("Bảng 2.1", "Mô tả 23 trường dữ liệu nguyên bản trong Zeek Conn-Log (Stratosphere IoT-23)"),
         ("Bảng 2.2", "Thống kê phân bố nhãn sau chia tách phân tầng Stratified 80/20 (5.696.295 dòng)"),
         ("Bảng 2.3", "Kết quả đối sánh định lượng 5 thuật toán Machine Learning trên Full Test Set (1.139.259 dòng)"),
         ("Bảng 2.4", "Báo cáo phân loại chi tiết của LightGBM trên 1.139.259 luồng Test độc lập"),
@@ -843,7 +843,7 @@ def build_complete_word_report():
         "Bài toán cốt lõi là xây dựng bộ phân loại f(x_i) -> y_i thuộc {0: Benign, 1: Malicious} trên các vector đặc trưng luồng mạng "
         "thu thập từ Stratosphere IoT-23 Malware Dataset (CTU Prague, 2020), đồng thời mở rộng đánh giá sang bài toán phân loại đa lớp "
         "(6 lớp hành vi: Benign, PortScan, DDoS, C&C Generic, Attack/BruteForce, Torii C&C). "
-        "Tập dữ liệu hợp nhất thực nghiệm trong dự án gồm tổng cộng 5.696.295 bản ghi Zeek conn.log (tệp IoT23_Diverse_Combined_1GB.csv, ~872 MB)."
+        "Tập dữ liệu hợp nhất thực nghiệm trong dự án gồm tổng cộng 5.696.295 bản ghi Zeek conn.log (tệp IoT23_Diverse_Combined_1GB.csv, 872,4 MB)."
     )
 
     add_figure_with_caption(
@@ -874,13 +874,15 @@ def build_complete_word_report():
         ("18", "orig_ip_bytes", "Integer", "Tổng byte IP (kèm header) từ nguồn", "Giữ lại — Đặc trưng số học (Top 3 SHAP: 0,4972)"),
         ("19", "resp_pkts", "Integer", "Số gói tin phản hồi từ đích", "Giữ lại — Đặc trưng số học"),
         ("20", "resp_ip_bytes", "Integer", "Tổng byte IP phản hồi từ đích", "Giữ lại — Đặc trưng số học"),
-        ("21", "label / detailed-label", "Target", "Nhãn gốc Benign / Malicious và nhãn chi tiết", "Biến mục tiêu y (Target Variable)"),
+        ("21", "tunnel_parents", "Set[String]", "UID của phiên đóng gói đường hầm (nếu có)", "Loại bỏ (không dùng làm đặc trưng hành vi)"),
+        ("22", "label", "Target", "Nhãn gốc Benign / Malicious", "Biến mục tiêu y nhị phân (0 / 1)"),
+        ("23", "detailed-label", "Target", "Nhãn chi tiết họ mã độc / hành vi", "Biến mục tiêu y đa lớp (6 lớp)"),
     ]
     add_styled_table(
         doc,
         ["TT", "Tên trường", "Kiểu", "Ý nghĩa trong Zeek Conn-Log", "Quyết định xử lý trong Pipeline ML"],
         iot23_features_rows,
-        caption_text="Bảng 2.1: Mô tả 21 trường dữ liệu nguyên bản trong Zeek Conn-Log (Stratosphere IoT-23)",
+        caption_text="Bảng 2.1: Mô tả 23 trường dữ liệu nguyên bản trong Zeek Conn-Log (Stratosphere IoT-23)",
         col_widths=[1.0, 2.6, 2.0, 5.2, 5.2],
         center_cols={0},
     )
@@ -1000,7 +1002,7 @@ def build_complete_word_report():
         "(20,30 giây trên 4,55 triệu dòng — nhanh gấp 2,76 lần Decision Tree 55,93 giây, 3,48 lần Random Forest 70,61 giây, 1,36 lần XGBoost 27,58 giây và 3,84 lần Logistic Regression 77,98 giây), "
         "đồng thời đạt F1-Score 99,9955% (tương đương Decision Tree 99,9959%) nhưng sử dụng cơ chế ensemble 100 cây boosting chống quá khớp tốt hơn cây đơn lẻ. "
         "Ở chế độ suy luận batch trên toàn bộ 1.139.259 luồng của test_set.csv, LightGBM chỉ mất 1,525 giây (tương đương ~0,00134 ms/luồng, ~747.000 luồng/giây); "
-        "còn khi suy luận đơn luồng theo thời gian thực bằng LightGBM C++ Booster API (num_threads=1) trong hệ thống Gateway, độ trễ đo được đạt 0,1232 ms/luồng."
+        "còn khi suy luận đơn luồng theo thời gian thực bằng LightGBM C++ Booster API (num_threads=1) trên hệ thống Gateway, độ trễ chuẩn đo được đạt 0,0906 ms/luồng (trung bình 1.000 lần — nguồn: Notebook 02)."
     )
 
     test_report_rows = [
@@ -1328,9 +1330,9 @@ def build_complete_word_report():
     live_test_rows = [
         ("0", "Benign SmartHome Traffic", "443, 123, 53, 8088 (SF)", "0/4\n(0,0% FP)", "0/4\n(0,0% FP)", "0/4\n(0,0% FP)", "100% ALLOW hợp lệ ở cả 3 lớp"),
         ("1", "Mirai Port Scan (S0)", "23, 2323, 22, 80, 5555, 8080, 7547, 37215", "4/8\n(50,0%)", "8/8\n(100,0%)", "8/8\n(100,0%)", "ML bắt 4/8 cổng; gate IP-Blacklist re-block 4 luồng sau"),
-        ("2", "Credential Brute-Force", "2323 x 6 (S0 / REJ)", "6/6\n(100,0%)", "6/6\n(100,0%)", "6/6\n(100,0%)", "ML chặn 6/6 + tự động đưa IP vào Blacklist"),
+        ("2", "Credential Brute-Force", "2323 x 6 (RSTO / ShADar)", "6/6\n(100,0%)", "6/6\n(100,0%)", "6/6\n(100,0%)", "ML chặn 6/6 + tự động đưa IP vào Blacklist"),
         ("3", "Torii C&C Reverse Shell", "4444 (x2), 6667, 8443 (SF, ShADadFf)", "1/4\n(25,0%)", "3/4\n(75,0%)", "4/4\n(100,0%)", "ML bắt cổng 6667; gate re-block 2 luồng sau; L2 chặn nốt 4444 đầu"),
-        ("4", "Hajime DDoS SYN Flood", "80 x 10 (S0, orig_ip_bytes=40)", "10/10\n(100,0%)", "10/10\n(100,0%)", "10/10\n(100,0%)", "ML chặn 10/10 + Multiclass phân loại DDoS"),
+        ("4", "Hajime DDoS SYN Flood", "80 x 10 (S0, orig_ip_bytes=4800)", "10/10\n(100,0%)", "10/10\n(100,0%)", "10/10\n(100,0%)", "ML chặn 10/10 + Multiclass phân loại DDoS"),
         ("TỔNG", "Tổng hợp 28 luồng tấn công", "5 kịch bản (3 lượt reset sạch)", "21/28\n(75,0%)", "27/28\n(96,4%)", "28/28\n(100,0%)", "0/4 FP; ML+BL: 21 ML + 6 re-block; Hybrid-L2: 21 ML + 1 L2 + 6 re-block"),
     ]
     add_styled_table(
@@ -1347,7 +1349,7 @@ def build_complete_word_report():
         "Đánh giá hiệu năng thực chiến: Bảng 3.2 tách bạch rõ ML Trực tiếp (LightGBM) đạt 21/28 (75,0%: 4/8 Mirai Scan, 6/6 Brute-Force, 1/4 Torii cổng 6667, 10/10 Hajime). "
         "Chế độ ML + IP-Blacklist (không L2) đạt 27/28 (96,4%: 21 ML + 6 gate re-block trên IP đã khóa gồm 4 cổng Mirai Scan sau & 2 luồng Torii sau cổng 4444/8443), vẫn lọt luồng Torii 4444 đầu tiên. "
         "Khi bật Hybrid-L2, tầng L2 chặn nốt luồng Torii 4444 đầu tiên (21 ML + 1 L2-only + 6 gate re-block), đạt 28/28 (100,0%) với 0/4 FP (0,0%). "
-        "Guardian AI EMA đạt 0,56–0,63 ms (dao động 0,33–0,63 ms qua các vòng); HTTP E2E /api/inspect_flow đạt mean 9,72 ms (P95 = 26,67 ms). "
+        "Guardian AI EMA đạt 0,56–0,63 ms qua các vòng đo; HTTP E2E /api/inspect_flow đạt mean 9,72 ms (P95 = 26,67 ms). "
         "Minh bạch khoa học: mức tăng hệ thống 24/28 -> 27/28 khi không retrain xuất phát từ việc chuẩn hóa kịch bản Torii sang hành vi thực tế (SF, ShADadFf, phiên dài) thay cấu hình S0/1-gói mâu thuẫn trước đó — không phải ML tự mạnh lên; năng lực OOD thật trên Torii vẫn là 11/30 (Deployed Bundle trùng lặp) và 0/30 (Strict OOD)."
     )
     add_figure_with_caption(doc, "demo_scenarios.png", "Hình 3.4: Đối sánh 3 lớp phòng thủ (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2) qua 3 lượt reset sạch trên Demo 3 bên", width_inches=4.9, folder=SLIDE_FIG_DIR)
@@ -1368,7 +1370,7 @@ def build_complete_word_report():
 
     add_heading_custom(doc, "1. Kết quả đạt được", level=2)
     add_bullet_para(doc, "Xử lý dữ liệu lớn chuẩn mực Anti-Leakage (Option A): ", "Hoàn thành tái lập (scripts/build_combined_dataset.py) và chia tách phân tầng Stratified 80/20 trên 5.696.295 bản ghi Zeek Conn-Log của Stratosphere IoT-23 (4.557.036 Train / 1.139.259 Test), chỉ fit OrdinalEncoder(unknown_value=-1) và StandardScaler (shape (9,)) trên tập Train.")
-    add_bullet_para(doc, "Đối sánh và kiểm định đa chiều: ", "Đánh giá công bằng 5 thuật toán trên toàn bộ 1.139.259 dòng Test, lựa chọn LightGBM với Accuracy 99,99%, F1-Score 99,9955%, ROC-AUC 0,999992, PR-AUC 0,999999, FPR = 0,08% (TN=99.511, FP=81, FN=13, TP=1.039.654), thời gian huấn luyện nhanh nhất 20,30s, batch 0,00134 ms/luồng và đơn luồng C++ Booster 0,1232 ms/luồng; đồng thời hoàn tất Native TreeSHAP, Multiclass 6 lớp (Macro F1 = 97,95%), True Retrain Ablation, Permutation Importance và 4-Scenario LOSO OOD.")
+    add_bullet_para(doc, "Đối sánh và kiểm định đa chiều: ", "Đánh giá công bằng 5 thuật toán trên toàn bộ 1.139.259 dòng Test, lựa chọn LightGBM với Accuracy 99,99%, F1-Score 99,9955%, ROC-AUC 0,999992, PR-AUC 0,999999, FPR = 0,08% (TN=99.511, FP=81, FN=13, TP=1.039.654), thời gian huấn luyện nhanh nhất 20,30s, batch 0,00134 ms/luồng và đơn luồng C++ Booster 0,0906 ms/luồng (trung bình 1.000 lần — Notebook 02); đồng thời hoàn tất Native TreeSHAP, Multiclass 6 lớp (Macro F1 = 97,95%), True Retrain Ablation, Permutation Importance và 4-Scenario LOSO OOD.")
     add_bullet_para(doc, "Hệ thống mô phỏng 3 bên bảo mật & thực chiến: ", "Xây dựng hoàn chỉnh 3 phân hệ trên ThreadingHTTPServer (Red Team :9090, Admin SOC :5000, Victim IoT :8088/:2323 với Fail-Closed 403/503), tích hợp trực tiếp LightGBM Binary + Multiclass 6 lớp, Hybrid-L2 (nâng mức chặn từ 21/28 = 75,0% ML trực tiếp và 27/28 = 96,4% ML + IP-Blacklist lên 28/28 = 100%, 0% FP, AI EMA 0,56–0,63 ms, HTTP E2E mean 9,72 ms / P95 26,67 ms), xác thực X-SOC-Token, escapeHtml() chống XSS và cầu nối live_demo/live_pcap_bridge.py.")
 
     add_heading_custom(doc, "2. Hạn chế của đề tài", level=2)
@@ -1409,16 +1411,38 @@ def build_complete_word_report():
         p_ref.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         p_ref.paragraph_format.left_indent = Cm(0.8)
         p_ref.paragraph_format.first_line_indent = Cm(-0.8)
-        p_ref.paragraph_format.line_spacing = 1.3
-        p_ref.paragraph_format.space_after = Pt(5)
+        p_ref.paragraph_format.line_spacing = 1.15
+        p_ref.paragraph_format.space_after = Pt(2.5)
         r = p_ref.add_run(ref)
-        set_run_font(r, size_pt=12.5)
+        set_run_font(r, size_pt=12.0)
 
     doc.save(OUT_DOCX_1)
-    os.makedirs(os.path.dirname(OUT_DOCX_2), exist_ok=True)
-    shutil.copy2(OUT_DOCX_1, OUT_DOCX_2)
-    print(f"[+] Đã xuất báo cáo DOCX thành công tại:\n    1) {OUT_DOCX_1}\n    2) {OUT_DOCX_2}")
+    print(f"[+] Đã xuất báo cáo DOCX thành công tại: {OUT_DOCX_1}")
+
+
+def export_docx_to_pdf(docx_path: str = OUT_DOCX_1, pdf_path: str = OUT_PDF):
+    import win32com.client
+    word = win32com.client.DispatchEx("Word.Application")
+    word.Visible = False
+    try:
+        doc = word.Documents.Open(os.path.abspath(docx_path))
+        doc.Fields.Update()
+        for toc in doc.TablesOfContents:
+            toc.Update()
+        doc.SaveAs(os.path.abspath(pdf_path), FileFormat=17)
+        doc.Close(False)
+    finally:
+        try:
+            word.Quit()
+        except Exception:
+            pass
+    print(f"[+] Đã xuất báo cáo PDF thành công tại: {pdf_path}")
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Build Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx (+ optional PDF export)")
+    parser.add_argument("--export-pdf", action="store_true", help="Export DOCX to PDF via Microsoft Word COM")
+    args = parser.parse_args()
     build_complete_word_report()
+    if args.export_pdf:
+        export_docx_to_pdf()

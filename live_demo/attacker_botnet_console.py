@@ -13,12 +13,17 @@ import json
 import socket
 import random
 import argparse
-import ipaddress
 import urllib.request
-from urllib.parse import urlparse
 import threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from datetime import datetime
+
+try:
+    from live_demo.ssrf_guard import safe_urlopen, validate_target_url
+except ImportError:
+    from ssrf_guard import safe_urlopen, validate_target_url
+
+MAX_BODY_BYTES = 1_048_576
 
 GUARDIAN_URL = os.environ.get("GUARDIAN_URL", "http://127.0.0.1:5000")
 VICTIM_HOST = os.environ.get("VICTIM_HOST", "127.0.0.1")
@@ -30,25 +35,13 @@ attack_history = []
 
 
 def _validate_guardian_url(url: str) -> str:
-    """Chỉ cho phép http/https tới localhost, host đã cấu hình, hoặc IP private/loopback LAN (chống SSRF)."""
-    parsed = urlparse((url or "").strip())
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise ValueError("Invalid guardian_url scheme or host")
-    host = parsed.hostname.lower()
-    default_host = (urlparse(GUARDIAN_URL).hostname or "").lower()
-    if host not in ("localhost", "127.0.0.1", default_host):
-        try:
-            ip = ipaddress.ip_address(host)
-        except ValueError as exc:
-            raise ValueError(f"Disallowed guardian host: {host}") from exc
-        if ip.is_link_local or not (ip.is_loopback or ip.is_private):
-            raise ValueError(f"Disallowed non-LAN guardian IP: {host}")
-    return url.strip().rstrip("/")
+    """Chỉ cho phép http/https tới localhost/private LAN đã resolve DNS sạch (chống SSRF & redirect)."""
+    return validate_target_url(url, default_url=GUARDIAN_URL)
 
 
 def send_flow_to_target(flow_payload, target_guardian_url=None):
     """Bắn gói tin thực tế tới cổng thiết bị IoT (nếu có) và gửi luồng qua Trạm gác AI NIDS."""
-    base = (target_guardian_url or GUARDIAN_URL).rstrip("/")
+    base = _validate_guardian_url(target_guardian_url or GUARDIAN_URL)
     if base.endswith("/api/inspect_flow"):
         url = base
     else:
@@ -71,13 +64,35 @@ def send_flow_to_target(flow_payload, target_guardian_url=None):
         headers={"Content-Type": "application/json"},
         method="POST"
     )
-    with urllib.request.urlopen(req, timeout=3) as resp:
+    with safe_urlopen(req, timeout=3, default_url=GUARDIAN_URL) as resp:
         res = json.loads(resp.read().decode("utf-8"))
         with attack_history_lock:
             attack_history.insert(0, res)
             if len(attack_history) > 60:
                 attack_history.pop()
         return res
+
+
+def _safe_send_flow(flow, guardian_url):
+    try:
+        return send_flow_to_target(flow, guardian_url)
+    except Exception as exc:
+        err_entry = {
+            "time": datetime.now().strftime("%H:%M:%S"),
+            "src_ip": str(flow.get("src_ip", "")).split()[0],
+            "dst_port": flow.get("id.resp_p", 0),
+            "conn_state": flow.get("conn_state", "-"),
+            "prediction": "ERROR",
+            "behavior": "SEND_FAILED",
+            "confidence": "0.0%",
+            "action": "ERROR",
+            "error": str(exc),
+        }
+        with attack_history_lock:
+            attack_history.insert(0, err_entry)
+            if len(attack_history) > 60:
+                attack_history.pop()
+        return err_entry
 
 
 def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", guardian_url=None):
@@ -103,7 +118,7 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
                 "conn_state": "S0",
                 "history": "S"
             }
-            results.append(send_flow_to_target(flow, guardian_url))
+            results.append(_safe_send_flow(flow, guardian_url))
             time.sleep(0.08)
 
     elif scenario_name == "mirai_bruteforce":
@@ -126,7 +141,7 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
                 "conn_state": "RSTO",
                 "history": "ShADar"
             }
-            results.append(send_flow_to_target(flow, guardian_url))
+            results.append(_safe_send_flow(flow, guardian_url))
             time.sleep(0.08)
 
     elif scenario_name == "torii_cnc":
@@ -152,7 +167,7 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
                 "conn_state": "SF",
                 "history": "ShADadFf"
             }
-            results.append(send_flow_to_target(flow, guardian_url))
+            results.append(_safe_send_flow(flow, guardian_url))
             time.sleep(0.08)
 
     elif scenario_name == "hajime_ddos":
@@ -174,7 +189,7 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
                 "conn_state": "S0",
                 "history": "S"
             }
-            results.append(send_flow_to_target(flow, guardian_url))
+            results.append(_safe_send_flow(flow, guardian_url))
             time.sleep(0.05)
 
     elif scenario_name == "benign_traffic":
@@ -196,7 +211,7 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
                 "conn_state": "SF",
                 "history": "ShADadFf" if p not in [53, 123] else "Dd"
             }
-            results.append(send_flow_to_target(flow, guardian_url))
+            results.append(_safe_send_flow(flow, guardian_url))
             time.sleep(0.08)
 
     return results
@@ -335,7 +350,18 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
         if self.path != "/api/launch":
             self._send_json({"error": "Endpoint not found"}, status=404)
             return
-        length = int(self.headers.get("Content-Length", 0))
+        length_hdr = self.headers.get("Content-Length", "0")
+        try:
+            length = int(length_hdr)
+        except (ValueError, TypeError):
+            self._send_json({"status": "error", "message": "Invalid Content-Length", "results": []}, status=400)
+            return
+        if length < 0:
+            self._send_json({"status": "error", "message": "Negative Content-Length", "results": []}, status=400)
+            return
+        if length > MAX_BODY_BYTES:
+            self._send_json({"status": "error", "message": "Payload Too Large", "results": []}, status=413)
+            return
         try:
             body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
         except Exception:
@@ -374,7 +400,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     ATTACKER_PORT = args.port
-    GUARDIAN_URL = args.guardian_url.rstrip("/")
+    GUARDIAN_URL = _validate_guardian_url(args.guardian_url)
     VICTIM_HOST = args.victim_ip
     VICTIM_TELNET_PORT = args.victim_telnet_port
 

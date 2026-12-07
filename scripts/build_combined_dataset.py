@@ -5,17 +5,14 @@ Hỗ trợ --dry-run để kiểm chứng cấu trúc đầu vào mà không ghi
 """
 
 import os
+import sys
 import argparse
 import pandas as pd
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ZEEK_COLUMNS = [
-    'ts', 'uid', 'id.orig_h', 'id.orig_p', 'id.resp_h', 'id.resp_p',
-    'proto', 'service', 'duration', 'orig_bytes', 'resp_bytes',
-    'conn_state', 'local_orig', 'local_resp', 'missed_bytes',
-    'history', 'orig_pkts', 'orig_ip_bytes', 'resp_pkts',
-    'resp_ip_bytes', 'tunnel_parents', 'label', 'detailed-label'
-]
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from nids_encoders import ZEEK_COLUMNS
 
 SCENARIO_FILES = [
     ("Capture-48-1_Mirai.labeled", "Mirai-48"),
@@ -25,7 +22,6 @@ SCENARIO_FILES = [
     ("Capture-20-1_Torii.labeled", "Torii-1"),
     ("Capture-21-1_Torii.labeled", "Torii-2"),
     ("Capture-8-1_Hakai.labeled", "Hakai"),
-    ("CTU-IoT-Malware-Capture-34-1_conn.log.labeled", "Mirai-Var"),
     ("Capture-34-1_conn.log.labeled", "Mirai-Var"),
     ("Capture-42-1_C&C.labeled", "C&C/FileDownload"),
     ("Honeypot-4-1_conn.log.labeled", "Benign-Pure1"),
@@ -50,7 +46,6 @@ def build_combined_dataset(output_path: str, dry_run: bool = False):
         if not dry_run:
             df = pd.read_csv(fpath, sep=r'\s+', comment='#', names=ZEEK_COLUMNS, low_memory=False)
             df['scenario_tag'] = tag
-            df['label_clean'] = df['label'].astype(str).apply(lambda x: 'Benign' if 'benign' in x.lower() else 'Malicious')
             frames.append(df)
 
     if dry_run:

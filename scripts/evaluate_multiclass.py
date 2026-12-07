@@ -29,7 +29,7 @@ from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import ALL_FEATURES, extract_features
+from nids_encoders import ALL_FEATURES, binary_label, extract_features
 from train_pipeline import MULTICLASS_LABELS, vectorize_attack_classes
 
 BINARY_BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
@@ -56,12 +56,16 @@ def run_multiclass_evaluation():
     multi_model = multi_bundle["model"]
     target_encoder = multi_bundle["target_encoder"]
 
+    use_cols = list(dict.fromkeys(ALL_FEATURES + ['label', 'detailed-label', 'scenario_tag']))
     print(f"[*] Nạp tập kiểm thử từ: {TEST_SET_PATH}...")
     t0 = time.time()
-    test_df = pd.read_csv(TEST_SET_PATH, low_memory=False)
+    test_df = pd.read_csv(TEST_SET_PATH, usecols=lambda c: c in set(use_cols), low_memory=False)
     print(f"[+] Đã nạp {len(test_df):,} luồng kiểm thử trong {time.time() - t0:.2f}s.")
 
-    test_df['attack_class'] = vectorize_attack_classes(test_df)
+    test_df['attack_class'] = vectorize_attack_classes(test_df, default='Other_Malicious', log_counts=True)
+    default_cnt = int((test_df['attack_class'] == 'Other_Malicious').sum())
+    if default_cnt > 0:
+        print(f"[!] Loại {default_cnt:,} dòng rơi vào bucket Other_Malicious trước bước transform/đánh giá đa lớp.")
     X_test_tree = extract_features(test_df, ordinal_encoder)
 
     # =========================================================================
@@ -105,15 +109,18 @@ def run_multiclass_evaluation():
 
     print("-" * 80)
 
-    # Đánh giá theo từng kịch bản (Scenario Tag)
+    # Đánh giá theo từng kịch bản (Scenario Tag) - tách riêng Malicious Recall & Benign TNR
     print("\n[+] ĐÁNH GIÁ THEO KỊCH BẢN THỰC THI (SCENARIO TAG):")
     for tag_name, grp in test_df.groupby('scenario_tag'):
-        is_mal = grp['label'].astype(str).str.lower().str.contains('malicious')
+        is_mal = binary_label(grp['label']).values.astype(bool)
+        is_ben = ~is_mal
         total_mal = int(np.sum(is_mal))
+        total_ben = int(np.sum(is_ben))
         if total_mal > 0:
-            correct_mal = int(np.sum(is_mal & (grp['pred_binary'] == 1)))
+            correct_mal = int(np.sum(is_mal & (grp['pred_binary'].values == 1)))
             r_mal = correct_mal / total_mal * 100.0
-            print(f"  - {tag_name:<22}: Phát hiện {correct_mal:>8,} / {total_mal:>8,} ({r_mal:>6.2f}%)")
+            warn = " [CANH BAO: MAU NHO <100]" if total_mal < 100 else ""
+            print(f"  - {tag_name:<22}: Malicious {correct_mal:>8,} / {total_mal:>8,} ({r_mal:>6.2f}%){warn}")
             results_rows.append({
                 "Evaluation_Section": "Binary_Model_Per_Scenario",
                 "Class_or_Scenario": tag_name,
@@ -125,14 +132,16 @@ def run_multiclass_evaluation():
                 "Recall": correct_mal / total_mal,
                 "F1_Score": None
             })
-        else:
-            correct_ben = int(np.sum(grp['pred_binary'] == 0))
-            r_ben = correct_ben / len(grp) * 100.0
-            print(f"  - {tag_name:<22}: Nhận diện sạch {correct_ben:>8,} / {len(grp):>8,} ({r_ben:>6.2f}%)")
+        if total_ben > 0:
+            correct_ben = int(np.sum(is_ben & (grp['pred_binary'].values == 0)))
+            r_ben = correct_ben / total_ben * 100.0
+            warn = " [CANH BAO: MAU NHO <100]" if total_ben < 100 else ""
+            sec_name = "Binary_Model_Per_Scenario" if total_mal == 0 else "Binary_Model_Per_Scenario_Benign"
+            print(f"  - {tag_name:<22}: Benign TNR {correct_ben:>7,} / {total_ben:>8,} ({r_ben:>6.2f}%){warn}")
             results_rows.append({
-                "Evaluation_Section": "Binary_Model_Per_Scenario",
+                "Evaluation_Section": sec_name,
                 "Class_or_Scenario": tag_name,
-                "Total_Samples": len(grp),
+                "Total_Samples": total_ben,
                 "Correct_Predictions": correct_ben,
                 "Metric_Type": "Specificity (TNR)",
                 "Rate_Percent": r_ben,
@@ -145,8 +154,9 @@ def run_multiclass_evaluation():
     # PHẦN 2: ĐÁNH GIÁ MULTICLASS MODEL (6 LỚP HÀNH VI)
     # =========================================================================
     print("\n[BƯỚC 2/2] ĐÁNH GIÁ MÔ HÌNH PHÂN LOẠI ĐA LỚP MULTICLASS LIGHTGBM (6 LỚP):")
-    y_test_multi_true = target_encoder.transform(test_df['attack_class'])
-    y_test_multi_pred = multi_model.predict(X_test_tree)
+    valid_mask = (test_df['attack_class'] != 'Other_Malicious').values
+    y_test_multi_true = target_encoder.transform(test_df.loc[valid_mask, 'attack_class'])
+    y_test_multi_pred = multi_model.predict(X_test_tree[valid_mask])
 
     class_names = list(target_encoder.classes_)
     prec, rec, f1, sup = precision_recall_fscore_support(y_test_multi_true, y_test_multi_pred, labels=range(len(class_names)), zero_division=0)
@@ -156,7 +166,8 @@ def run_multiclass_evaluation():
     print("-" * 80)
 
     for i, cname in enumerate(class_names):
-        print(f"{cname:<25} | {prec[i]*100:>10.2f}% | {rec[i]*100:>10.2f}% | {f1[i]*100:>10.2f}% | {sup[i]:>10,}")
+        warn = " [CANH BAO: MAU NHO <100]" if sup[i] < 100 else ""
+        print(f"{cname:<25} | {prec[i]*100:>10.2f}% | {rec[i]*100:>10.2f}% | {f1[i]*100:>10.2f}% | {sup[i]:>10,}{warn}")
         results_rows.append({
             "Evaluation_Section": "Multiclass_Classifier_6_Classes",
             "Class_or_Scenario": cname,

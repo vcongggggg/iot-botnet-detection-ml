@@ -45,3 +45,6 @@ scratch/
 scratch_*.py
 *.log
 
+# Large model caches
+models/
+

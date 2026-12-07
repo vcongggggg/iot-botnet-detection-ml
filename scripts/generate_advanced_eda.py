@@ -27,6 +27,7 @@ from sklearn.model_selection import train_test_split
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
+from nids_encoders import binary_label, extract_features
 TRAIN_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
@@ -280,23 +281,13 @@ def generate_fig22(train_df: pd.DataFrame):
     categorical_cols = bundle["categorical_cols"]
     ordinal_encoder = bundle["ordinal_encoder"]
 
-    y_all = (train_df['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
+    y_all = binary_label(train_df['label']).values
     _, val_df, _, y_val = train_test_split(
         train_df[features + ['label']], y_all,
         test_size=min(100000, len(train_df)), random_state=42, stratify=y_all
     )
 
-    num_raw = np.zeros((len(val_df), len(numeric_cols)), dtype=np.float32)
-    for i, col in enumerate(numeric_cols):
-        s = val_df[col].replace('-', 0).replace('(empty)', 0)
-        num_raw[:, i] = pd.to_numeric(s, errors='coerce').fillna(0.0).values.astype(np.float32)
-
-    cat_df = pd.DataFrame(index=val_df.index)
-    for col in categorical_cols:
-        cat_df[col] = val_df[col].replace('-', 'UNKNOWN').replace('(empty)', 'UNKNOWN').astype(str)
-    cat_enc = ordinal_encoder.transform(cat_df[categorical_cols]).astype(np.float32)
-
-    X_arr = np.hstack([num_raw, cat_enc]).astype(np.float32)
+    X_arr = extract_features(val_df, ordinal_encoder)
     y_probs = booster.predict(X_arr, num_threads=1)
 
     # Bao phủ cả vùng nhạy cao < 0.047 (0.01..0.04) lẫn 0.05..0.95 (không hardcode 0.35)

@@ -15,7 +15,7 @@ Hệ sinh thái Internet vạn vật (IoT) bùng nổ với hàng tỷ thiết b
 Đề tài này xây dựng giải pháp phòng vệ mạng cấp độ cổng biên (**AI NIDS/IPS**):
 1. **Huấn luyện & Đánh giá trên 100% dữ liệu lớn (Big Data ML):** Xử lý toàn bộ **5.696.295 bản ghi** luồng mạng Zeek Conn-Log của bộ dữ liệu quốc tế **Stratosphere IoT-23** (Đại học Kỹ thuật Séc - CTU), có script tái lập từ raw `.labeled` logs (`scripts/build_combined_dataset.py`).
 2. **Quy trình chuẩn chống Data Leakage:** Áp dụng chia tách phân tầng **Stratified Train-Test Split 80/20** (`4.557.036` dòng Train / `1.139.259` dòng Test độc lập). `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` và `StandardScaler` (`scaler.mean_.shape == (9,)`) **chỉ được `fit` trên tập Train** và `transform` sang tập Test.
-3. **Thực nghiệm đối sánh 5 thuật toán Machine Learning + Đa lớp 6 hành vi:** Logistic Regression, Decision Tree, Random Forest, XGBoost và **LightGBM** (đạt **Accuracy 99.99%**, **F1-Score 99.9955%**, **ROC-AUC 0.999992**, **PR-AUC 0.999999**, độ trễ batch ~`0.00134 ms/flow`, đơn luồng C++ Booster `0.1232 ms/flow`), kèm mô hình **Multiclass LightGBM (6 lớp)** đạt Macro F1 `97.95%` và Overall Accuracy `99.94%`.
+3. **Thực nghiệm đối sánh 5 thuật toán Machine Learning + Đa lớp 6 hành vi:** Logistic Regression, Decision Tree, Random Forest, XGBoost và **LightGBM** (đạt **Accuracy 99.99%**, **F1-Score 99.9955%**, **ROC-AUC 0.999992**, **PR-AUC 0.999999**, độ trễ batch ~`0.00134 ms/flow`, đơn luồng C++ Booster `0.0906 ms/flow` — trung bình 1.000 lần đo trong Notebook `02_IoT23_Model_Evaluation_and_Testing.ipynb`), kèm mô hình **Multiclass LightGBM (6 lớp)** đạt Macro F1 `97.95%` và Overall Accuracy `99.94%`.
 4. **Đánh giá Khoa học Nâng cao (Explainability, True Retrain Ablation & Clean LOSO OOD):** Giải thích bằng **Native TreeSHAP** (10k stratified), **Stratified 50k Permutation Importance**, **True Retrain Ablation** và **Clean 4-Scenario LOSO OOD** (`ood_evaluation_results.csv`).
 5. **Hệ thống Giả lập Tấn công - Phòng thủ 3 Bên Thời gian thực (Live 3-Tier Testbed + Hybrid-L2):**
    - **Bên 1: Kẻ tấn công (Red Team Botnet Console - Cổng 9090):** Phát động 5 kịch bản (Benign SmartHome, Mirai Port Scan, Telnet Brute-Force, Torii C&C, Hajime DDoS Flood) hoặc dùng công cụ Kali Linux (`nmap`, `hydra`, `hping3`).
@@ -71,8 +71,8 @@ Số liệu chuẩn từ `benchmark_results.csv` và `roc_auc_results.csv` (hu�
 - **True Negatives (TN):** `99,511 / 99,592` luồng hợp lệ được phân loại đúng (**FP = 81** luồng, FPR = **`0.08%`**, TNR = **`99.92%`**).
 - **Tốc độ suy luận (Inference Latency):**
   - Đo batch trên `1,139,259` dòng test: `1.525s` (~**`0.00134 ms/luồng`**).
-  - Đo đơn luồng qua **C++ Booster API (`num_threads=1`)**: **`0.1232 ms/luồng`** (và ~`0.10–0.12 ms/luồng` trong kiểm định nhanh `< 0.5 ms`).
-  - Thực chiến qua Guardian Live Server (`demo_results_summary.json`): Guardian AI EMA **`0.56–0.63 ms/luồng`** (dao động `0.33–0.63 ms`), HTTP End-to-End `/api/inspect_flow` mean **`9.72 ms`** (P95 **`26.67 ms`**).
+  - Đo đơn luồng qua **C++ Booster API (`num_threads=1`)**: **`0.0906 ms/luồng`** (trung bình 1.000 lần đo trong `notebooks/02_IoT23_Model_Evaluation_and_Testing.ipynb`; < ngưỡng `0.5 ms` trong `test_quick_audit.py`).
+  - Thực chiến qua Guardian Live Server (`demo_results_summary.json`): Guardian AI EMA **`0.56–0.63 ms/luồng`**, HTTP End-to-End `/api/inspect_flow` mean **`9.72 ms`** (P95 **`26.67 ms`**).
 - **Hiệu năng Live 3-Tier Demo (3 vòng reset Blacklist sạch — `demo_results_summary.json`):**
   - **ML trực tiếp (LightGBM, `pred==1`):** Bắt **`21/28 (75.0%)`** (`Benign 0/4 = 0.0% FP`, `Mirai Scan 4/8 = 50.0%`, `Telnet Brute-Force 6/6 = 100.0%`, `Torii C&C 1/4 = 25.0%` tại cổng `6667`, `Hajime DDoS 10/10 = 100.0%`).
   - **Hệ thống (`ML + IP-Blacklist`, không L2):** Chặn **`27/28 (96.4%)`** (`21` ML + `6` luồng bị chặn thêm qua IP-Blacklist gồm `4` Mirai + `2` Torii sau luồng đầu tiên; `Torii C&C: 3/4 = 75.0%`), `0/4 (0.0% FP)` trên Benign.
@@ -128,24 +128,30 @@ Xem chi tiết kịch bản 4 bước bảo vệ và cách chạy 2 laptop qua L
 ├── start_demo_3_ben.bat                         # Script 1-Click khởi chạy toàn bộ 3 phân hệ
 ├── scripts/                                     # Các script tái lập dữ liệu, đánh giá nâng cao & vẽ biểu đồ 300 DPI
 │   ├── build_combined_dataset.py                # Tái lập IoT23_Diverse_Combined_1GB.csv từ 11 file .labeled gốc
-│   ├── split_iot23.py                           # Phân chia Stratified 80/20 từ dữ liệu gốc
-│   ├── sample_test_flows.py                     # Trích xuất 5.000 luồng test kiểm thử mù
+│   ├── split_iot23.py                           # Phân chia Temporal / Stratified 80/20 từ dữ liệu gốc
+│   ├── sample_test_flows.py                     # Trích xuất 5.000 luồng test kiểm thử mù (stratified toàn tệp)
 │   ├── compute_roc.py                           # Tính toán ROC/PR-AUC và vẽ fig15
 │   ├── evaluate_multiclass.py                   # Đánh giá Per-Family & Multiclass 6 lớp
 │   ├── evaluate_ablation.py                     # True Retrain Ablation & Stratified 50k Permutation Importance
 │   ├── evaluate_ood.py                          # Clean 4-Scenario LOSO OOD & Torii Raw
 │   ├── evaluate_shap.py                         # Native TreeSHAP (10k stratified) & vẽ fig24
+│   ├── generate_core_figures.py                 # Tái tạo 5 biểu đồ cốt lõi (fig1, fig2, fig3, fig7, fig8)
+│   ├── generate_eda_figures.py                  # Sinh 6 biểu đồ EDA cơ bản (fig09..fig14)
+│   ├── generate_benchmark_figures.py            # Sinh biểu đồ benchmark 5 mô hình (fig5, fig16)
+│   ├── generate_fig4.py                         # Sinh fig4_feature_importance.png từ bundle
+│   ├── generate_fig6.py                         # Sinh fig6_confusion_matrix.png trên 1.14M dòng Test
 │   ├── generate_advanced_eda.py                 # Sinh 6 biểu đồ EDA nâng cao (fig17..fig22)
 │   ├── generate_slide_figures_task2.py          # Đồng bộ biểu đồ trình chiếu figures_slide/
 │   ├── run_demo_and_capture.py                  # Tự động chạy Live Demo 2 chế độ & chụp ảnh UI thật
-│   ├── build_full_docx_report.py                # Sinh báo cáo Word hoàn chỉnh
-│   ├── build_full_pptx_slides.py                # Sinh Slide PowerPoint 14 trang
+│   ├── build_full_docx_report.py                # Sinh báo cáo Word (--export-pdf để xuất PDF 50 trang qua Word COM)
+│   ├── build_full_pptx_slides.py                # Sinh Slide PowerPoint 14 trang (xuất PDF qua PowerPoint COM)
 │   └── verify_report_numbers.py                 # Kiểm tra tính nhất quán số liệu toàn dự án
 ├── docs/                                        # Tài liệu học phần: Đề cương & Bảng đăng ký
 ├── sample_test_data/                            # Dữ liệu mẫu phục vụ audit độc lập (5.000 flows)
 ├── report_assets/                               # 27 biểu đồ khoa học chuẩn in ấn 300 DPI
 ├── figures_slide/                               # 7 hình ảnh/biểu đồ slide thực tế + MANIFEST.md
 └── live_demo/                                   # Mã nguồn Hệ thống Giả lập 3 Phân hệ & Zeek Bridge
+    ├── ssrf_guard.py                            # Bộ kiểm tra SSRF dùng chung & chặn HTTP redirect
     ├── attacker_botnet_console.py               # Bên 1: Kẻ tấn công Red Team Console (:9090)
     ├── ai_nids_guardian_server.py               # Bên 2: Trạm gác AI NIDS / Admin SOC (:5000)
     ├── victim_iot_server.py                     # Bên 3: Thiết bị IoT Nạn nhân (:8088 / :2323)

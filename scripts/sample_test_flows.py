@@ -22,6 +22,10 @@ import argparse
 import pandas as pd
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from nids_encoders import binary_label
+
 TEST_SET_CSV = os.path.join(BASE_DIR, "test_set.csv")
 SAMPLE_OUT_CSV = os.path.join(BASE_DIR, "sample_test_data", "sample_test_flows_5000.csv")
 
@@ -42,17 +46,22 @@ def extract_sample_test_flows(
 
     os.makedirs(os.path.dirname(output_sample_path), exist_ok=True)
 
-    print(f"[*] Đang đọc dữ liệu từ {test_csv_path} (chỉ đọc các luồng thuộc tập Test)...")
-    df = pd.read_csv(test_csv_path, nrows=150000, low_memory=False)
+    print(f"[*] Đang đọc toàn bộ dữ liệu từ {test_csv_path} để lấy mẫu phân tầng ngẫu nhiên...")
+    df = pd.read_csv(test_csv_path, low_memory=False)
+    if 'label_clean' in df.columns:
+        df = df.drop(columns=['label_clean'])
 
     target_col = 'label' if 'label' in df.columns else df.columns[-1]
-    is_mal = df[target_col].astype(str).apply(lambda x: 0 if 'benign' in x.lower() else 1)
+    is_mal = binary_label(df[target_col])
 
-    mal_df = df[is_mal == 1].head(n_malicious)
-    ben_df = df[is_mal == 0].head(n_benign)
+    mal_pool = df[is_mal == 1]
+    ben_pool = df[is_mal == 0]
 
-    assert len(mal_df) == n_malicious, f"Không đủ mẫu Malicious (chỉ có {len(mal_df)})"
-    assert len(ben_df) == n_benign, f"Không đủ mẫu Benign (chỉ có {len(ben_df)})"
+    assert len(mal_pool) >= n_malicious, f"Không đủ mẫu Malicious (chỉ có {len(mal_pool)})"
+    assert len(ben_pool) >= n_benign, f"Không đủ mẫu Benign (chỉ có {len(ben_pool)})"
+
+    mal_df = mal_pool.sample(n=n_malicious, random_state=random_state)
+    ben_df = ben_pool.sample(n=n_benign, random_state=random_state)
 
     # Hợp nhất và xáo trộn ngẫu nhiên có kiểm soát
     sample_df = pd.concat([mal_df, ben_df]).sample(frac=1.0, random_state=random_state).reset_index(drop=True)
