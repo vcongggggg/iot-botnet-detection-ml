@@ -1,25 +1,31 @@
 # -*- coding: utf-8 -*-
 """
-Script xây dựng Báo cáo Đồ án Cuối kỳ (.docx) chuẩn học thuật ĐH Bách Khoa - ĐH Đà Nẵng
-Tham chiếu:
-1. FORM_BAOCAO (1).pptx (Cấu trúc 11 slides chuẩn báo cáo cuối kỳ)
-2. BAO_CAO_CUOI_KY_MHMM_DeTai_2_7_QML_DDoS_Cong_Minh.docx (Chuẩn trình bày, khung bìa, TOC tự động, phân trang La Mã/Ả Rập)
-
-Nhóm thực hiện: Nhóm 4
-1. Nguyễn Công Minh (102230306 - SĐT: 0825385889)
-2. Ngô Văn Công (102230284 - SĐT: 0775745371)
-Giảng viên hướng dẫn: ThS. Nguyễn Thế Xuân Ly
+Script xây dựng Báo cáo Đồ án Cuối kỳ (.docx / .pdf) chuẩn học thuật ĐH Bách Khoa - ĐH Đà Nẵng
+Chuẩn hóa theo phong cách và quy chuẩn đồ án chuyên ngành PBL6:
+  - 100% Times New Roman, bảng màu Navy (#1B365D) + Slate, cỡ chữ cố định ĐHBK.
+  - Khổ A4, lề chuẩn (trái 3.5 cm, phải/trên/dưới 2.0/2.5/2.5 cm, BODY_WIDTH = 15.5 cm).
+  - Không in đậm tùy tiện trong thân bài / gạch đầu dòng / ô dữ liệu bảng.
+  - Công thức toán học OMML chuẩn Word kèm giải thích "Trong đó:".
+  - Mục lục tự động cấp 1-2, danh mục Hình/Bảng 2-pass Word COM + PyMuPDF số trang thật.
 """
 
-import os
+from __future__ import annotations
+
 import argparse
+import os
+import re
+import time
+from html import escape as _xml_escape
+from typing import Any
+
 from docx import Document
-from docx.shared import Inches, Pt, Cm, RGBColor
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
 from docx.enum.section import WD_SECTION
+from docx.enum.style import WD_STYLE_TYPE
+from docx.enum.table import WD_TABLE_ALIGNMENT, WD_ALIGN_VERTICAL
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement, parse_xml
-from docx.oxml.ns import qn, nsdecls
+from docx.oxml.ns import nsdecls, qn
+from docx.shared import Cm, Pt, RGBColor
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
@@ -27,16 +33,53 @@ SLIDE_FIG_DIR = os.path.join(BASE_DIR, "figures_slide")
 OUT_DOCX_1 = os.path.join(BASE_DIR, "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx")
 OUT_PDF = os.path.join(BASE_DIR, "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf")
 
+# ---------------------------------------------------------------------------
+# Bảng màu & Kích thước chuẩn ĐHBK - ĐHĐN (PBL6 Style)
+# ---------------------------------------------------------------------------
+NAVY_HEX = "1B365D"
+NAVY_RGB = RGBColor(0x1B, 0x36, 0x5D)
+BLACK_RGB = RGBColor(0x00, 0x00, 0x00)
+CAPTION_RGB = RGBColor(0x33, 0x41, 0x55)
+SUBTITLE_RGB = RGBColor(0x33, 0x33, 0x33)
+HEADER_GRAY_RGB = RGBColor(0x66, 0x66, 0x66)
+WHITE_RGB = RGBColor(0xFF, 0xFF, 0xFF)
 
-def set_run_font(run, name="Times New Roman", size_pt=13, bold=None, italic=None, color_rgb=None):
-    run.font.name = name
-    rPr = run._r.get_or_add_rPr()
+BODY_WIDTH_CM = 15.5  # 21.0 - 3.5 - 2.0
+BODY_WIDTH_DXA = 8788
+
+SIZE_H1 = 16.0
+SIZE_H2 = 14.0
+SIZE_H3 = 13.0
+SIZE_BODY = 13.0
+SIZE_CAPTION = 12.0
+SIZE_TABLE = 11.0
+SIZE_WIDE_TABLE = 9.5
+SIZE_HEADER_FOOTER = 10.0
+
+
+# ---------------------------------------------------------------------------
+# OOXML & Typography Helpers (100% Times New Roman)
+# ---------------------------------------------------------------------------
+
+def _force_rfonts(el: Any, font_name: str = "Times New Roman") -> None:
+    rPr = el if el.tag == qn("w:rPr") else el.get_or_add_rPr()
     rFonts = rPr.find(qn("w:rFonts"))
     if rFonts is None:
         rFonts = OxmlElement("w:rFonts")
         rPr.insert(0, rFonts)
+    for attr in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme", "w:csTheme"):
+        qn_attr = qn(attr)
+        if qn_attr in rFonts.attrib:
+            del rFonts.attrib[qn_attr]
     for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
-        rFonts.set(qn(attr), name)
+        rFonts.set(qn(attr), font_name)
+
+
+def set_run_font(run: Any, name: str = "Times New Roman", size_pt: float | None = SIZE_BODY,
+                 bold: bool | None = None, italic: bool | None = None,
+                 color_rgb: RGBColor | None = None) -> None:
+    run.font.name = "Times New Roman"
+    _force_rfonts(run._r, "Times New Roman")
     if size_pt is not None:
         run.font.size = Pt(size_pt)
     if bold is not None:
@@ -47,13 +90,30 @@ def set_run_font(run, name="Times New Roman", size_pt=13, bold=None, italic=None
         run.font.color.rgb = color_rgb
 
 
-def set_cell_shading(cell, color_hex):
-    shading = parse_xml(f'<w:shd {nsdecls("w")} w:val="clear" w:color="auto" w:fill="{color_hex}"/>')
-    cell._tc.get_or_add_tcPr().append(shading)
+def _set_style_font(style: Any, size_pt: float, bold: bool = False, italic: bool = False,
+                    color: RGBColor = BLACK_RGB) -> None:
+    style.font.name = "Times New Roman"
+    style.font.size = Pt(size_pt)
+    style.font.bold = bold
+    style.font.italic = italic
+    style.font.color.rgb = color
+    _force_rfonts(style._element, "Times New Roman")
 
 
-def set_cell_margins(cell, top=90, bottom=90, left=120, right=120):
+def set_cell_shading(cell: Any, color_hex: str) -> None:
     tcPr = cell._tc.get_or_add_tcPr()
+    existing = tcPr.find(qn("w:shd"))
+    if existing is not None:
+        tcPr.remove(existing)
+    shading = parse_xml(f'<w:shd {nsdecls("w")} w:val="clear" w:color="auto" w:fill="{color_hex}"/>')
+    tcPr.append(shading)
+
+
+def set_cell_margins(cell: Any, top: int = 60, bottom: int = 60, left: int = 75, right: int = 75) -> None:
+    tcPr = cell._tc.get_or_add_tcPr()
+    existing = tcPr.find(qn("w:tcMar"))
+    if existing is not None:
+        tcPr.remove(existing)
     tcMar = OxmlElement("w:tcMar")
     for m, val in [("top", top), ("bottom", bottom), ("left", left), ("right", right)]:
         node = OxmlElement(f"w:{m}")
@@ -63,20 +123,75 @@ def set_cell_margins(cell, top=90, bottom=90, left=120, right=120):
     tcPr.append(tcMar)
 
 
-def set_row_cant_split(row):
+def set_row_cant_split(row: Any) -> None:
     trPr = row._tr.get_or_add_trPr()
     if trPr.find(qn("w:cantSplit")) is None:
         trPr.append(OxmlElement("w:cantSplit"))
 
 
-def set_row_header(row):
+def set_row_header(row: Any) -> None:
     trPr = row._tr.get_or_add_trPr()
     if trPr.find(qn("w:tblHeader")) is None:
         trPr.append(OxmlElement("w:tblHeader"))
 
 
-def set_cover_page_borders(section):
+def _set_table_borders(table: Any, color_hex: str = "CBD5E1", sz: str = "4") -> None:
+    tblPr = table._tbl.tblPr
+    existing = tblPr.find(qn("w:tblBorders"))
+    if existing is not None:
+        tblPr.remove(existing)
+    borders = parse_xml(
+        f'<w:tblBorders {nsdecls("w")}>'
+        f'<w:top w:val="single" w:color="{color_hex}" w:sz="{sz}" w:space="0"/>'
+        f'<w:left w:val="single" w:color="{color_hex}" w:sz="{sz}" w:space="0"/>'
+        f'<w:bottom w:val="single" w:color="{color_hex}" w:sz="{sz}" w:space="0"/>'
+        f'<w:right w:val="single" w:color="{color_hex}" w:sz="{sz}" w:space="0"/>'
+        f'<w:insideH w:val="single" w:color="{color_hex}" w:sz="{sz}" w:space="0"/>'
+        f'<w:insideV w:val="single" w:color="{color_hex}" w:sz="{sz}" w:space="0"/>'
+        "</w:tblBorders>"
+    )
+    tblPr.append(borders)
+
+
+def _set_table_fixed_width(table: Any, col_widths_cm: list[float]) -> None:
+    tblPr = table._tbl.tblPr
+    total_dxa = sum(int(round(w * 566.929)) for w in col_widths_cm)
+    existing_w = tblPr.find(qn("w:tblW"))
+    if existing_w is not None:
+        tblPr.remove(existing_w)
+    tblPr.append(parse_xml(f'<w:tblW {nsdecls("w")} w:w="{total_dxa}" w:type="dxa"/>'))
+
+    existing_layout = tblPr.find(qn("w:tblLayout"))
+    if existing_layout is not None:
+        tblPr.remove(existing_layout)
+    tblPr.append(parse_xml(f'<w:tblLayout {nsdecls("w")} w:type="fixed"/>'))
+
+    tblGrid = table._tbl.find(qn("w:tblGrid"))
+    if tblGrid is not None:
+        table._tbl.remove(tblGrid)
+    new_grid = OxmlElement("w:tblGrid")
+    for w_cm in col_widths_cm:
+        gc = OxmlElement("w:gridCol")
+        gc.set(qn("w:w"), str(int(round(w_cm * 566.929))))
+        new_grid.append(gc)
+    tblPr.addnext(new_grid)
+
+    table.autofit = False
+    for row in table.rows:
+        for idx, w_cm in enumerate(col_widths_cm):
+            if idx < len(row.cells):
+                dxa = int(round(w_cm * 566.929))
+                tcPr = row.cells[idx]._tc.get_or_add_tcPr()
+                old_w = tcPr.find(qn("w:tcW"))
+                if old_w is not None:
+                    tcPr.remove(old_w)
+                tcPr.append(parse_xml(f'<w:tcW {nsdecls("w")} w:w="{dxa}" w:type="dxa"/>'))
+
+
+def set_cover_page_borders(section: Any) -> None:
     sectPr = section._sectPr
+    for old in sectPr.findall(qn("w:pgBorders")):
+        sectPr.remove(old)
     pgBorders = OxmlElement("w:pgBorders")
     pgBorders.set(qn("w:offsetFrom"), "page")
     for side in ("top", "left", "bottom", "right"):
@@ -84,18 +199,18 @@ def set_cover_page_borders(section):
         b.set(qn("w:val"), "double")
         b.set(qn("w:sz"), "18")
         b.set(qn("w:space"), "24")
-        b.set(qn("w:color"), "0D3B66")
+        b.set(qn("w:color"), "000000")
         pgBorders.append(b)
     sectPr.append(pgBorders)
 
 
-def clear_page_borders(section):
+def clear_page_borders(section: Any) -> None:
     sectPr = section._sectPr
     for old in sectPr.findall(qn("w:pgBorders")):
         sectPr.remove(old)
 
 
-def set_page_numbering(section, fmt="decimal", start=None):
+def set_page_numbering(section: Any, fmt: str = "decimal", start: int | None = None) -> None:
     sectPr = section._sectPr
     for old in sectPr.findall(qn("w:pgNumType")):
         sectPr.remove(old)
@@ -106,7 +221,8 @@ def set_page_numbering(section, fmt="decimal", start=None):
     sectPr.append(pgNumType)
 
 
-def add_field(paragraph, field_text, font_size=10, italic=False, color_rgb=RGBColor(100, 100, 100)):
+def add_field(paragraph: Any, field_text: str, font_size: float = SIZE_HEADER_FOOTER,
+              italic: bool = False, color_rgb: RGBColor = BLACK_RGB) -> None:
     r_begin = paragraph.add_run()
     set_run_font(r_begin, size_pt=font_size, italic=italic, color_rgb=color_rgb)
     fld1 = OxmlElement("w:fldChar")
@@ -136,7 +252,8 @@ def add_field(paragraph, field_text, font_size=10, italic=False, color_rgb=RGBCo
     r_end._r.append(fld3)
 
 
-def configure_section_geometry(section, top=2.5, bottom=2.5, left=3.0, right=2.0):
+def configure_section_geometry(section: Any, top: float = 2.5, bottom: float = 2.5,
+                               left: float = 3.5, right: float = 2.0) -> None:
     section.page_width = Cm(21.0)
     section.page_height = Cm(29.7)
     section.top_margin = Cm(top)
@@ -147,109 +264,210 @@ def configure_section_geometry(section, top=2.5, bottom=2.5, left=3.0, right=2.0
     section.footer_distance = Cm(1.25)
 
 
-def setup_styles_and_settings(doc):
-    # Enable automatic field update on open
+def setup_styles_and_settings(doc: Document) -> None:
     settings_el = doc.settings.element
     if settings_el.find(qn("w:updateFields")) is None:
         uf = OxmlElement("w:updateFields")
         uf.set(qn("w:val"), "true")
         settings_el.append(uf)
+    compat = settings_el.find(qn("w:compat"))
+    if compat is None:
+        compat = OxmlElement("w:compat")
+        settings_el.append(compat)
+    if compat.find(qn("w:doNotExpandShiftReturn")) is None:
+        compat.append(OxmlElement("w:doNotExpandShiftReturn"))
+
+    styles_el = doc.styles.element
+    doc_def = styles_el.find(qn("w:docDefaults"))
+    if doc_def is not None:
+        rPrDef = doc_def.find(qn("w:rPrDefault"))
+        if rPrDef is not None:
+            rPr_inner = rPrDef.find(qn("w:rPr"))
+            if rPr_inner is not None:
+                _force_rfonts(rPr_inner, "Times New Roman")
 
     normal = doc.styles["Normal"]
-    normal.font.name = "Times New Roman"
-    normal.font.size = Pt(13)
-    normal.paragraph_format.line_spacing = 1.35
-    normal.paragraph_format.space_after = Pt(6)
-    rPr = normal.element.get_or_add_rPr()
-    rFonts = rPr.find(qn("w:rFonts"))
-    if rFonts is None:
-        rFonts = OxmlElement("w:rFonts")
-        rPr.insert(0, rFonts)
-    for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
-        rFonts.set(qn(attr), "Times New Roman")
+    _set_style_font(normal, SIZE_BODY, bold=False, italic=False, color=BLACK_RGB)
+    npf = normal.paragraph_format
+    npf.line_spacing = 1.5
+    npf.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    npf.first_line_indent = Cm(1.0)
+    npf.space_before = Pt(0)
+    npf.space_after = Pt(6)
 
-    heading_specs = [
-        ("Heading 1", 16, True, False, RGBColor(0x0D, 0x3B, 0x66), 14, 8),
-        ("Heading 2", 14, True, False, RGBColor(0x1D, 0x4E, 0x89), 10, 6),
-        ("Heading 3", 13, True, True, RGBColor(0x1E, 0x29, 0x3B), 8, 4),
-    ]
-    for style_name, sz, bld, itl, col, sb, sa in heading_specs:
-        st = doc.styles[style_name]
-        st.font.name = "Times New Roman"
-        st.font.size = Pt(sz)
-        st.font.bold = bld
-        st.font.italic = itl
-        st.font.color.rgb = col
-        st.paragraph_format.space_before = Pt(sb)
-        st.paragraph_format.space_after = Pt(sa)
-        st.paragraph_format.keep_with_next = True
-        st.paragraph_format.line_spacing = 1.25
-        hrPr = st.element.get_or_add_rPr()
-        hrFonts = hrPr.find(qn("w:rFonts"))
-        if hrFonts is None:
-            hrFonts = OxmlElement("w:rFonts")
-            hrPr.insert(0, hrFonts)
-        for attr in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
-            hrFonts.set(qn(attr), "Times New Roman")
+    h1 = doc.styles["Heading 1"]
+    _set_style_font(h1, SIZE_H1, bold=True, italic=False, color=NAVY_RGB)
+    h1pf = h1.paragraph_format
+    h1pf.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    h1pf.page_break_before = True
+    h1pf.line_spacing = 1.3
+    h1pf.space_before = Pt(6)
+    h1pf.space_after = Pt(12)
+    h1pf.first_line_indent = Cm(0)
+    h1pf.keep_with_next = True
+
+    h2 = doc.styles["Heading 2"]
+    _set_style_font(h2, SIZE_H2, bold=True, italic=False, color=NAVY_RGB)
+    h2pf = h2.paragraph_format
+    h2pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    h2pf.keep_with_next = True
+    h2pf.line_spacing = 1.3
+    h2pf.space_before = Pt(12)
+    h2pf.space_after = Pt(6)
+    h2pf.first_line_indent = Cm(0)
+
+    h3 = doc.styles["Heading 3"]
+    _set_style_font(h3, SIZE_H3, bold=True, italic=True, color=BLACK_RGB)
+    h3pf = h3.paragraph_format
+    h3pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    h3pf.keep_with_next = True
+    h3pf.line_spacing = 1.3
+    h3pf.space_before = Pt(8)
+    h3pf.space_after = Pt(4)
+    h3pf.first_line_indent = Cm(0)
+
+    for toc_lvl, indent_cm, is_bold in [("toc 1", 0.0, True), ("toc 2", 0.6, False)]:
+        if toc_lvl in doc.styles:
+            ts = doc.styles[toc_lvl]
+        else:
+            ts = doc.styles.add_style(toc_lvl, WD_STYLE_TYPE.PARAGRAPH)
+            ts.base_style = doc.styles["Normal"]
+        ts.style_id = toc_lvl.replace(" ", "").upper()
+        _set_style_font(
+            ts,
+            SIZE_BODY,
+            bold=is_bold,
+            italic=False,
+            color=NAVY_RGB if toc_lvl == "toc 1" else BLACK_RGB,
+        )
+        tpf = ts.paragraph_format
+        tpf.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        tpf.left_indent = Cm(indent_cm)
+        tpf.right_indent = Cm(1.0)
+        tpf.first_line_indent = Cm(0)
+        tpf.line_spacing = 1.2
+        tpf.space_before = Pt(2.5 if toc_lvl == "toc 1" else 0.5)
+        tpf.space_after = Pt(1.0)
+        pPr = ts._element.get_or_add_pPr()
+        tabs = pPr.find(qn("w:tabs"))
+        if tabs is not None:
+            pPr.remove(tabs)
+        pPr.append(parse_xml(f'<w:tabs {nsdecls("w")}><w:tab w:val="right" w:leader="dot" w:pos="{BODY_WIDTH_DXA}"/></w:tabs>'))
 
 
-def add_heading_custom(doc, text, level=1):
-    p = doc.add_heading(text, level=level)
-    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.keep_with_next = True
-    cols = {
-        1: RGBColor(0x0D, 0x3B, 0x66),
-        2: RGBColor(0x1D, 0x4E, 0x89),
-        3: RGBColor(0x1E, 0x29, 0x3B),
-    }
-    sizes = {1: 16, 2: 14, 3: 13}
-    for r in p.runs:
-        set_run_font(r, size_pt=sizes[level], bold=True, italic=(level == 3), color_rgb=cols[level])
-    return p
-
-
-def add_body_para(doc, text, bold_prefix=None, justify=True, indent=True):
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY if justify else WD_ALIGN_PARAGRAPH.LEFT
-    if indent:
-        p.paragraph_format.first_line_indent = Cm(0.8)
-    p.paragraph_format.line_spacing = 1.35
-    p.paragraph_format.space_after = Pt(6)
-    if bold_prefix:
-        r_pre = p.add_run(bold_prefix)
-        set_run_font(r_pre, size_pt=13, bold=True)
-    r = p.add_run(text)
-    set_run_font(r, size_pt=13, bold=False)
-    return p
-
-
-def add_bullet_para(doc, bold_prefix, text):
-    p = doc.add_paragraph(style="List Bullet")
-    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+def _add_front_matter_title(doc: Document, title: str, page_break: bool = True) -> None:
+    """Tiêu đề phần tiền đề cùng cỡ Heading 1 (16pt Bold Navy CENTER) nhưng không đưa vào TOC."""
+    p = doc.add_paragraph(style="Normal")
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.first_line_indent = Cm(0)
+    p.paragraph_format.page_break_before = page_break
     p.paragraph_format.line_spacing = 1.3
-    p.paragraph_format.space_after = Pt(4)
-    if bold_prefix:
-        r_pre = p.add_run(bold_prefix)
-        set_run_font(r_pre, size_pt=13, bold=True)
+    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_after = Pt(12)
+    p.paragraph_format.keep_with_next = True
+    r = p.add_run(title)
+    set_run_font(r, size_pt=SIZE_H1, bold=True, italic=False, color_rgb=NAVY_RGB)
+
+
+def add_heading_custom(doc: Document, text: str, level: int = 1, page_break_before: bool | None = None):
+    p = doc.add_paragraph(style=f"Heading {level}")
+    p.paragraph_format.first_line_indent = Cm(0)
+    p.paragraph_format.keep_with_next = True
+    if level == 1:
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        if page_break_before is not None:
+            p.paragraph_format.page_break_before = page_break_before
+        col = NAVY_RGB
+        sz = SIZE_H1
+        itl = False
+    elif level == 2:
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        col = NAVY_RGB
+        sz = SIZE_H2
+        itl = False
+    else:
+        p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        col = BLACK_RGB
+        sz = SIZE_H3
+        itl = True
     r = p.add_run(text)
-    set_run_font(r, size_pt=13, bold=False)
+    set_run_font(r, size_pt=sz, bold=True, italic=itl, color_rgb=col)
     return p
 
 
-def add_styled_table(doc, headers, rows, caption_text=None, col_widths=None, center_cols=None):
+def add_body_para(doc: Document, text: str, bold_prefix: str | None = None,
+                  justify: bool = True, indent: bool = True):
+    """Đoạn văn chuẩn 13pt Times New Roman đen, không in đậm tùy tiện tiền tố."""
+    p = doc.add_paragraph(style="Normal")
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY if justify else WD_ALIGN_PARAGRAPH.LEFT
+    p.paragraph_format.first_line_indent = Cm(1.0) if indent else Cm(0)
+    p.paragraph_format.line_spacing = 1.5
+    p.paragraph_format.space_before = Pt(0)
+    p.paragraph_format.space_after = Pt(6)
+    combined = f"{bold_prefix}{text}" if bold_prefix else text
+    r = p.add_run(combined)
+    set_run_font(r, size_pt=SIZE_BODY, bold=False, italic=False, color_rgb=BLACK_RGB)
+    return p
+
+
+def add_bullet_para(doc: Document, bold_prefix: str | None, text: str, level: int = 0):
+    """Bullet phân cấp chuẩn PBL6 ('-' -> '+' -> '•'), thụt treo, 13pt thường."""
+    prefixes = {0: "- ", 1: "+ "}
+    prefix = prefixes.get(level, "• ")
+    indents_cm = {0: 1.0, 1: 1.6}
+    left_cm = indents_cm.get(level, 2.2)
+
+    p = doc.add_paragraph(style="Normal")
+    p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    p.paragraph_format.left_indent = Cm(left_cm)
+    p.paragraph_format.first_line_indent = Cm(-0.4)
+    p.paragraph_format.line_spacing = 1.5
+    p.paragraph_format.space_before = Pt(2)
+    p.paragraph_format.space_after = Pt(3)
+    combined = f"{prefix}{bold_prefix or ''}{text}"
+    r = p.add_run(combined)
+    set_run_font(r, size_pt=SIZE_BODY, bold=False, italic=False, color_rgb=BLACK_RGB)
+    return p
+
+
+def _normalize_col_widths(col_widths: list[float] | None, ncols: int) -> list[float]:
+    if not col_widths:
+        each = round(BODY_WIDTH_CM / ncols, 2)
+        ws = [each] * ncols
+        ws[-1] = round(ws[-1] + (BODY_WIDTH_CM - sum(ws)), 2)
+        return ws
+    total = sum(col_widths)
+    if abs(total - BODY_WIDTH_CM) <= 0.02:
+        return list(col_widths)
+    scaled = [round(w * BODY_WIDTH_CM / total, 2) for w in col_widths]
+    diff = round(BODY_WIDTH_CM - sum(scaled), 2)
+    widest = max(range(len(scaled)), key=lambda idx: scaled[idx])
+    scaled[widest] = round(scaled[widest] + diff, 2)
+    return scaled
+
+
+def add_styled_table(doc: Document, headers: list[str], rows: list[list[str] | tuple[Any, ...]],
+                     caption_text: str | None = None, col_widths: list[float] | None = None,
+                     center_cols: set[int] | None = None, font_size_pt: float | None = None):
     if caption_text:
-        p_cap = doc.add_paragraph()
+        p_cap = doc.add_paragraph(style="Normal")
         p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p_cap.paragraph_format.first_line_indent = Cm(0)
         p_cap.paragraph_format.space_before = Pt(8)
         p_cap.paragraph_format.space_after = Pt(4)
+        p_cap.paragraph_format.line_spacing = 1.2
         p_cap.paragraph_format.keep_with_next = True
         r_cap = p_cap.add_run(caption_text)
-        set_run_font(r_cap, size_pt=12, bold=True, color_rgb=RGBColor(0x0D, 0x3B, 0x66))
+        set_run_font(r_cap, size_pt=SIZE_CAPTION, bold=False, italic=True, color_rgb=CAPTION_RGB)
 
-    table = doc.add_table(rows=1 + len(rows), cols=len(headers))
-    table.style = "Table Grid"
+    ncols = len(headers)
+    norm_widths = _normalize_col_widths(col_widths, ncols)
+    body_sz = font_size_pt if font_size_pt is not None else (SIZE_WIDE_TABLE if ncols >= 9 else SIZE_TABLE)
+
+    table = doc.add_table(rows=1 + len(rows), cols=ncols)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    table.autofit = False
+    _set_table_borders(table, color_hex="CBD5E1", sz="4")
+    _set_table_fixed_width(table, norm_widths)
 
     hdr_row = table.rows[0]
     set_row_header(hdr_row)
@@ -257,104 +475,112 @@ def add_styled_table(doc, headers, rows, caption_text=None, col_widths=None, cen
     for idx, h_text in enumerate(headers):
         cell = hdr_row.cells[idx]
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-        set_cell_shading(cell, "0D3B66")
-        set_cell_margins(cell, top=100, bottom=100, left=100, right=100)
+        set_cell_shading(cell, NAVY_HEX)
+        set_cell_margins(cell, top=65, bottom=65, left=40 if ncols >= 6 else 75, right=40 if ncols >= 6 else 75)
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_after = Pt(0)
-        p.paragraph_format.line_spacing = 1.1
+        p.paragraph_format.first_line_indent = Cm(0)
+        p.paragraph_format.space_before = Pt(1)
+        p.paragraph_format.space_after = Pt(1)
+        p.paragraph_format.line_spacing = 1.15
+        p.paragraph_format.keep_with_next = True
         r = p.add_run(h_text)
-        set_run_font(r, size_pt=11, bold=True, color_rgb=RGBColor(255, 255, 255))
+        set_run_font(r, size_pt=body_sz, bold=True, italic=False, color_rgb=WHITE_RGB)
 
     center_set = set(center_cols) if center_cols is not None else {0}
     for r_idx, row_data in enumerate(rows):
         row = table.rows[r_idx + 1]
         set_row_cant_split(row)
-        bg_color = "F4F7FB" if r_idx % 2 == 1 else "FFFFFF"
-        for c_idx, val in enumerate(row_data):
+        bg_color = "F4F7FA" if r_idx % 2 == 1 else "FFFFFF"
+        for c_idx in range(ncols):
+            val = row_data[c_idx] if c_idx < len(row_data) else ""
             cell = row.cells[c_idx]
             cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
             set_cell_shading(cell, bg_color)
-            set_cell_margins(cell, top=80, bottom=80, left=100, right=100)
+            set_cell_margins(cell, top=55, bottom=55, left=40 if ncols >= 6 else 75, right=40 if ncols >= 6 else 75)
             p = cell.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER if c_idx in center_set else WD_ALIGN_PARAGRAPH.LEFT
-            p.paragraph_format.space_after = Pt(0)
+            p.paragraph_format.first_line_indent = Cm(0)
+            p.paragraph_format.space_before = Pt(1)
+            p.paragraph_format.space_after = Pt(1)
             p.paragraph_format.line_spacing = 1.15
             r = p.add_run(str(val))
-            set_run_font(r, size_pt=11, bold=(c_idx == 0))
+            # Chuẩn PBL6: dữ liệu trong bảng không in đậm cột 0
+            set_run_font(r, size_pt=body_sz, bold=False, italic=False, color_rgb=BLACK_RGB)
 
-    if col_widths:
-        tblPr = table._tbl.tblPr
-        tblLayout = OxmlElement("w:tblLayout")
-        tblLayout.set(qn("w:type"), "fixed")
-        tblPr.append(tblLayout)
-        for idx, w in enumerate(col_widths):
-            table.columns[idx].width = Cm(w)
-        for row in table.rows:
-            for idx, w in enumerate(col_widths):
-                row.cells[idx].width = Cm(w)
-
-    p_sp = doc.add_paragraph()
-    p_sp.paragraph_format.space_after = Pt(3)
+    p_sp = doc.add_paragraph(style="Normal")
+    p_sp.paragraph_format.first_line_indent = Cm(0)
     p_sp.paragraph_format.space_before = Pt(0)
+    p_sp.paragraph_format.space_after = Pt(4)
+    p_sp.paragraph_format.line_spacing = 1.0
     return table
 
 
-def add_figure_with_caption(doc, img_filename, caption_text, width_inches=5.9, folder=ASSETS_DIR):
+def add_figure_with_caption(doc: Document, img_filename: str, caption_text: str,
+                            width_inches: float = 5.7, folder: str = ASSETS_DIR) -> None:
     img_path = os.path.join(folder, img_filename)
     assert os.path.exists(img_path), f"LỖI CHÍ MẠNG: Tập tin ảnh không tồn tại: {img_path}"
 
-    p_img = doc.add_paragraph()
+    width_cm = min(14.8, max(11.5, round(width_inches * 2.45, 2)))
+    p_img = doc.add_paragraph(style="Normal")
     p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_img.paragraph_format.first_line_indent = Cm(0)
     p_img.paragraph_format.space_before = Pt(8)
-    p_img.paragraph_format.space_after = Pt(3)
+    p_img.paragraph_format.space_after = Pt(2)
     p_img.paragraph_format.keep_with_next = True
     run_img = p_img.add_run()
-    run_img.add_picture(img_path, width=Inches(width_inches))
+    run_img.add_picture(img_path, width=Cm(width_cm))
 
-    p_cap = doc.add_paragraph()
+    p_cap = doc.add_paragraph(style="Normal")
     p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_cap.paragraph_format.space_after = Pt(10)
+    p_cap.paragraph_format.first_line_indent = Cm(0)
+    p_cap.paragraph_format.space_before = Pt(4)
+    p_cap.paragraph_format.space_after = Pt(8)
+    p_cap.paragraph_format.line_spacing = 1.2
     r_cap = p_cap.add_run(caption_text)
-    set_run_font(r_cap, size_pt=11.5, bold=True, italic=True, color_rgb=RGBColor(0x1E, 0x29, 0x3B))
+    set_run_font(r_cap, size_pt=SIZE_CAPTION, bold=False, italic=True, color_rgb=CAPTION_RGB)
 
 
-def insert_toc_field(doc):
-    p = doc.add_paragraph()
+def insert_toc_field(doc: Document) -> None:
+    """Chèn mục lục tự động cấp 1-2 chuẩn PBL6."""
+    p = doc.add_paragraph(style="Normal")
+    p.paragraph_format.first_line_indent = Cm(0)
     p.paragraph_format.space_before = Pt(4)
-    p.paragraph_format.space_after = Pt(8)
+    p.paragraph_format.space_after = Pt(4)
+    pPr = p._p.get_or_add_pPr()
+    pPr.append(parse_xml(f'<w:tabs {nsdecls("w")}><w:tab w:val="right" w:leader="dot" w:pos="{BODY_WIDTH_DXA}"/></w:tabs>'))
 
     r_begin = p.add_run()
-    set_run_font(r_begin, size_pt=12)
+    set_run_font(r_begin, size_pt=SIZE_BODY, color_rgb=BLACK_RGB)
     fld1 = OxmlElement("w:fldChar")
     fld1.set(qn("w:fldCharType"), "begin")
     fld1.set(qn("w:dirty"), "true")
     r_begin._r.append(fld1)
 
     r_instr = p.add_run()
-    set_run_font(r_instr, size_pt=12)
+    set_run_font(r_instr, size_pt=SIZE_BODY, color_rgb=BLACK_RGB)
     instr = OxmlElement("w:instrText")
     instr.set(qn("xml:space"), "preserve")
-    instr.text = ' TOC \\o "1-3" \\h \\z \\u '
+    instr.text = 'TOC \\o "1-2" \\h \\z \\u'
     r_instr._r.append(instr)
 
     r_sep = p.add_run()
-    set_run_font(r_sep, size_pt=12)
+    set_run_font(r_sep, size_pt=SIZE_BODY, color_rgb=BLACK_RGB)
     fld2 = OxmlElement("w:fldChar")
     fld2.set(qn("w:fldCharType"), "separate")
     r_sep._r.append(fld2)
 
-    r_ph = p.add_run("Đang tự động cập nhật Mục lục từ các đề mục Heading 1–3...")
-    set_run_font(r_ph, size_pt=12, italic=True, color_rgb=RGBColor(100, 116, 139))
+    r_ph = p.add_run("Đang tự động cập nhật Mục lục từ các đề mục cấp 1–2...")
+    set_run_font(r_ph, size_pt=SIZE_BODY, italic=True, color_rgb=HEADER_GRAY_RGB)
 
     r_end = p.add_run()
-    set_run_font(r_end, size_pt=12)
+    set_run_font(r_end, size_pt=SIZE_BODY, color_rgb=BLACK_RGB)
     fld3 = OxmlElement("w:fldChar")
     fld3.set(qn("w:fldCharType"), "end")
     r_end._r.append(fld3)
 
 
-def set_paragraph_bottom_border(paragraph, color_hex="94A3B8", sz="4"):
+def set_paragraph_bottom_border(paragraph: Any, color_hex: str = "CCCCCC", sz: str = "4") -> None:
     pPr = paragraph._p.get_or_add_pPr()
     pBdr = OxmlElement("w:pBdr")
     bottom = OxmlElement("w:bottom")
@@ -366,157 +592,387 @@ def set_paragraph_bottom_border(paragraph, color_hex="94A3B8", sz="4"):
     pPr.append(pBdr)
 
 
-def build_complete_word_report():
-    print("=" * 78)
-    print("  XÂY DỰNG BÁO CÁO ĐỒ ÁN CUỐI KỲ (.DOCX) CHUẨN ĐH BÁCH KHOA - ĐH ĐÀ NẴNG")
-    print("=" * 78)
+# ---------------------------------------------------------------------------
+# OMML Word Equations + "Trong đó:" Helpers (chuẩn PBL6)
+# ---------------------------------------------------------------------------
 
+def _omml_r(text: str, upright: bool = False, sz_half: int = 26) -> str:
+    sty = "<m:rPr><m:sty m:val=\"p\"/></m:rPr>" if upright else ""
+    return (
+        f"<m:r>{sty}"
+        "<w:rPr><w:rFonts w:ascii=\"Times New Roman\" w:hAnsi=\"Times New Roman\" w:cs=\"Times New Roman\"/>"
+        f"<w:sz w:val=\"{sz_half}\"/><w:szCs w:val=\"{sz_half}\"/></w:rPr>"
+        f"<m:t xml:space=\"preserve\">{_xml_escape(text)}</m:t></m:r>"
+    )
+
+
+def _omml_sub(base: str, sub: str) -> str:
+    return f"<m:sSub><m:e>{base}</m:e><m:sub>{sub}</m:sub></m:sSub>"
+
+
+def _omml_sup(base: str, sup: str) -> str:
+    return f"<m:sSup><m:e>{base}</m:e><m:sup>{sup}</m:sup></m:sSup>"
+
+
+def _omml_subsup(base: str, sub: str, sup: str) -> str:
+    return f"<m:sSubSup><m:e>{base}</m:e><m:sub>{sub}</m:sub><m:sup>{sup}</m:sup></m:sSubSup>"
+
+
+def _omml_frac(num: str, den: str) -> str:
+    return f"<m:f><m:num>{num}</m:num><m:den>{den}</m:den></m:f>"
+
+
+def _omml_nary(sub: str, sup: str, body: str, op: str = "\u2211") -> str:
+    return (
+        f"<m:nary><m:naryPr><m:chr m:val=\"{op}\"/><m:limLoc m:val=\"undOvr\"/></m:naryPr>"
+        f"<m:sub>{sub}</m:sub><m:sup>{sup}</m:sup><m:e>{body}</m:e></m:nary>"
+    )
+
+
+def _omml_acc(base: str, chr_val: str = "\u0302") -> str:
+    return f"<m:acc><m:accPr><m:chr m:val=\"{chr_val}\"/></m:accPr><m:e>{base}</m:e></m:acc>"
+
+
+def _omml_delim(body: str, beg: str = "(", end: str = ")") -> str:
+    return (
+        f"<m:d><m:dPr><m:begChr m:val=\"{_xml_escape(beg)}\"/>"
+        f"<m:endChr m:val=\"{_xml_escape(end)}\"/></m:dPr><m:e>{body}</m:e></m:d>"
+    )
+
+
+def _add_numbered_equation(doc: Document, omath_inner: str, eq_num: str) -> None:
+    tbl = doc.add_table(rows=1, cols=2)
+    tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tbl.autofit = False
+    tblPr = tbl._tbl.tblPr
+    tblPr.append(parse_xml(
+        f'<w:tblBorders {nsdecls("w")}>'
+        '<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:left w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:bottom w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:right w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:insideH w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        '<w:insideV w:val="none" w:sz="0" w:space="0" w:color="auto"/>'
+        "</w:tblBorders>"
+    ))
+    tblPr.append(parse_xml(
+        f'<w:tblCellMar {nsdecls("w")}>'
+        '<w:top w:w="50" w:type="dxa"/><w:left w:w="0" w:type="dxa"/>'
+        '<w:bottom w:w="50" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>'
+        "</w:tblCellMar>"
+    ))
+    _set_table_fixed_width(tbl, [13.8, 1.7])
+    set_row_cant_split(tbl.rows[0])
+    for idx_c in (0, 1):
+        tbl.rows[0].cells[idx_c].vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+
+    p_eq = tbl.rows[0].cells[0].paragraphs[0]
+    p_eq.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_eq.paragraph_format.first_line_indent = Cm(0)
+    p_eq.paragraph_format.space_before = Pt(2)
+    p_eq.paragraph_format.space_after = Pt(2)
+    omath_para = parse_xml(
+        '<m:oMathPara xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" '
+        'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        f"<m:oMath>{omath_inner}</m:oMath></m:oMathPara>"
+    )
+    p_eq._p.append(omath_para)
+
+    p_num = tbl.rows[0].cells[1].paragraphs[0]
+    p_num.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p_num.paragraph_format.first_line_indent = Cm(0)
+    p_num.paragraph_format.space_before = Pt(2)
+    p_num.paragraph_format.space_after = Pt(2)
+    r_num = p_num.add_run(eq_num)
+    set_run_font(r_num, size_pt=SIZE_CAPTION, bold=False, italic=False, color_rgb=CAPTION_RGB)
+
+
+def _add_trong_do_block(doc: Document, items: list[str]) -> None:
+    p_intro = doc.add_paragraph(style="Normal")
+    p_intro.paragraph_format.first_line_indent = Cm(1.0)
+    p_intro.paragraph_format.space_before = Pt(2)
+    p_intro.paragraph_format.space_after = Pt(2)
+    r_intro = p_intro.add_run("Trong đó:")
+    set_run_font(r_intro, size_pt=SIZE_BODY, bold=False, italic=False, color_rgb=BLACK_RGB)
+    for item in items:
+        add_bullet_para(doc, None, item, level=0)
+
+
+def _add_theory_equations(doc: Document) -> None:
+    """Chèn 3 công thức toán học OMML chuẩn Word kèm giải thích 'Trong đó:' tại Mục 1.2.4."""
+    # (1.1) Logistic Regression Sigmoid
+    sig_expr = (
+        _omml_r("P")
+        + _omml_delim(_omml_r("y = 1 | x", upright=False))
+        + _omml_r(" = ", upright=True)
+        + _omml_frac(
+            _omml_r("1", upright=True),
+            _omml_r("1 + ", upright=True)
+            + _omml_sup(
+                _omml_r("e"),
+                _omml_r("\u2212", upright=True)
+                + _omml_delim(_omml_sup(_omml_r("w"), _omml_r("T")) + _omml_r("x") + _omml_r(" + ", upright=True) + _omml_r("b")),
+            ),
+        )
+    )
+    _add_numbered_equation(doc, sig_expr, "(1.1)")
+
+    # (1.2) Gradient Boosting Objective (XGBoost / LightGBM)
+    y_hat_sub_sup = _omml_subsup(
+        _omml_acc(_omml_r("y")),
+        _omml_r("i"),
+        _omml_delim(_omml_r("t") + _omml_r("\u22121", upright=True)),
+    )
+    obj_expr = (
+        _omml_sup(_omml_r("Obj", upright=True), _omml_delim(_omml_r("t")))
+        + _omml_r(" = ", upright=True)
+        + _omml_nary(
+            _omml_r("i") + _omml_r("=1", upright=True),
+            _omml_r("N"),
+            _omml_r("L")
+            + _omml_delim(
+                _omml_sub(_omml_r("y"), _omml_r("i"))
+                + _omml_r(", ", upright=True)
+                + y_hat_sub_sup
+                + _omml_r(" + ", upright=True)
+                + _omml_sub(_omml_r("f"), _omml_r("t"))
+                + _omml_delim(_omml_sub(_omml_r("x"), _omml_r("i")))
+            ),
+        )
+        + _omml_r(" + \u03a9", upright=True)
+        + _omml_delim(_omml_sub(_omml_r("f"), _omml_r("t")))
+    )
+    _add_numbered_equation(doc, obj_expr, "(1.2)")
+
+    # (1.3) F1-Score
+    f1_expr = (
+        _omml_sub(_omml_r("F"), _omml_r("1", upright=True))
+        + _omml_r(" = ", upright=True)
+        + _omml_frac(
+            _omml_r("2 \u00b7 ", upright=True) + _omml_r("Precision", upright=True) + _omml_r(" \u00b7 ", upright=True) + _omml_r("Recall", upright=True),
+            _omml_r("Precision", upright=True) + _omml_r(" + ", upright=True) + _omml_r("Recall", upright=True),
+        )
+    )
+    _add_numbered_equation(doc, f1_expr, "(1.3)")
+
+    _add_trong_do_block(doc, [
+        "x_i, y_i: vector 12 đặc trưng đầu vào và nhãn lớp nhị phân thực tế (0: Benign, 1: Malicious) của luồng mạng thứ i (i = 1, ..., N).",
+        "w, b: vector trọng số và hệ số chệch (bias) của mô hình phân loại tuyến tính Logistic Regression.",
+        "Obj^(t): hàm mục tiêu của mô hình tăng cường cây quyết định (XGBoost / LightGBM) tại vòng lặp thứ t.",
+        "y_hat_i^(t-1): giá trị dự đoán tích lũy của mẫu thứ i sau (t - 1) cây quyết định trước đó.",
+        "f_t(x_i): đầu ra của cây quyết định thứ t được cộng thêm tại bước t.",
+        "L(·), Ω(f_t): hàm mất mát nhị phân (binary log-loss) và thành phần điều chuẩn kiểm soát độ phức tạp cây f_t để hạn chế quá khớp.",
+        "Precision, Recall, F_1: độ chính xác dương tính, độ phủ phát hiện và trung bình điều hòa F1-Score dùng để đánh giá phân loại mất cân bằng lớp.",
+    ])
+
+
+# ---------------------------------------------------------------------------
+# Builder Chính (Hỗ trợ 2-Pass Word COM + PyMuPDF Page Convergence)
+# ---------------------------------------------------------------------------
+
+def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
+    pm = page_map or {}
     doc = Document()
     setup_styles_and_settings(doc)
 
     # =========================================================================
-    # SECTION 1: TRANG BÌA (KHUNG VIỀN ĐÔI CHUẨN ĐHBK - ĐHĐN, KHÔNG SỐ TRANG)
+    # SECTION 1: TRANG BÌA (KHUNG VIỀN ĐÔI ĐEN CHUẨN ĐHBK - ĐHĐN / PBL6)
     # =========================================================================
     sec1 = doc.sections[0]
-    configure_section_geometry(sec1, top=2.0, bottom=2.0, left=2.5, right=2.0)
+    configure_section_geometry(sec1, top=2.0, bottom=2.0, left=3.0, right=2.0)
     set_cover_page_borders(sec1)
     sec1.header.is_linked_to_previous = False
     sec1.footer.is_linked_to_previous = False
 
-    p_uni = doc.add_paragraph()
-    p_uni.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_uni.paragraph_format.space_after = Pt(2)
-    p_uni.paragraph_format.line_spacing = 1.15
-    for line_txt, sz, bld in [
-        ("ĐẠI HỌC ĐÀ NẴNG\n", 13.5, True),
-        ("TRƯỜNG ĐẠI HỌC BÁCH KHOA\n", 14.5, True),
-        ("KHOA CÔNG NGHỆ THÔNG TIN\n", 14, True),
-    ]:
-        r = p_uni.add_run(line_txt)
-        set_run_font(r, size_pt=sz, bold=bld, color_rgb=RGBColor(0x0D, 0x3B, 0x66))
-
-    p_contact = doc.add_paragraph()
-    p_contact.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_contact.paragraph_format.space_after = Pt(4)
-    p_contact.paragraph_format.line_spacing = 1.15
-    r_ct = p_contact.add_run(
-        "Tel. (+84.0236) 3736949, Fax. (84-511) 3842771\n"
-        "Website: http://dut.udn.vn/khoacntt, E-mail: cntt@dut.udn.vn"
-    )
-    set_run_font(r_ct, size_pt=10.5, italic=True, color_rgb=RGBColor(71, 85, 105))
-
-    p_sep = doc.add_paragraph()
-    p_sep.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_sep.paragraph_format.space_before = Pt(4)
-    p_sep.paragraph_format.space_after = Pt(24)
-    r_sep = p_sep.add_run("─────────────────────────")
-    set_run_font(r_sep, size_pt=13, bold=True, color_rgb=RGBColor(0x0D, 0x3B, 0x66))
-
-    p_type = doc.add_paragraph()
-    p_type.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_type.paragraph_format.space_after = Pt(22)
-    p_type.paragraph_format.line_spacing = 1.25
-    r_tp1 = p_type.add_run("BÁO CÁO ĐỒ ÁN CUỐI KỲ\n")
-    set_run_font(r_tp1, size_pt=16, bold=True, color_rgb=RGBColor(0x0D, 0x3B, 0x66))
-    r_tp2 = p_type.add_run("HỌC PHẦN: KIỂM THỬ XÂM NHẬP (PENETRATION TESTING)")
-    set_run_font(r_tp2, size_pt=14.5, bold=True, color_rgb=RGBColor(0x1D, 0x4E, 0x89))
-
-    p_title = doc.add_paragraph()
-    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_title.paragraph_format.space_before = Pt(10)
-    p_title.paragraph_format.space_after = Pt(24)
-    p_title.paragraph_format.line_spacing = 1.3
-    r_lbl = p_title.add_run("ĐỀ TÀI (NHÓM 4):\n\n")
-    set_run_font(r_lbl, size_pt=13.5, bold=True, color_rgb=RGBColor(0x0F, 0x17, 0x2A))
-    r_tit = p_title.add_run(
-        "PHÁT HIỆN VÀ PHÂN LOẠI HÀNH VI MÃ ĐỘC BOTNET\n"
-        "TRÊN THIẾT BỊ IoT SỬ DỤNG MACHINE LEARNING\n\n"
-    )
-    set_run_font(r_tit, size_pt=17.5, bold=True, color_rgb=RGBColor(0x99, 0x1B, 0x1B))
-    r_sub = p_title.add_run(
-        "(Nghiên cứu trên Bộ dữ liệu Stratosphere IoT-23 — Mirai, Hajime, Torii\n"
-        "và Hệ thống Giả lập Phòng vệ AI NIDS/IPS 3 Bên Thời gian thực)"
-    )
-    set_run_font(r_sub, size_pt=12, italic=True, color_rgb=RGBColor(51, 65, 85))
-
-    # Bảng thông tin sinh viên (tham khảo cấu trúc QML-DDoS)
-    sv_table = doc.add_table(rows=3, cols=4)
-    sv_table.style = "Table Grid"
-    sv_table.alignment = WD_TABLE_ALIGNMENT.CENTER
-    sv_table.autofit = False
-    sv_widths = [Cm(5.2), Cm(3.2), Cm(3.4), Cm(2.4)]
-    sv_headers = ["Họ tên sinh viên", "Mã sinh viên", "Số điện thoại", "Nhóm"]
-    sv_data = [
-        ("Nguyễn Công Minh", "102230306", "0825385889", "Nhóm 4"),
-        ("Ngô Văn Công", "102230284", "0775745371", "Nhóm 4"),
-    ]
-    for c_i, h in enumerate(sv_headers):
-        cell = sv_table.rows[0].cells[c_i]
-        cell.width = sv_widths[c_i]
-        set_cell_shading(cell, "E2E8F0")
-        set_cell_margins(cell, 70, 70, 90, 90)
-        p = cell.paragraphs[0]
+    def _cpara(text: str = "", size: float = 13.0, bold: bool = False, italic: bool = False,
+               color: RGBColor = BLACK_RGB, sb: float = 0, sa: float = 2, ls: float = 1.15) -> Any:
+        p = doc.add_paragraph(style="Normal")
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_after = Pt(0)
-        r = p.add_run(h)
-        set_run_font(r, size_pt=12, bold=True, color_rgb=RGBColor(0x0D, 0x3B, 0x66))
-    for r_i, row_vals in enumerate(sv_data):
-        for c_i, v in enumerate(row_vals):
-            cell = sv_table.rows[r_i + 1].cells[c_i]
-            cell.width = sv_widths[c_i]
-            set_cell_margins(cell, 70, 70, 90, 90)
+        p.paragraph_format.first_line_indent = Cm(0)
+        p.paragraph_format.space_before = Pt(sb)
+        p.paragraph_format.space_after = Pt(sa)
+        p.paragraph_format.line_spacing = ls
+        if text:
+            r = p.add_run(text)
+            set_run_font(r, size_pt=size, bold=bold, italic=italic, color_rgb=color)
+        return p
+
+    _cpara("ĐẠI HỌC ĐÀ NẴNG", size=13.0, bold=True, sb=4, sa=2)
+    _cpara("TRƯỜNG ĐẠI HỌC BÁCH KHOA", size=13.5, bold=True, sb=0, sa=2)
+    _cpara("KHOA CÔNG NGHỆ THÔNG TIN", size=15.0, bold=True, sb=0, sa=4)
+    _cpara("Tel. (+84.0236) 3736949, Fax. (84-511) 3842771", size=11.0, bold=False, sb=0, sa=2)
+    _cpara("Website: http://dut.udn.vn/khoacntt, E-mail: cntt@dut.udn.vn", size=11.0, bold=False, sb=0, sa=14)
+
+    logo_path = os.path.join(ASSETS_DIR, "dut_it_faculty_logo.jpeg")
+    if os.path.exists(logo_path):
+        p_logo = _cpara(sb=4, sa=14, ls=1.0)
+        p_logo.add_run().add_picture(logo_path, width=Cm(3.2))
+
+    _cpara("BÁO CÁO ĐỒ ÁN CUỐI KỲ", size=20.0, bold=True, color=NAVY_RGB, sb=4, sa=4)
+    _cpara("HỌC PHẦN: KIỂM THỬ XÂM NHẬP (PENETRATION TESTING)", size=14.5, bold=True, color=BLACK_RGB, sb=0, sa=16)
+    _cpara("ĐỀ TÀI (NHÓM 4):", size=13.0, bold=True, sb=0, sa=6)
+    _cpara(
+        "PHÁT HIỆN VÀ PHÂN LOẠI HÀNH VI MÃ ĐỘC BOTNET\n"
+        "TRÊN THIẾT BỊ IoT SỬ DỤNG MACHINE LEARNING",
+        size=15.5, bold=True, color=NAVY_RGB, sb=0, sa=6, ls=1.22,
+    )
+    _cpara(
+        "(Nghiên cứu trên Bộ dữ liệu Stratosphere IoT-23 — Mirai, Hajime, Torii\n"
+        "và Hệ thống Giả lập Phòng vệ AI NIDS/IPS 3 Bên Thời gian thực)",
+        size=12.0, italic=True, color=SUBTITLE_RGB, sb=0, sa=22, ls=1.18,
+    )
+
+    sv_table = doc.add_table(rows=3, cols=3)
+    sv_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _set_table_borders(sv_table, color_hex="000000", sz="6")
+    _set_table_fixed_width(sv_table, [6.5, 4.0, 3.0])
+    cover_rows = [
+        ["Họ tên sinh viên", "Mã sinh viên", "Lớp"],
+        ["Nguyễn Công Minh", "102230306", "23T_DT3"],
+        ["Ngô Văn Công", "102230284", "23T_DT3"],
+    ]
+    for r_i, r_vals in enumerate(cover_rows):
+        set_row_cant_split(sv_table.rows[r_i])
+        for c_i, val in enumerate(r_vals):
+            cell = sv_table.rows[r_i].cells[c_i]
+            if r_i == 0:
+                set_cell_shading(cell, "EAF0F6")
+            set_cell_margins(cell, top=80, bottom=80, left=80, right=80)
+            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
             p = cell.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.LEFT if c_i == 0 else WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.space_after = Pt(0)
-            r = p.add_run(v)
-            set_run_font(r, size_pt=12, bold=(c_i == 0))
+            p.paragraph_format.first_line_indent = Cm(0)
+            p.paragraph_format.space_before = Pt(1)
+            p.paragraph_format.space_after = Pt(1)
+            p.paragraph_format.line_spacing = 1.15
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER if (r_i == 0 or c_i in (1, 2)) else WD_ALIGN_PARAGRAPH.LEFT
+            r = p.add_run(val)
+            set_run_font(r, size_pt=11.5, bold=(r_i == 0), italic=False, color_rgb=BLACK_RGB)
 
-    p_gvhd = doc.add_paragraph()
-    p_gvhd.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_gvhd.paragraph_format.space_before = Pt(28)
-    p_gvhd.paragraph_format.space_after = Pt(6)
-    r_g1 = p_gvhd.add_run("Giảng viên hướng dẫn: ")
-    set_run_font(r_g1, size_pt=13, bold=True)
-    r_g2 = p_gvhd.add_run("ThS. Nguyễn Thế Xuân Ly")
-    set_run_font(r_g2, size_pt=13, bold=False)
-
-    p_repo = doc.add_paragraph()
-    p_repo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_repo.paragraph_format.space_after = Pt(36)
-    r_rp = p_repo.add_run("Kho mã nguồn: https://github.com/vcongggggg/iot-botnet-detection-ml")
-    set_run_font(r_rp, size_pt=11, italic=True, color_rgb=RGBColor(71, 85, 105))
-
-    p_date = doc.add_paragraph()
-    p_date.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_date.paragraph_format.space_before = Pt(24)
-    r_dt = p_date.add_run("Đà Nẵng, 11/2026")
-    set_run_font(r_dt, size_pt=13, bold=True, color_rgb=RGBColor(0x0D, 0x3B, 0x66))
+    _cpara("GVHD :  ThS. Nguyễn Thế Xuân Ly", size=14.0, bold=True, sb=24, sa=40)
+    _cpara("Đà Nẵng, 12/2026", size=14.0, italic=True, sb=18, sa=2)
 
     # =========================================================================
-    # SECTION 2: PHẦN TIỀN ĐỀ (MỤC LỤC TỰ ĐỘNG, VIẾT TẮT, HÌNH ẢNH, BẢNG BIỂU)
+    # SECTION 2: PHẦN TIỀN ĐỀ (LA MÃ i, ii, iii... — CÙNG CẤU TRÚC PBL6)
     # =========================================================================
     sec2 = doc.add_section(WD_SECTION.NEW_PAGE)
-    configure_section_geometry(sec2)
+    configure_section_geometry(sec2, top=2.5, bottom=2.5, left=3.5, right=2.0)
     clear_page_borders(sec2)
     set_page_numbering(sec2, fmt="lowerRoman", start=1)
     sec2.header.is_linked_to_previous = False
     sec2.footer.is_linked_to_previous = False
     p_ft2 = sec2.footer.paragraphs[0]
     p_ft2.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    add_field(p_ft2, "PAGE", font_size=11, italic=False, color_rgb=RGBColor(71, 85, 105))
+    p_ft2.paragraph_format.first_line_indent = Cm(0)
+    add_field(p_ft2, "PAGE", font_size=SIZE_HEADER_FOOTER, italic=True, color_rgb=BLACK_RGB)
 
-    # MỤC LỤC TỰ ĐỘNG WORD
-    p_toc_title = doc.add_paragraph()
-    p_toc_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_toc_title.paragraph_format.space_before = Pt(6)
-    p_toc_title.paragraph_format.space_after = Pt(12)
-    r_tt = p_toc_title.add_run("MỤC LỤC")
-    set_run_font(r_tt, size_pt=16, bold=True, color_rgb=RGBColor(0x0D, 0x3B, 0x66))
+    # 1. LỜI CẢM ƠN VÀ LỜI CAM ĐOAN
+    _add_front_matter_title(doc, "LỜI CẢM ƠN VÀ LỜI CAM ĐOAN", page_break=False)
+    for txt in [
+        (
+            "Nhóm nghiên cứu (Nhóm 4) xin bày tỏ lòng biết ơn chân thành tới Giảng viên hướng dẫn ThS. Nguyễn Thế Xuân Ly "
+            "cùng quý Thầy, Cô Khoa Công nghệ Thông tin, Trường Đại học Bách khoa — Đại học Đà Nẵng đã tận tình giảng dạy, "
+            "định hướng nghiên cứu và góp ý chuyên sâu giúp nhóm hoàn thiện Đồ án cuối kỳ học phần Kiểm thử Xâm nhập."
+        ),
+        (
+            "Nhóm cũng xin cảm ơn Stratosphere Laboratory (Czech Technical University in Prague) đã công bố bộ dữ liệu "
+            "Stratosphere IoT-23 cùng cộng đồng phần mềm mã nguồn mở (LightGBM, XGBoost, Scikit-learn, SHAP, Zeek) đã cung cấp "
+            "nền tảng chuẩn mực để nhóm thực hiện các kiểm định định lượng."
+        ),
+        (
+            "Nhóm xin cam đoan toàn bộ quy trình tái lập và tiền xử lý dữ liệu (build_combined_dataset.py, split_iot23.py, "
+            "train_pipeline.py), mã nguồn kiểm thử và đánh giá (evaluate_shap.py, evaluate_multiclass.py, evaluate_ablation.py, "
+            "evaluate_ood.py), hệ thống diễn tập 3 bên (live_demo/) và mọi số liệu thực nghiệm trong báo cáo này đều do hai thành viên "
+            "Nguyễn Công Minh và Ngô Văn Công trực tiếp thiết kế, thực thi và kiểm chứng độc lập."
+        ),
+    ]:
+        add_body_para(doc, txt, indent=True)
+
+    p_sign = doc.add_paragraph(style="Normal")
+    p_sign.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    p_sign.paragraph_format.first_line_indent = Cm(0)
+    p_sign.paragraph_format.space_before = Pt(18)
+    r_sign = p_sign.add_run("Đà Nẵng, tháng 12 năm 2026\nNhóm sinh viên thực hiện: Nguyễn Công Minh & Ngô Văn Công")
+    set_run_font(r_sign, size_pt=SIZE_BODY, bold=False, italic=True, color_rgb=BLACK_RGB)
+
+    # 2. MỤC LỤC (TOC 1-2 ONLY)
+    _add_front_matter_title(doc, "MỤC LỤC", page_break=True)
     insert_toc_field(doc)
-    doc.add_page_break()
 
-    # DANH MỤC CÁC TỪ VIẾT TẮT
-    add_heading_custom(doc, "DANH MỤC CÁC TỪ VIẾT TẮT", level=1)
+    # 3. DANH MỤC HÌNH ẢNH (2-pass số trang thật)
+    _add_front_matter_title(doc, "DANH MỤC HÌNH ẢNH", page_break=True)
+    fig_list = [
+        ("Hình 1.1", "Kiến trúc tổng thể hệ thống phòng vệ AI NIDS và mô hình giả lập 3 bên"),
+        ("Hình 2.1", "Phân bố nhãn lớp Benign (8,74%) và Malicious (91,26%) trên 5.696.295 bản ghi IoT-23"),
+        ("Hình 2.2", "Phân bố trạng thái kết nối Zeek (conn_state) theo nhãn Benign và Malicious"),
+        ("Hình 2.3", "Phân bố giao thức tầng giao vận (TCP, UDP, ICMP) theo nhãn lưu lượng"),
+        ("Hình 2.4", "Top 10 cổng đích bị Botnet tấn công nhiều nhất trong Stratosphere IoT-23"),
+        ("Hình 2.5", "Phân bố thời lượng phiên kết nối (duration) thang log10 giữa Benign và Malicious"),
+        ("Hình 2.6", "So sánh tải trọng truyền tải (orig_bytes và resp_bytes) giữa Benign và Malicious"),
+        ("Hình 2.7", "Phân bố số lượng gói tin gửi từ nguồn (orig_pkts) minh họa quét cổng SYN 1 gói"),
+        ("Hình 2.8", "Tỷ lệ phân bố các kịch bản và họ mã độc Botnet IoT trong dữ liệu mẫu"),
+        ("Hình 2.9", "Ma trận tương quan Pearson và điểm Mutual Information trên 100.000 mẫu Train phân tầng"),
+        ("Hình 2.10", "Bản đồ nhiệt tỷ lệ độc hại (%) theo cổng đích x conn_state trên toàn bộ Test Set (Benign S0 = 90,87%)"),
+        ("Hình 2.11", "Hồ sơ đặc trưng lưu lượng (median thang symlog) của 6 lớp hành vi trên toàn bộ 4,55M Train"),
+        ("Hình 2.12", "Tỷ lệ giá trị khuyết thiếu ('-') trong Zeek Conn-Log trên 4,55M luồng Train"),
+        ("Hình 2.13", "Ma trận 11 kịch bản (scenario_tag) x 11 nhãn chi tiết (detailed-label) trên 5.696.295 bản ghi"),
+        ("Hình 2.14", "Đường cong đánh đổi ngưỡng quyết định (0,01–0,95) trên 100.000 mẫu validation split lấy từ train (in-sample với deployed bundle)"),
+        ("Hình 2.15", "Đối sánh F1-Score và thời gian huấn luyện 5 mô hình ML (benchmark_results.csv)"),
+        ("Hình 2.16", "Đối sánh thời gian huấn luyện và thời gian suy luận Full Test Set của 5 mô hình ML"),
+        ("Hình 2.17", "Ma trận nhầm lẫn của LightGBM Canonical trên 1.139.259 luồng kiểm thử độc lập"),
+        ("Hình 2.18", "Đường cong ROC-AUC và PR-AUC của 5 mô hình trên toàn bộ 1.139.259 luồng Test"),
+        ("Hình 2.19", "Xếp hạng mức độ đóng góp 12 đặc trưng theo Split Count thực tế trong LightGBM"),
+        ("Hình 2.20", "Giải thích mức độ ảnh hưởng đặc trưng với Native TreeSHAP trên 10.000 mẫu Test phân tầng"),
+        ("Hình 2.21", "Phân tích bất đối xứng lưu lượng gói tin gửi (orig_pkts) và nhận (resp_pkts)"),
+        ("Hình 2.22", "Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc"),
+        ("Hình 2.23", "Ma trận nhầm lẫn chuẩn hóa của mô hình Multiclass LightGBM 6 lớp hành vi"),
+        ("Hình 2.24", "Đối sánh True Retrain Ablation Study (F1-Score & PR-AUC) trên 1.139.259 luồng Test"),
+        ("Hình 2.25", "Ma trận 4-Scenario Leave-One-Scenario-Out (LOSO) với Fixed 50k Benign Hold-out Pool"),
+        ("Hình 2.26", "Đối sánh ROC-AUC và PR-AUC trên 6.495 luồng Torii thô (Deployed Overlap vs Strict OOD)"),
+        ("Hình 3.1", "Ảnh chụp thực tế giao diện Quản trị viên Admin SOC Dashboard (Cổng 5000)"),
+        ("Hình 3.2", "Ảnh chụp thực tế giao diện Thiết bị IoT Nạn nhân Victim Portal (Cổng 8088)"),
+        ("Hình 3.3", "Ảnh chụp thực tế giao diện Kẻ tấn công Red Team Botnet Console (Cổng 9090)"),
+        ("Hình 3.4", "Đối sánh 3 lớp phòng thủ (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2) qua 3 lượt reset sạch trên Demo 3 bên"),
+    ]
+    fig_rows = [[sym, title, pm.get(sym, "...")] for sym, title in fig_list]
+    add_styled_table(
+        doc,
+        ["Ký hiệu", "Tên hình ảnh / biểu đồ", "Trang"],
+        fig_rows,
+        col_widths=[2.3, 11.4, 1.8],
+        center_cols={0, 2},
+        font_size_pt=SIZE_TABLE,
+    )
+
+    # 4. DANH MỤC BẢNG BIỂU (2-pass số trang thật)
+    _add_front_matter_title(doc, "DANH MỤC BẢNG BIỂU", page_break=True)
+    tbl_list = [
+        ("Bảng 1.1", "Đối sánh đặc điểm kỹ thuật và dấu hiệu mạng của 3 họ Botnet: Mirai, Hajime, Torii"),
+        ("Bảng 2.1", "Mô tả 23 trường dữ liệu nguyên bản trong Zeek Conn-Log (Stratosphere IoT-23)"),
+        ("Bảng 2.2", "Thống kê phân bố nhãn sau chia tách phân tầng Stratified 80/20 (5.696.295 dòng)"),
+        ("Bảng 2.3", "Kết quả đối sánh định lượng 5 thuật toán Machine Learning trên Full Test Set (1.139.259 dòng)"),
+        ("Bảng 2.4", "Báo cáo phân loại chi tiết của LightGBM trên 1.139.259 luồng Test độc lập"),
+        ("Bảng 2.5", "Bảng xếp hạng ROC-AUC và PR-AUC thực nghiệm của 5 mô hình trên Full Test Set (1.139.259 dòng)"),
+        ("Bảng 2.6", "Đối sánh mức độ đóng góp 12 đặc trưng theo Split Count và Native TreeSHAP (10.000 mẫu Test)"),
+        ("Bảng 2.7", "Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc và kịch bản"),
+        ("Bảng 2.8", "Kết quả đánh giá mô hình Multiclass LightGBM phân loại 6 lớp hành vi"),
+        ("Bảng 2.9", "Kết quả phân tích độ nhạy đặc trưng bằng True Retrain Ablation trên 1.139.259 luồng Test"),
+        ("Bảng 2.10", "Xếp hạng mức độ quan trọng đặc trưng theo Permutation Importance phân tầng (50.000 mẫu Test)"),
+        ("Bảng 2.11", "Kết quả kiểm thử ngoài miền (4-Scenario LOSO & Torii Raw OOD) với Fixed 50k Benign Pool"),
+        ("Bảng 3.1", "Cấu hình cổng dịch vụ và vai trò của 3 phân hệ trong hệ thống giả lập"),
+        ("Bảng 3.2", "Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2)"),
+    ]
+    tbl_rows = [[sym, title, pm.get(sym, "...")] for sym, title in tbl_list]
+    add_styled_table(
+        doc,
+        ["Ký hiệu", "Tên bảng số liệu", "Trang"],
+        tbl_rows,
+        col_widths=[2.3, 11.4, 1.8],
+        center_cols={0, 2},
+        font_size_pt=SIZE_TABLE,
+    )
+
+    # 5. DANH MỤC CÁC TỪ VIẾT TẮT
+    _add_front_matter_title(doc, "DANH MỤC CÁC TỪ VIẾT TẮT", page_break=True)
     abbrev_rows = [
         ("AI", "Artificial Intelligence", "Trí tuệ nhân tạo"),
         ("API", "Application Programming Interface", "Giao diện lập trình ứng dụng"),
@@ -558,91 +1014,39 @@ def build_complete_word_report():
     ]
     add_styled_table(
         doc,
-        ["TỪ VIẾT TẮT", "TIẾNG ANH", "TIẾNG VIỆT"],
+        ["Từ viết tắt", "Thuật ngữ tiếng Anh", "Nghĩa tiếng Việt"],
         abbrev_rows,
-        caption_text="Bảng 0.1: Danh mục 37 từ viết tắt sử dụng trong báo cáo",
-        col_widths=[2.8, 6.4, 6.8],
+        col_widths=[2.6, 5.2, 7.7],
         center_cols={0},
+        font_size_pt=SIZE_TABLE,
     )
-    doc.add_page_break()
 
-    # DANH MỤC HÌNH ẢNH (ĐÚNG MẪU SLIDE 5 FORM_BAOCAO)
-    add_heading_custom(doc, "DANH MỤC HÌNH ẢNH", level=1)
-    fig_list = [
-        ("Hình 1.1", "Kiến trúc tổng thể hệ thống phòng vệ AI NIDS và mô hình giả lập 3 bên"),
-        ("Hình 2.1", "Phân bố nhãn lớp Benign (8,74%) và Malicious (91,26%) trên 5.696.295 bản ghi IoT-23"),
-        ("Hình 2.2", "Phân bố trạng thái kết nối Zeek (conn_state) theo nhãn Benign và Malicious"),
-        ("Hình 2.3", "Phân bố giao thức tầng giao vận (TCP, UDP, ICMP) theo nhãn lưu lượng"),
-        ("Hình 2.4", "Top 10 cổng đích bị Botnet tấn công nhiều nhất trong Stratosphere IoT-23"),
-        ("Hình 2.5", "Phân bố thời lượng phiên kết nối (duration) thang log10 giữa Benign và Malicious"),
-        ("Hình 2.6", "So sánh tải trọng truyền tải (orig_bytes và resp_bytes) giữa Benign và Malicious"),
-        ("Hình 2.7", "Phân bố số lượng gói tin gửi từ nguồn (orig_pkts) minh họa quét cổng SYN 1 gói"),
-        ("Hình 2.8", "Tỷ lệ phân bố các kịch bản và họ mã độc Botnet IoT trong dữ liệu mẫu"),
-        ("Hình 2.9", "Ma trận tương quan Pearson và điểm Mutual Information trên 100.000 mẫu Train phân tầng"),
-        ("Hình 2.10", "Bản đồ nhiệt tỷ lệ độc hại (%) theo cổng đích x conn_state trên toàn bộ Test Set (Benign S0 = 90,87%)"),
-        ("Hình 2.11", "Hồ sơ đặc trưng lưu lượng (median thang symlog) của 6 lớp hành vi trên toàn bộ 4,55M Train"),
-        ("Hình 2.12", "Tỷ lệ giá trị khuyết thiếu ('-') trong Zeek Conn-Log trên 4,55M luồng Train"),
-        ("Hình 2.13", "Ma trận 11 kịch bản (scenario_tag) x 11 nhãn chi tiết (detailed-label) trên 5.696.295 bản ghi"),
-        ("Hình 2.14", "Đường cong đánh đổi ngưỡng quyết định (0,01–0,95) trên 100.000 mẫu validation split lấy từ train (in-sample với deployed bundle)"),
-        ("Hình 2.15", "Đối sánh F1-Score và thời gian huấn luyện 5 mô hình ML (benchmark_results.csv)"),
-        ("Hình 2.16", "Đối sánh thời gian huấn luyện và thời gian suy luận Full Test Set của 5 mô hình ML"),
-        ("Hình 2.17", "Ma trận nhầm lẫn của LightGBM Canonical trên 1.139.259 luồng kiểm thử độc lập"),
-        ("Hình 2.18", "Đường cong ROC-AUC và PR-AUC của 5 mô hình trên toàn bộ 1.139.259 luồng Test"),
-        ("Hình 2.19", "Xếp hạng mức độ đóng góp 12 đặc trưng theo Split Count thực tế trong LightGBM"),
-        ("Hình 2.20", "Giải thích mức độ ảnh hưởng đặc trưng với Native TreeSHAP trên 10.000 mẫu Test phân tầng"),
-        ("Hình 2.21", "Phân tích bất đối xứng lưu lượng gói tin gửi (orig_pkts) và nhận (resp_pkts)"),
-        ("Hình 2.22", "Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc"),
-        ("Hình 2.23", "Ma trận nhầm lẫn chuẩn hóa của mô hình Multiclass LightGBM 6 lớp hành vi"),
-        ("Hình 2.24", "Đối sánh True Retrain Ablation Study (F1-Score & PR-AUC) trên 1.139.259 luồng Test"),
-        ("Hình 2.25", "Ma trận 4-Scenario Leave-One-Scenario-Out (LOSO) với Fixed 50k Benign Hold-out Pool"),
-        ("Hình 2.26", "Đối sánh ROC-AUC và PR-AUC trên 6.495 luồng Torii thô (Deployed Overlap vs Strict OOD)"),
-        ("Hình 3.1", "Ảnh chụp thực tế giao diện Quản trị viên Admin SOC Dashboard (Cổng 5000)"),
-        ("Hình 3.2", "Ảnh chụp thực tế giao diện Thiết bị IoT Nạn nhân Victim Portal (Cổng 8088)"),
-        ("Hình 3.3", "Ảnh chụp thực tế giao diện Kẻ tấn công Red Team Botnet Console (Cổng 9090)"),
-        ("Hình 3.4", "Đối sánh 3 lớp phòng thủ (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2) qua 3 lượt reset sạch"),
+    # 6. PHÂN CÔNG CÔNG VIỆC
+    _add_front_matter_title(doc, "PHÂN CÔNG CÔNG VIỆC", page_break=True)
+    assign_rows = [
+        ("1", "Khảo sát 16 tài liệu học thuật về an ninh IoT, Botnet (Mirai, Hajime, Torii), Zeek Conn-Log và phương pháp đánh giá PR-AUC/OOD", "Nguyễn Công Minh\nNgô Văn Công"),
+        ("2", "Tái lập tập hợp nhất IoT-23 (5.696.295 bản ghi), chia tách phân tầng Stratified 80/20 và chuẩn hóa trích xuất 12 đặc trưng (nids_encoders.py)", "Ngô Văn Công"),
+        ("3", "Huấn luyện và đối sánh 5 thuật toán ML (train_pipeline.py), đóng gói bundle Nhị phân và Đa lớp 6 hành vi chuẩn chống rò rỉ", "Ngô Văn Công"),
+        ("4", "Thực hiện EDA chuyên sâu toàn tập (generate_eda_figures.py, generate_advanced_eda.py) và giải mã Native TreeSHAP (evaluate_shap.py)", "Nguyễn Công Minh"),
+        ("5", "Kiểm định ROC/PR-AUC toàn tập, True Retrain Ablation, Permutation Importance và 4-Scenario LOSO OOD (evaluate_ablation.py, evaluate_ood.py)", "Ngô Văn Công\nNguyễn Công Minh"),
+        ("6", "Xây dựng phân hệ Blue Team Trạm gác AI NIDS / SOC Dashboard (:5000) tích hợp Hybrid-L2, bảo mật X-SOC-Token & cầu nối Zeek log", "Ngô Văn Công"),
+        ("7", "Xây dựng phân hệ Red Team Botnet Console (:9090) với 5 kịch bản kiểm thử và Thiết bị IoT Nạn nhân (:8088/:2323) Fail-Closed", "Nguyễn Công Minh"),
+        ("8", "Chạy kiểm thử tự động PyTest (25/25), diễn tập đo lường thực chiến 3 vòng reset sạch (run_demo_and_capture.py) và hoàn thiện báo cáo/slide", "Nguyễn Công Minh\nNgô Văn Công"),
     ]
     add_styled_table(
         doc,
-        ["SỐ TT", "TIÊU ĐỀ HÌNH ẢNH"],
-        fig_list,
-        caption_text="Bảng 0.2: Danh mục 31 hình ảnh và biểu đồ khoa học 300 DPI",
-        col_widths=[2.8, 13.2],
+        ["TT", "Nội dung công việc thực hiện", "Sinh viên phụ trách"],
+        assign_rows,
+        col_widths=[1.1, 9.7, 4.7],
         center_cols={0},
-    )
-    doc.add_page_break()
-
-    # DANH MỤC BẢNG BIỂU
-    add_heading_custom(doc, "DANH MỤC BẢNG BIỂU", level=1)
-    tbl_list = [
-        ("Bảng 1.1", "Đối sánh đặc điểm kỹ thuật và dấu hiệu mạng của 3 họ Botnet: Mirai, Hajime, Torii"),
-        ("Bảng 2.1", "Mô tả 23 trường dữ liệu nguyên bản trong Zeek Conn-Log (Stratosphere IoT-23)"),
-        ("Bảng 2.2", "Thống kê phân bố nhãn sau chia tách phân tầng Stratified 80/20 (5.696.295 dòng)"),
-        ("Bảng 2.3", "Kết quả đối sánh định lượng 5 thuật toán Machine Learning trên Full Test Set (1.139.259 dòng)"),
-        ("Bảng 2.4", "Báo cáo phân loại chi tiết của LightGBM trên 1.139.259 luồng Test độc lập"),
-        ("Bảng 2.5", "Bảng xếp hạng ROC-AUC và PR-AUC thực nghiệm của 5 mô hình trên Full Test Set (1.139.259 dòng)"),
-        ("Bảng 2.6", "Đối sánh mức độ đóng góp 12 đặc trưng theo Split Count và Native TreeSHAP (10.000 mẫu Test)"),
-        ("Bảng 2.7", "Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc và kịch bản"),
-        ("Bảng 2.8", "Kết quả đánh giá mô hình Multiclass LightGBM phân loại 6 lớp hành vi"),
-        ("Bảng 2.9", "Kết quả phân tích độ nhạy đặc trưng bằng True Retrain Ablation trên 1.139.259 luồng Test"),
-        ("Bảng 2.10", "Xếp hạng mức độ quan trọng đặc trưng theo Permutation Importance phân tầng (50.000 mẫu Test)"),
-        ("Bảng 2.11", "Kết quả kiểm thử ngoài miền (4-Scenario LOSO & Torii Raw OOD) với Fixed 50k Benign Pool"),
-        ("Bảng 3.1", "Cấu hình cổng dịch vụ và vai trò của 3 phân hệ trong hệ thống giả lập"),
-        ("Bảng 3.2", "Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2)"),
-    ]
-    add_styled_table(
-        doc,
-        ["SỐ TT", "TIÊU ĐỀ BẢNG BIỂU"],
-        tbl_list,
-        caption_text="Bảng 0.3: Danh mục 14 bảng biểu số liệu và phân tích kỹ thuật",
-        col_widths=[2.8, 13.2],
-        center_cols={0},
+        font_size_pt=SIZE_TABLE,
     )
 
     # =========================================================================
     # SECTION 3: NỘI DUNG CHÍNH (SỐ TRANG Ả RẬP BẮT ĐẦU TỪ 1)
     # =========================================================================
     sec3 = doc.add_section(WD_SECTION.NEW_PAGE)
-    configure_section_geometry(sec3)
+    configure_section_geometry(sec3, top=2.5, bottom=2.5, left=3.5, right=2.0)
     clear_page_borders(sec3)
     set_page_numbering(sec3, fmt="decimal", start=1)
     sec3.header.is_linked_to_previous = False
@@ -650,20 +1054,24 @@ def build_complete_word_report():
 
     p_hd3 = sec3.header.paragraphs[0]
     p_hd3.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    set_paragraph_bottom_border(p_hd3, color_hex="CBD5E1", sz="4")
-    r_hd3 = p_hd3.add_run("Báo cáo Đồ án Cuối kỳ Học phần Kiểm thử Xâm nhập — Nhóm 4 (ĐH Bách Khoa - ĐH Đà Nẵng)")
-    set_run_font(r_hd3, size_pt=9.5, italic=True, color_rgb=RGBColor(100, 116, 139))
+    p_hd3.paragraph_format.first_line_indent = Cm(0)
+    p_hd3.paragraph_format.space_before = Pt(0)
+    p_hd3.paragraph_format.space_after = Pt(2)
+    set_paragraph_bottom_border(p_hd3, color_hex="CCCCCC", sz="4")
+    r_hd3 = p_hd3.add_run("Báo cáo Đồ án Cuối kỳ Học phần Kiểm thử Xâm nhập  |  Phát hiện & Phân loại Botnet IoT (Nhóm 4)")
+    set_run_font(r_hd3, size_pt=SIZE_HEADER_FOOTER, bold=False, italic=True, color_rgb=HEADER_GRAY_RGB)
 
     p_ft3 = sec3.footer.paragraphs[0]
-    p_ft3.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    r_ft_pre = p_ft3.add_run("Phát hiện & Phân loại Botnet IoT (IoT-23) | Trang ")
-    set_run_font(r_ft_pre, size_pt=10, italic=True, color_rgb=RGBColor(100, 116, 139))
-    add_field(p_ft3, "PAGE", font_size=10, italic=False, color_rgb=RGBColor(51, 65, 85))
+    p_ft3.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_ft3.paragraph_format.first_line_indent = Cm(0)
+    p_ft3.paragraph_format.space_before = Pt(0)
+    p_ft3.paragraph_format.space_after = Pt(0)
+    add_field(p_ft3, "PAGE", font_size=SIZE_HEADER_FOOTER, italic=False, color_rgb=BLACK_RGB)
 
     # =========================================================================
-    # MỞ ĐẦU (5 MỤC CHUẨN SLIDE 6 FORM_BAOCAO)
+    # MỞ ĐẦU (5 MỤC)
     # =========================================================================
-    add_heading_custom(doc, "MỞ ĐẦU", level=1)
+    add_heading_custom(doc, "MỞ ĐẦU", level=1, page_break_before=False)
 
     add_heading_custom(doc, "1. Tính cấp thiết và lý do chọn đề tài", level=2)
     add_body_para(
@@ -672,28 +1080,30 @@ def build_complete_word_report():
         "bộ định tuyến gia đình, cảm biến công nghiệp và khóa cửa thông minh kết nối trực tiếp vào mạng toàn cầu. "
         "Tuy nhiên, do bị giới hạn chặt chẽ về chi phí phần cứng, bộ nhớ RAM và năng lượng, phần lớn thiết bị IoT "
         "thương mại thiếu các cơ chế bảo vệ cơ bản: sử dụng mật khẩu mặc định cứng (hard-coded credentials), "
-        "mở dịch vụ quản trị từ xa không mã hóa (Telnet cổng 23/2323, SSH cổng 22, ADB cổng 5555) và chậm vá lỗi firmware."
+        "mở dịch vụ quản trị từ xa không mã hóa (Telnet cổng 23/2323, SSH cổng 22, ADB cổng 5555) và chậm vá lỗi firmware "
+        "như cảnh báo trong chuẩn OWASP Internet of Things (IoT) Top 10 (16)."
     )
     add_body_para(
         doc,
         "Điểm yếu này đã biến thiết bị IoT thành mục tiêu lây nhiễm hàng đầu của các mạng máy tính ma (Botnet) "
-        "như Mirai (gây bão DDoS vượt mức 1,2 Tbps), Hajime (mạng ngang hàng P2P không máy chủ điều khiển cố định) "
-        "và Torii (backdoor đa kiến trúc có cơ chế ẩn mình bền vững). Các hệ thống phát hiện xâm nhập dựa trên chữ ký tĩnh "
-        "(Signature-based IDS) dễ dàng bị qua mặt khi mã độc thay đổi payload hoặc dùng kết nối mã hóa. Ngược lại, hành vi "
-        "giao tiếp mạng ở tầng giao vận và phiên kết nối (quét cổng SYN tốc độ cao, vét cạn mật khẩu, kết nối C&C định kỳ, "
-        "bão gói tin DDoS) luôn để lại dấu ấn đặc trưng trong nhật ký luồng mạng (Zeek Conn-Log). Vì vậy, đề tài "
-        "\"Phát hiện và phân loại hành vi mã độc Botnet trên thiết bị IoT sử dụng Machine Learning\" mang ý nghĩa "
+        "như Mirai theo nghiên cứu của M. Antonakakis và cộng sự (2) (gây bão DDoS vượt mức 1,2 Tbps), Hajime theo phân tích "
+        "của S. Edwards và I. Profetis (5) (mạng ngang hàng P2P không máy chủ điều khiển cố định) và Torii theo báo cáo "
+        "của J. Kroustek và cộng sự (6) (backdoor đa kiến trúc có cơ chế ẩn mình bền vững). Các hệ thống phát hiện xâm nhập "
+        "dựa trên chữ ký tĩnh (Signature-based IDS) dễ dàng bị qua mặt khi mã độc thay đổi payload hoặc dùng kết nối mã hóa. "
+        "Ngược lại, hành vi giao tiếp mạng ở tầng giao vận và phiên kết nối (quét cổng SYN tốc độ cao, vét cạn mật khẩu, "
+        "kết nối C&C định kỳ, bão gói tin DDoS) luôn để lại dấu ấn đặc trưng trong nhật ký luồng mạng (Zeek Conn-Log). "
+        "Vì vậy, đề tài \"Phát hiện và phân loại hành vi mã độc Botnet trên thiết bị IoT sử dụng Machine Learning\" mang ý nghĩa "
         "cấp thiết cả về nghiên cứu học thuật lẫn thực hành kiểm thử xâm nhập."
     )
 
     add_heading_custom(doc, "2. Mục tiêu của đề tài", level=2)
-    add_bullet_para(doc, "Phân tích lý thuyết và hành vi mã độc: ", "Làm rõ kiến trúc mạng IoT, bề mặt tấn công phổ biến và giải phẫu vòng đời hoạt động trên nhật ký Zeek Conn-Log của 3 họ Botnet tiêu biểu: Mirai, Hajime và Torii.")
-    add_bullet_para(doc, "Xử lý toàn diện dữ liệu lớn chống rò rỉ: ", "Khai thác 100% tập dữ liệu trích xuất từ Stratosphere IoT-23 (5.696.295 bản ghi), áp dụng chia tách phân tầng Stratified 80/20 (4.557.036 dòng Train / 1.139.259 dòng Test độc lập) và loại bỏ hoàn toàn các trường định danh tĩnh gây học vẹt.")
+    add_bullet_para(doc, "Phân tích lý thuyết và hành vi mã độc: ", "Làm rõ kiến trúc mạng IoT, bề mặt tấn công phổ biến và giải phẫu vòng đời hoạt động trên nhật ký Zeek Conn-Log của 3 họ Botnet tiêu biểu: Mirai (2), Hajime (5) và Torii (6).")
+    add_bullet_para(doc, "Xử lý toàn diện dữ liệu lớn chống rò rỉ: ", "Khai thác 100% tập dữ liệu trích xuất từ Stratosphere IoT-23 (1) (5.696.295 bản ghi), áp dụng chia tách phân tầng Stratified 80/20 (4.557.036 dòng Train / 1.139.259 dòng Test độc lập) và loại bỏ hoàn toàn các trường định danh tĩnh gây học vẹt.")
     add_bullet_para(doc, "Đối sánh đa thuật toán và kiểm chứng nâng cao: ", "Thực nghiệm khách quan 5 thuật toán (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGBM), mở rộng phân loại đa lớp (6 lớp hành vi), giải thích bằng Native TreeSHAP, phân tích độ nhạy (True Retrain Ablation & Permutation Importance) và kiểm thử ngoài miền 4 kịch bản LOSO (Hakai, Muhstik, Mirai-Var, Torii) bằng PR-AUC.")
     add_bullet_para(doc, "Xây dựng hệ thống thực nghiệm 3 bên: ", "Triển khai mô hình giả lập Tấn công - Phòng thủ 3 phân hệ (Red Team Botnet Console cổng 9090, AI NIDS Admin SOC Dashboard cổng 5000 tích hợp Hybrid-L2 & Multiclass, Victim IoT Smart Camera cổng 8088 & Telnet 2323) hỗ trợ diễn tập trực tiếp trên 1 hoặc 2 máy tính qua mạng LAN/Wi-Fi.")
 
     add_heading_custom(doc, "3. Phạm vi và đối tượng nghiên cứu", level=2)
-    add_bullet_para(doc, "Đối tượng nghiên cứu: ", "Siêu dữ liệu luồng mạng (Network Flow Metadata) trích xuất theo chuẩn Zeek conn.log từ bộ dữ liệu quốc tế Stratosphere IoT-23 (Czech Technical University, 2020) cùng lưu lượng mô phỏng các pha Botnet Kill-Chain.")
+    add_bullet_para(doc, "Đối tượng nghiên cứu: ", "Siêu dữ liệu luồng mạng (Network Flow Metadata) trích xuất theo chuẩn Zeek conn.log (7) từ bộ dữ liệu quốc tế Stratosphere IoT-23 của S. Garcia và cộng sự (1) cùng lưu lượng mô phỏng các pha Botnet Kill-Chain.")
     add_bullet_para(doc, "Phạm vi nghiên cứu: ", "Tập trung vào bài toán phát hiện và phân loại xâm nhập tại cổng mạng biên (IoT Gateway NIDS/IPS) đối với 4 nhóm hành vi chính: Horizontal Port Scan, Telnet/SSH Credential Brute-Force, C&C Beaconing và DDoS SYN/UDP Flood. Hệ thống thực nghiệm Chương 3 được thiết kế dưới dạng Simulation Testbed trong môi trường phòng Lab, kèm cầu nối live_demo/live_pcap_bridge.py hỗ trợ đọc luồng Zeek conn.log thời gian thực.")
 
     add_heading_custom(doc, "4. Nội dung thực hiện của đề tài", level=2)
@@ -708,12 +1118,10 @@ def build_complete_word_report():
     )
 
     add_heading_custom(doc, "5. Bố cục của báo cáo", level=2)
-    add_body_para(doc, "Báo cáo gồm 3 chương chính, phần Mở đầu, Kết luận và Tài liệu tham khảo:")
+    add_body_para(doc, "Ngoài phần Mở đầu, Kết luận và Tài liệu tham khảo, nội dung chính của báo cáo được tổ chức thành 3 chương:")
     add_bullet_para(doc, "Chương 1 - Cơ sở lý thuyết: ", "Trình bày tổng quan đề tài, đặc thù bề mặt tấn công IoT, giải phẫu 3 họ Botnet (Mirai, Hajime, Torii), kiến trúc Zeek NIDS và nguyên lý 5 thuật toán học máy cùng bộ chỉ số đánh giá.")
-    add_bullet_para(doc, "Chương 2 - Đề xuất mô hình và thực nghiệm: ", "Mô tả bộ dữ liệu Stratosphere IoT-23, quy trình tiền xử lý 12 đặc trưng chống rò rỉ (Option A), EDA chuyên sâu, kết quả đối sánh 5 mô hình trên Full Test Set và các phân tích nâng cao (SHAP, Multiclass, True Retrain Ablation, Permutation Importance, 4-Scenario LOSO OOD & PR-AUC).")
+    add_bullet_para(doc, "Chương 2 - Đề xuất mô hình và thực nghiệm: ", "Mô tả bộ dữ liệu Stratosphere IoT-23, quy trình tiền xử lý 12 đặc trưng chống rò rỉ dữ liệu, EDA chuyên sâu, kết quả đối sánh 5 mô hình trên Full Test Set và các phân tích nâng cao (SHAP, Multiclass, True Retrain Ablation, Permutation Importance, 4-Scenario LOSO OOD & PR-AUC).")
     add_bullet_para(doc, "Chương 3 - Xây dựng hệ thống phát hiện và phân loại mã độc Botnet IoT: ", "Trình bày môi trường công nghệ, kiến trúc 3 phân hệ bảo mật (ThreadingHTTPServer, X-SOC-Token, chống XSS, Hybrid-L2, Multiclass), các chức năng cho Admin/User/Red Team và kết quả kiểm thử thực chiến 3 lớp (ML Trực tiếp, ML + IP-Blacklist và Hybrid-L2).")
-
-    doc.add_page_break()
 
     # =========================================================================
     # CHƯƠNG 1: CƠ SỞ LÝ THUYẾT
@@ -723,11 +1131,12 @@ def build_complete_word_report():
     add_heading_custom(doc, "1.1. Giới thiệu về đề tài", level=2)
     add_body_para(
         doc,
-        "Trong hoạt động kiểm thử xâm nhập (Penetration Testing) và vận hành an ninh mạng hiện đại, "
+        "Trong hoạt động kiểm thử xâm nhập (Penetration Testing) theo đề cương học phần (15) và vận hành an ninh mạng hiện đại, "
         "việc bảo vệ thiết bị IoT gặp trở ngại lớn vì phần lớn thiết bị đầu cuối sử dụng hệ điều hành nhúng rút gọn "
         "(như Embedded Linux, BusyBox) với vài chục MB bộ nhớ RAM, không đủ tài nguyên cài đặt phần mềm phòng chống mã độc "
         "tại đầu cuối (EDR/Antivirus). Do đó, hướng tiếp cận thực tế nhất là đặt Hệ thống Phát hiện và Ngăn chặn Xâm nhập "
-        "Mạng tích hợp Học máy (AI NIDS/IPS) tại cổng mạng biên (IoT Gateway / Router) để giám sát toàn bộ lưu lượng ra vào."
+        "Mạng tích hợp Học máy (AI NIDS/IPS) tại cổng mạng biên (IoT Gateway / Router) để giám sát toàn bộ lưu lượng ra vào, "
+        "tương đồng với các nghiên cứu dùng N-BaIoT của Y. Meidan và cộng sự (9) và Bot-IoT của N. Koroniotis và cộng sự (10)."
     )
     add_body_para(
         doc,
@@ -750,7 +1159,8 @@ def build_complete_word_report():
     add_body_para(
         doc,
         "Kiến trúc IoT gồm ba tầng: tầng thiết bị cảm biến (Perception Layer), tầng truyền dẫn và cổng mạng biên (Network/Gateway Layer) "
-        "và tầng ứng dụng/đám mây (Application Layer). Qua khảo sát thực tế kiểm thử xâm nhập, bề mặt tấn công trọng yếu nằm ở các dịch vụ mở mặc định:"
+        "và tầng ứng dụng/đám mây (Application Layer). Qua khảo sát thực tế kiểm thử xâm nhập và tổng quan DDoS trong IoT của C. Kolias và cộng sự (13), "
+        "bề mặt tấn công trọng yếu nằm ở các dịch vụ mở mặc định:"
     )
     add_bullet_para(doc, "Dịch vụ Telnet (TCP 23, 2323) và SSH (TCP 22): ", "Hàng loạt camera IP và router gia dụng vẫn giữ tài khoản quản trị mặc định (root:vizxv, admin:admin, root:xc3511) mà không ép buộc người dùng đổi mật khẩu lần đầu.")
     add_bullet_para(doc, "Giao thức quản trị từ xa TR-069 / CWMP (TCP 7547) và HTTP/UPnP (TCP 80, 8080, 37215): ", "Thường tồn tại lỗ hổng tiêm lệnh hệ thống (Command Injection) hoặc vượt qua cơ chế xác thực (Authentication Bypass).")
@@ -759,24 +1169,24 @@ def build_complete_word_report():
     add_heading_custom(doc, "1.2.2. Giải phẫu hành vi 3 họ mã độc Botnet IoT: Mirai, Hajime và Torii", level=3)
     add_body_para(
         doc,
-        "Ba họ mã độc Mirai, Hajime và Torii trong bộ dữ liệu Stratosphere IoT-23 đại diện cho ba thế hệ kiến trúc Botnet khác biệt rõ nét về phương thức điều khiển và dấu vết lưu lượng:"
+        "Ba họ mã độc Mirai (2), Hajime (5) và Torii (6) trong bộ dữ liệu Stratosphere IoT-23 đại diện cho ba thế hệ kiến trúc Botnet khác biệt rõ nét về phương thức điều khiển và dấu vết lưu lượng:"
     )
     add_bullet_para(
         doc,
         "1. Mirai (2016 — Kiến trúc C&C tập trung): ",
-        "Sử dụng module Scanner thực hiện quét SYN ngang (Horizontal Port Scan) trên dải IPv4 nhắm vào cổng 23 và 2323. "
+        "Theo phân tích của M. Antonakakis và cộng sự (2), Mirai sử dụng module Scanner thực hiện quét SYN ngang (Horizontal Port Scan) trên dải IPv4 nhắm vào cổng 23 và 2323. "
         "Khi thấy cổng mở, module Brute-Forcer dò 62 cặp mật khẩu mặc định, báo về máy chủ Loader để tải nhị phân tương ứng kiến trúc CPU (ARM, MIPS, x86) và nhận lệnh tấn công DDoS (SYN, UDP, ACK, HTTP Flood) từ máy chủ C&C tập trung."
     )
     add_bullet_para(
         doc,
         "2. Hajime (Cuối 2016 — Kiến trúc ngang hàng P2P): ",
-        "Loại bỏ máy chủ C&C tập trung bằng mạng ngang hàng sử dụng BitTorrent DHT qua UDP/TCP động. "
+        "Theo báo cáo kỹ thuật của S. Edwards và I. Profetis (5), Hajime loại bỏ máy chủ C&C tập trung bằng mạng ngang hàng sử dụng BitTorrent DHT qua UDP/TCP động. "
         "Hajime quét Telnet 23/2323 và khai thác các cổng 5358, 7547; sau khi lây nhiễm thường khóa các cổng dịch vụ để ngăn mã độc khác (như Mirai) tái chiếm thiết bị."
     )
     add_bullet_para(
         doc,
         "3. Torii (2018 — Backdoor ẩn mình bền vững): ",
-        "Không tập trung vào quét cổng ồ ạt hay DDoS gây chú ý như Mirai/Hajime. Torii thiết lập nhiều cơ chế khởi chạy bền vững "
+        "Theo nghiên cứu của J. Kroustek và cộng sự tại Avast Threat Labs (6), Torii không tập trung vào quét cổng ồ ạt hay DDoS gây chú ý như Mirai/Hajime. Torii thiết lập nhiều cơ chế khởi chạy bền vững "
         "trong hệ thống tệp Linux nhúng, mã hóa liên lạc và duy trì kết nối C&C âm thầm (beaconing / reverse shell) qua các cổng 443, 4444, 6667, 8443 để đánh cắp thông tin và thực thi lệnh từ xa."
     )
 
@@ -797,7 +1207,7 @@ def build_complete_word_report():
     add_heading_custom(doc, "1.2.3. Hệ thống phát hiện xâm nhập mạng (NIDS/IPS) và định dạng Zeek Conn-Log", level=3)
     add_body_para(
         doc,
-        "Công cụ giám sát mạng Zeek (trước đây gọi là Bro) tổng hợp các gói tin thuộc cùng một phiên giao tiếp 5-tuple "
+        "Công cụ giám sát mạng Zeek (trước đây gọi là Bro do V. Paxson phát triển (7)) tổng hợp các gói tin thuộc cùng một phiên giao tiếp 5-tuple "
         "(IP nguồn, cổng nguồn, IP đích, cổng đích, giao thức) thành một bản ghi luồng duy nhất trong tập tin conn.log. "
         "Hai trường đặc biệt giàu ngữ nghĩa bảo mật của Zeek là trạng thái kết nối (conn_state) và chuỗi lịch sử cờ TCP (history): "
         "luồng hợp lệ hoàn chỉnh thường mang conn_state = SF và history = ShADadFf, trong khi luồng quét cổng hoặc SYN flood "
@@ -809,17 +1219,21 @@ def build_complete_word_report():
         doc,
         "Đề tài đối sánh 5 thuật toán học máy có giám sát đại diện cho 3 nhóm phương pháp phân loại dữ liệu bảng:"
     )
-    add_bullet_para(doc, "1. Logistic Regression: ", "Mô hình tuyến tính dùng hàm Sigmoid P(y=1|x) = 1 / (1 + exp(-(w^T*x + b))) làm đường cơ sở (baseline). Tốc độ nhanh nhưng bị hạn chế trước các ranh giới phi tuyến giữa cổng đích và cờ TCP.")
+    add_bullet_para(doc, "1. Logistic Regression: ", "Mô hình tuyến tính sử dụng hàm Sigmoid (công thức 1.1) trong thư viện Scikit-learn của F. Pedregosa và cộng sự (14) làm đường cơ sở (baseline). Tốc độ nhanh nhưng bị hạn chế trước các ranh giới phi tuyến giữa cổng đích và cờ TCP.")
     add_bullet_para(doc, "2. Decision Tree (CART): ", "Phân tách không gian đặc trưng theo ngưỡng tối ưu hóa độ thuần khiết Gini. Khớp tốt với ranh giới phi tuyến của dữ liệu mạng nhưng một cây đơn dễ bị quá khớp (Overfitting) với dữ liệu nhiễu.")
-    add_bullet_para(doc, "3. Random Forest: ", "Kết hợp nhiều cây quyết định độc lập theo cơ chế Bagging (lấy mẫu có hoàn lại và chọn ngẫu nhiên tập con đặc trưng) giúp giảm phương sai, đổi lại chi phí huấn luyện và bộ nhớ cao hơn.")
-    add_bullet_para(doc, "4. XGBoost (Histogram Tree): ", "Xây dựng chuỗi cây Boosting tuần tự tối thiểu hóa hàm mất mát đạo hàm bậc hai kèm điều chuẩn L1/L2, dùng thuật toán phân thùng histogram để tăng tốc trên tập dữ liệu triệu dòng.")
-    add_bullet_para(doc, "5. LightGBM (Leaf-wise GBDT): ", "Phát triển cây theo chiến lược Leaf-wise (chọn nút lá giảm mất mát nhiều nhất) kết hợp phân thùng histogram, tối ưu thời gian huấn luyện và bộ nhớ cho dữ liệu quy mô lớn.")
+    add_bullet_para(doc, "3. Random Forest: ", "Kết hợp nhiều cây quyết định độc lập theo cơ chế Bagging (lấy mẫu có hoàn lại và chọn ngẫu nhiên tập con đặc trưng) theo đề xuất của L. Breiman (8), giúp giảm phương sai nhưng chi phí huấn luyện và bộ nhớ cao hơn.")
+    add_bullet_para(doc, "4. XGBoost (Histogram Tree): ", "Theo bài báo của T. Chen và C. Guestrin (4), thuật toán xây dựng chuỗi cây Boosting tuần tự tối thiểu hóa hàm mục tiêu đạo hàm bậc hai kèm điều chuẩn L1/L2 (công thức 1.2), dùng phân thùng histogram để tăng tốc trên tập dữ liệu triệu dòng.")
+    add_bullet_para(doc, "5. LightGBM (Leaf-wise GBDT): ", "Theo công trình của G. Ke và cộng sự (3), LightGBM phát triển cây theo chiến lược Leaf-wise (chọn nút lá giảm mất mát nhiều nhất) kết hợp GOSS và EFB trên nền tảng phân thùng histogram, tối ưu thời gian huấn luyện và bộ nhớ cho dữ liệu quy mô lớn.")
+
+    _add_theory_equations(doc)
+
     add_body_para(
         doc,
-        "Về hệ thống chỉ số đánh giá: Ngoài Accuracy, Precision, Recall, F1-Score và ROC-AUC, báo cáo đặc biệt sử dụng "
-        "PR-AUC (Precision-Recall Area Under Curve) và Macro F1-Score trong bài toán mất cân bằng lớp cực đoan (91,26% Malicious / 8,74% Benign, "
-        "hoặc 99,54% Benign / 0,46% Torii ở kiểm thử OOD). Nguyên nhân là ROC-AUC có thể đạt giá trị rất cao (trên 0,96) ngay cả khi "
-        "mô hình bỏ sót hoàn toàn lớp thiểu số nếu số lượng mẫu âm tính áp đảo tuyệt đối, trong khi PR-AUC phản ánh trung thực độ suy giảm ở lớp thiểu số."
+        "Về hệ thống chỉ số đánh giá: Ngoài Accuracy, Precision, Recall, F1-Score (công thức 1.3) và ROC-AUC, theo phân tích của "
+        "T. Saito và M. Rehmsmeier (11), báo cáo đặc biệt sử dụng PR-AUC (Precision-Recall Area Under Curve) và Macro F1-Score trong bài toán "
+        "mất cân bằng lớp cực đoan (91,26% Malicious / 8,74% Benign, hoặc 99,54% Benign / 0,46% Torii ở kiểm thử OOD). "
+        "Nguyên nhân là ROC-AUC có thể đạt giá trị rất cao (trên 0,96) ngay cả khi mô hình bỏ sót hoàn toàn lớp thiểu số nếu số lượng mẫu âm tính áp đảo tuyệt đối, "
+        "trong khi PR-AUC phản ánh trung thực độ suy giảm ở lớp thiểu số."
     )
 
     add_heading_custom(doc, "1.3. Kết chương 1", level=2)
@@ -830,19 +1244,17 @@ def build_complete_word_report():
         "Đây là nền tảng trực tiếp để xây dựng quy trình tiền xử lý và thiết kế thực nghiệm trong Chương 2."
     )
 
-    doc.add_page_break()
-
     # =========================================================================
     # CHƯƠNG 2: ĐỀ XUẤT MÔ HÌNH VÀ THỰC NGHIỆM
     # =========================================================================
     add_heading_custom(doc, "CHƯƠNG 2: ĐỀ XUẤT MÔ HÌNH VÀ THỰC NGHIỆM", level=1)
 
-    add_heading_custom(doc, "2.1. Giới thiệu bài toán và Bộ dữ liệu chuẩn Stratosphere IoT-23", level=2)
+    add_heading_custom(doc, "2.1. Giới thiệu bài toán và bộ dữ liệu chuẩn Stratosphere IoT-23", level=2)
     add_body_para(
         doc,
         "Bài toán cốt lõi là xây dựng bộ phân loại f(x_i) -> y_i thuộc {0: Benign, 1: Malicious} trên các vector đặc trưng luồng mạng "
-        "thu thập từ Stratosphere IoT-23 Malware Dataset (CTU Prague, 2020), đồng thời mở rộng đánh giá sang bài toán phân loại đa lớp "
-        "(6 lớp hành vi: Benign, PortScan, DDoS, C&C Generic, Attack/BruteForce, Torii C&C). "
+        "thu thập từ Stratosphere IoT-23 Malware Dataset của S. Garcia và cộng sự (1), đồng thời mở rộng đánh giá sang bài toán phân loại đa lớp "
+        "(6 lớp hành vi: Benign, PortScan, DDoS, C&C Generic, Attack/BruteForce, Torii C&C) bên cạnh các bộ dữ liệu IoT tham chiếu khác như TON_IoT (12). "
         "Tập dữ liệu hợp nhất thực nghiệm trong dự án gồm tổng cộng 5.696.295 bản ghi Zeek conn.log (tệp IoT23_Diverse_Combined_1GB.csv, 872,4 MB)."
     )
 
@@ -894,13 +1306,13 @@ def build_complete_word_report():
         "script scripts/build_combined_dataset.py tái lập tập hợp nhất IoT23_Diverse_Combined_1GB.csv từ 11 file Zeek .labeled gốc, "
         "sau đó scripts/split_iot23.py thực hiện chia tách phân tầng Stratified 80/20 với random_state=42 (Bảng 2.2): "
         "Train Set gồm 4.557.036 luồng (4.158.670 Malicious — 91,26%; 398.366 Benign — 8,74%) và Test Set độc lập gồm 1.139.259 luồng "
-        "(1.039.667 Malicious — 91,26%; 99.592 Benign — 8,74%). Pipeline Option A chuẩn hóa chống rò rỉ dữ liệu (train_pipeline.py) "
+        "(1.039.667 Malicious — 91,26%; 99.592 Benign — 8,74%). Quy trình chuẩn hóa chống rò rỉ dữ liệu (train_pipeline.py) "
         "giữ lại đúng 12 đặc trưng hành vi: 9 đặc trưng số học (id.orig_p, id.resp_p, duration, orig_bytes, resp_bytes, orig_pkts, "
         "orig_ip_bytes, resp_pkts, resp_ip_bytes) và 3 đặc trưng phân loại (proto, conn_state, history), chuyển các giá trị khuyết '-' hoặc '(empty)' sang 0.0 (float32)."
     )
     add_body_para(
         doc,
-        "Điểm mấu chốt trong quy chuẩn Anti-Leakage Option A: OrdinalEncoder(handle_unknown=\"use_encoded_value\", unknown_value=-1) "
+        "Điểm mấu chốt trong quy chuẩn chống rò rỉ dữ liệu: OrdinalEncoder(handle_unknown=\"use_encoded_value\", unknown_value=-1) "
         "được fit DUY NHẤT trên tập Train (proto: 3 lớp, conn_state: 13 lớp, history: 230 lớp) để xử lý an toàn mọi giá trị lạ ngoài miền mà không chạm vào Test Set; "
         "còn StandardScaler được fit DUY NHẤT trên 9 cột số học của tập Train (scaler.mean_.shape == (9,)) và chỉ cấp cho mô hình tuyến tính Logistic Regression, "
         "trong khi 4 mô hình cây (Decision Tree, Random Forest, XGBoost, LightGBM) nhận trực tiếp ma trận [raw_9, encoded_3] dạng np.float32."
@@ -949,10 +1361,10 @@ def build_complete_word_report():
     add_figure_with_caption(doc, "fig21_scenario_sublabel_matrix.png", "Hình 2.13: Ma trận 11 kịch bản (scenario_tag) x 11 nhãn chi tiết (detailed-label) trên 5.696.295 bản ghi", width_inches=5.9)
     add_figure_with_caption(doc, "fig22_threshold_tuning_pr.png", "Hình 2.14: Đường cong đánh đổi ngưỡng quyết định (0,01–0,95) trên 100.000 mẫu validation split lấy từ train (in-sample với deployed bundle)", width_inches=5.8)
 
-    add_heading_custom(doc, "2.3. Kịch bản thực nghiệm và Thiết lập môi trường huấn luyện", level=2)
+    add_heading_custom(doc, "2.3. Kịch bản thực nghiệm và thiết lập môi trường huấn luyện", level=2)
     add_body_para(
         doc,
-        "Toàn bộ thực nghiệm được chuẩn hóa theo quy trình Option A (train_pipeline.py) trên Python 3.12 (LightGBM, XGBoost, Scikit-Learn):"
+        "Toàn bộ thực nghiệm được chuẩn hóa theo quy trình tiền xử lý chống rò rỉ dữ liệu (train_pipeline.py) trên Python 3.12 (LightGBM, XGBoost, Scikit-learn):"
     )
     add_bullet_para(
         doc,
@@ -970,7 +1382,7 @@ def build_complete_word_report():
         "và scripts/evaluate_ood.py (Clean 4-Scenario LOSO OOD với Fixed 50k Benign Hold-out Pool từ test_set.csv)."
     )
 
-    add_heading_custom(doc, "2.4. Kết quả thực nghiệm và Đối sánh 5 mô hình Machine Learning", level=2)
+    add_heading_custom(doc, "2.4. Kết quả thực nghiệm và đối sánh 5 mô hình Machine Learning", level=2)
     add_body_para(
         doc,
         "Bảng 2.3, Hình 2.15 và Hình 2.16 tổng hợp kết quả đo đạc thực tế ghi nhận trong tệp benchmark_results.csv khi chạy train_pipeline.py "
@@ -998,7 +1410,7 @@ def build_complete_word_report():
 
     add_body_para(
         doc,
-        "Nhận xét đối sánh: Trong nhóm các mô hình cây phi tuyến đạt Accuracy >= 99,89%, LightGBM có thời gian huấn luyện nhanh nhất "
+        "Nhận xét đối sánh: Trong nhóm các mô hình cây phi tuyến đạt Accuracy >= 99,89%, LightGBM (3) có thời gian huấn luyện nhanh nhất "
         "(20,30 giây trên 4,55 triệu dòng — nhanh gấp 2,76 lần Decision Tree 55,93 giây, 3,48 lần Random Forest 70,61 giây, 1,36 lần XGBoost 27,58 giây và 3,84 lần Logistic Regression 77,98 giây), "
         "đồng thời đạt F1-Score 99,9955% (tương đương Decision Tree 99,9959%) nhưng sử dụng cơ chế ensemble 100 cây boosting chống quá khớp tốt hơn cây đơn lẻ. "
         "Ở chế độ suy luận batch trên toàn bộ 1.139.259 luồng của test_set.csv, LightGBM chỉ mất 1,525 giây (tương đương ~0,00134 ms/luồng, ~747.000 luồng/giây); "
@@ -1052,7 +1464,7 @@ def build_complete_word_report():
     )
     add_figure_with_caption(doc, "fig15_roc_curves.png", "Hình 2.18: Đường cong ROC-AUC và PR-AUC của 5 mô hình trên toàn bộ 1.139.259 luồng Test", width_inches=5.9)
 
-    add_heading_custom(doc, "2.5. Đánh giá chuyên sâu: Feature Importance & SHAP, Đa lớp, Ablation và Kiểm thử LOSO OOD", level=2)
+    add_heading_custom(doc, "2.5. Đánh giá chuyên sâu: Feature Importance & SHAP, đa lớp, Ablation và kiểm thử LOSO OOD", level=2)
 
     add_heading_custom(doc, "2.5.1. Giải mã đóng góp đặc trưng qua Split Count và Native TreeSHAP", level=3)
     add_body_para(
@@ -1091,7 +1503,7 @@ def build_complete_word_report():
     add_figure_with_caption(doc, "fig24_shap_summary.png", "Hình 2.20: Giải thích mức độ ảnh hưởng đặc trưng với Native TreeSHAP trên 10.000 mẫu Test phân tầng", width_inches=5.8)
     add_figure_with_caption(doc, "fig7_traffic_asymmetry.png", "Hình 2.21: Phân tích bất đối xứng lưu lượng gói tin gửi (orig_pkts) và nhận (resp_pkts)", width_inches=5.8)
 
-    add_heading_custom(doc, "2.5.2. Đánh giá Recall theo họ mã độc và Mô hình Đa lớp 6 lớp (Multiclass LightGBM)", level=3)
+    add_heading_custom(doc, "2.5.2. Đánh giá Recall theo họ mã độc và mô hình đa lớp 6 hành vi (Multiclass LightGBM)", level=3)
     add_body_para(
         doc,
         "Các chỉ số tổng hợp trên toàn tập Test (Accuracy 99,99%) bị chi phối mạnh bởi lớp đa số PortScan (chiếm >90% mẫu độc hại). "
@@ -1235,7 +1647,7 @@ def build_complete_word_report():
         "Phát hiện khoa học quan trọng từ thực nghiệm LOSO OOD (Bảng 2.11): "
         "(1) Khi họ Botnet mới có cấu trúc hành vi tương đồng với dữ liệu đã học (như Muhstik với các dòng quét/brute-force), mô hình vẫn tổng quát hóa tốt (Recall = 84,70%, F1 = 91,19%, PR-AUC = 0,9480); "
         "(2) Ngược lại, khi vắng hoàn toàn các họ mang chữ ký cổng/hành vi khác biệt (LOSO_Hakai: F1 = 0,00%, PR-AUC = 0,0202; LOSO_Mirai-Var: Recall = 0,48%, F1 = 0,95%, PR-AUC = 0,2840; LOSO_Torii: Recall = 0,00%, PR-AUC = 0,0191), "
-        "mô hình nhị phân bị tụt giảm nghiêm trọng dù Accuracy vẫn đạt 91,98%–99,85% và ROC-AUC trên Torii đạt tới 0,9783 — minh chứng trực diện cho cái bẫy của Accuracy và ROC-AUC trên tập mất cân bằng cực đoan, "
+        "mô hình nhị phân bị tụt giảm nghiêm trọng dù Accuracy vẫn đạt 91,98%–99,85% và ROC-AUC trên Torii đạt tới 0,9783 — minh chứng trực diện cho cái bẫy của Accuracy và ROC-AUC trên tập mất cân bằng cực đoan theo T. Saito và M. Rehmsmeier (11), "
         "trong khi PR-AUC phản ánh trung thực mức độ sụt giảm. "
         "Cụ thể với LOSO_Hakai (ROC-AUC = 0,00004), toàn bộ 1.601/1.601 (100%) luồng Hakai trong Test đều nhắm duy nhất cổng id.resp_p = 50 (tcp, S0, S) với 0,00% mã unknown (-1), nhưng trong 4.548.655 dòng fold train, cổng 50 chỉ xuất hiện 5 lần và 0/5 (0,00%) là Malicious (100% Benign); "
         "hệ quả là 1.601/1.601 (100%) mẫu Hakai rơi xuống P(mal) < 1e-5 (so với 4/50.000 ở Benign, trung vị 0,000036) dưới giá trị SHAP trung bình id.resp_p = -19,6929 và orig_ip_bytes = -5,1986; "
@@ -1248,13 +1660,11 @@ def build_complete_word_report():
     add_heading_custom(doc, "2.6. Kết chương 2", level=2)
     add_body_para(
         doc,
-        "Chương 2 đã hoàn thiện quy trình Option A chống rò rỉ dữ liệu (OrdinalEncoder unknown_value=-1 & StandardScaler shape (9,) chỉ fit trên Train) "
-        "trên 5.696.295 luồng Stratosphere IoT-23, chọn LightGBM (Accuracy 99,99%, F1 = 99,9955%, ROC-AUC = 0,999992, PR-AUC = 0,999999, train nhanh nhất 20,30s, FPR = 0,08%), "
+        "Chương 2 đã hoàn thiện quy trình chuẩn hóa chống rò rỉ dữ liệu (OrdinalEncoder unknown_value=-1 & StandardScaler shape (9,) chỉ fit trên Train) "
+        "trên 5.696.295 luồng Stratosphere IoT-23 (1), chọn LightGBM (3) (Accuracy 99,99%, F1 = 99,9955%, ROC-AUC = 0,999992, PR-AUC = 0,999999, train nhanh nhất 20,30s, FPR = 0,08%), "
         "và công bố minh bạch giới hạn khái quát hóa ngoài miền qua Native TreeSHAP, Multiclass 6 lớp (Macro F1 = 97,95%), True Retrain Ablation, Permutation Importance và 4-Scenario LOSO OOD. "
         "Chương 3 trình bày cách tích hợp mô hình cùng tầng Hybrid-L2 vào hệ thống phòng vệ 3 bên thời gian thực."
     )
-
-    doc.add_page_break()
 
     # =========================================================================
     # CHƯƠNG 3: XÂY DỰNG HỆ THỐNG PHÁT HIỆN VÀ PHÂN LOẠI MÃ ĐỘC BOTNET IoT
@@ -1266,14 +1676,14 @@ def build_complete_word_report():
         doc,
         "Hệ thống kiểm thử thực nghiệm được xây dựng theo kiến trúc Simulation Testbed 3 Bên trong thư mục live_demo/ "
         "(khởi chạy bằng 1 cú nhấp chuột qua start_demo_3_ben.bat trên 1 laptop hoặc phân tán trên 2 laptop qua LAN/Wi-Fi), "
-        "đồng thời tích hợp cầu nối live_demo/live_pcap_bridge.py hỗ trợ đọc nhật ký Zeek conn.log thực tế theo thời gian thực để đẩy vào /api/inspect_flow. "
+        "đồng thời tích hợp cầu nối live_demo/live_pcap_bridge.py hỗ trợ đọc nhật ký Zeek conn.log (7) thực tế theo thời gian thực để đẩy vào /api/inspect_flow. "
         "Nền tảng sử dụng Python 3.12 (ThreadingHTTPServer đa luồng, socket, threading, joblib, LightGBM C++ Booster API, NumPy) và giao diện Web HTML5/CSS3/Fetch API "
         "cập nhật thời gian thực mỗi 1 giây. Bảng 3.1 thống nhất vai trò và cổng kết nối của cả 3 phân hệ."
     )
 
     arch_nodes_rows = [
         ("Bên 1: Kẻ tấn công (Red Team Console)", "live_demo/attacker_botnet_console.py", "TCP 9090 (Web UI & CLI --auto-demo)", "Kiểm thử viên xâm nhập (Red Team)", "Phát động 4 kịch bản tấn công Botnet + 1 luồng Benign đối chứng, kết nối TCP thật tới cổng Telnet 2323 của Victim"),
-        ("Bên 2: Trạm gác AI NIDS (Admin SOC)", "live_demo/ai_nids_guardian_server.py", "TCP 5000 (SOC UI & REST API)", "Quản trị viên An ninh mạng (Admin)", "Nạp LightGBM Binary + Multiclass 6 lớp, suy luận C++ Booster (0,56–0,63 ms EMA), chạy Hybrid-L2, xác thực X-SOC-Token và chống XSS"),
+        ("Bên 2: Trạm gác AI NIDS (Admin SOC)", "live_demo/ai_nids_guardian_server.py", "TCP 5000 (SOC UI & REST API)", "Quản trị viên An ninh mạng (Admin)", "Nạp LightGBM Binary + Multiclass 6 lớp, suy luận C++ Booster (0,28–0,36 ms EMA), chạy Hybrid-L2, xác thực X-SOC-Token và chống XSS"),
         ("Bên 3: Thiết bị IoT Nạn nhân (Victim)", "live_demo/victim_iot_server.py", "TCP 8088 (Web UI) & TCP 2323 (Telnet)", "Người sử dụng cuối (User) & IoT Device", "Giả lập Camera DUT-SmartCam-Pro-X1, gửi telemetry hợp lệ định kỳ, mở Telnet 2323 và thực thi Fail-Closed 403/503"),
     ]
     add_styled_table(
@@ -1319,7 +1729,7 @@ def build_complete_word_report():
     )
     add_figure_with_caption(doc, "attacker_console.png", "Hình 3.3: Ảnh chụp thực tế giao diện Kẻ tấn công Red Team Botnet Console (Cổng 9090)", width_inches=6.0, folder=SLIDE_FIG_DIR)
 
-    add_heading_custom(doc, "3.3. Kết quả kiểm thử thực chiến 5 kịch bản tấn công - phòng thủ (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2)", level=2)
+    add_heading_custom(doc, "3.3. Kết quả kiểm thử thực chiến 5 kịch bản tấn công - phòng thủ (ML trực tiếp vs ML + IP-Blacklist vs Hybrid-L2)", level=2)
     add_body_para(
         doc,
         "Để đảm bảo tính khách quan 100%, script scripts/run_demo_and_capture.py thực hiện reset sạch toàn bộ nhật ký và Blacklist (/api/admin/clear_logs kèm clear_blacklist=True) "
@@ -1349,7 +1759,7 @@ def build_complete_word_report():
         "Đánh giá hiệu năng thực chiến: Bảng 3.2 tách bạch rõ ML Trực tiếp (LightGBM) đạt 21/28 (75,0%: 4/8 Mirai Scan, 6/6 Brute-Force, 1/4 Torii cổng 6667, 10/10 Hajime). "
         "Chế độ ML + IP-Blacklist (không L2) đạt 27/28 (96,4%: 21 ML + 6 gate re-block trên IP đã khóa gồm 4 cổng Mirai Scan sau & 2 luồng Torii sau cổng 4444/8443), vẫn lọt luồng Torii 4444 đầu tiên. "
         "Khi bật Hybrid-L2, tầng L2 chặn nốt luồng Torii 4444 đầu tiên (21 ML + 1 L2-only + 6 gate re-block), đạt 28/28 (100,0%) với 0/4 FP (0,0%). "
-        "Guardian AI EMA đạt 0,56–0,63 ms qua các vòng đo; HTTP E2E /api/inspect_flow đạt mean 9,72 ms (P95 = 26,67 ms). "
+        "Guardian AI EMA đạt 0,28–0,36 ms qua các vòng đo; HTTP E2E /api/inspect_flow đạt mean 7,04 ms (P95 = 12,37 ms). "
         "Minh bạch khoa học: mức tăng hệ thống 24/28 -> 27/28 khi không retrain xuất phát từ việc chuẩn hóa kịch bản Torii sang hành vi thực tế (SF, ShADadFf, phiên dài) thay cấu hình S0/1-gói mâu thuẫn trước đó — không phải ML tự mạnh lên; năng lực OOD thật trên Torii vẫn là 11/30 (Deployed Bundle trùng lặp) và 0/30 (Strict OOD)."
     )
     add_figure_with_caption(doc, "demo_scenarios.png", "Hình 3.4: Đối sánh 3 lớp phòng thủ (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2) qua 3 lượt reset sạch trên Demo 3 bên", width_inches=4.9, folder=SLIDE_FIG_DIR)
@@ -1361,17 +1771,15 @@ def build_complete_word_report():
         "cùng kết quả đối sánh thực chiến minh bạch giữa ML Trực tiếp (75,0%), ML + IP-Blacklist (96,4%) và Hybrid-L2 (100,0%)."
     )
 
-    doc.add_page_break()
-
     # =========================================================================
-    # KẾT LUẬN (ĐÚNG SLIDE 10 FORM_BAOCAO)
+    # KẾT LUẬN
     # =========================================================================
     add_heading_custom(doc, "KẾT LUẬN", level=1)
 
     add_heading_custom(doc, "1. Kết quả đạt được", level=2)
-    add_bullet_para(doc, "Xử lý dữ liệu lớn chuẩn mực Anti-Leakage (Option A): ", "Hoàn thành tái lập (scripts/build_combined_dataset.py) và chia tách phân tầng Stratified 80/20 trên 5.696.295 bản ghi Zeek Conn-Log của Stratosphere IoT-23 (4.557.036 Train / 1.139.259 Test), chỉ fit OrdinalEncoder(unknown_value=-1) và StandardScaler (shape (9,)) trên tập Train.")
-    add_bullet_para(doc, "Đối sánh và kiểm định đa chiều: ", "Đánh giá công bằng 5 thuật toán trên toàn bộ 1.139.259 dòng Test, lựa chọn LightGBM với Accuracy 99,99%, F1-Score 99,9955%, ROC-AUC 0,999992, PR-AUC 0,999999, FPR = 0,08% (TN=99.511, FP=81, FN=13, TP=1.039.654), thời gian huấn luyện nhanh nhất 20,30s, batch 0,00134 ms/luồng và đơn luồng C++ Booster 0,0906 ms/luồng (trung bình 1.000 lần — Notebook 02); đồng thời hoàn tất Native TreeSHAP, Multiclass 6 lớp (Macro F1 = 97,95%), True Retrain Ablation, Permutation Importance và 4-Scenario LOSO OOD.")
-    add_bullet_para(doc, "Hệ thống mô phỏng 3 bên bảo mật & thực chiến: ", "Xây dựng hoàn chỉnh 3 phân hệ trên ThreadingHTTPServer (Red Team :9090, Admin SOC :5000, Victim IoT :8088/:2323 với Fail-Closed 403/503), tích hợp trực tiếp LightGBM Binary + Multiclass 6 lớp, Hybrid-L2 (nâng mức chặn từ 21/28 = 75,0% ML trực tiếp và 27/28 = 96,4% ML + IP-Blacklist lên 28/28 = 100%, 0% FP, AI EMA 0,56–0,63 ms, HTTP E2E mean 9,72 ms / P95 26,67 ms), xác thực X-SOC-Token, escapeHtml() chống XSS và cầu nối live_demo/live_pcap_bridge.py.")
+    add_bullet_para(doc, "Xử lý dữ liệu lớn chuẩn mực chống rò rỉ dữ liệu: ", "Hoàn thành tái lập (scripts/build_combined_dataset.py) và chia tách phân tầng Stratified 80/20 trên 5.696.295 bản ghi Zeek Conn-Log của Stratosphere IoT-23 (1) (4.557.036 Train / 1.139.259 Test), chỉ fit OrdinalEncoder(unknown_value=-1) và StandardScaler (shape (9,)) trên tập Train.")
+    add_bullet_para(doc, "Đối sánh và kiểm định đa chiều: ", "Đánh giá công bằng 5 thuật toán trên toàn bộ 1.139.259 dòng Test, lựa chọn LightGBM (3) với Accuracy 99,99%, F1-Score 99,9955%, ROC-AUC 0,999992, PR-AUC 0,999999, FPR = 0,08% (TN=99.511, FP=81, FN=13, TP=1.039.654), thời gian huấn luyện nhanh nhất 20,30s, batch 0,00134 ms/luồng và đơn luồng C++ Booster 0,0906 ms/luồng (trung bình 1.000 lần — Notebook 02); đồng thời hoàn tất Native TreeSHAP, Multiclass 6 lớp (Macro F1 = 97,95%), True Retrain Ablation, Permutation Importance và 4-Scenario LOSO OOD.")
+    add_bullet_para(doc, "Hệ thống mô phỏng 3 bên bảo mật & thực chiến: ", "Xây dựng hoàn chỉnh 3 phân hệ trên ThreadingHTTPServer (Red Team :9090, Admin SOC :5000, Victim IoT :8088/:2323 với Fail-Closed 403/503), tích hợp trực tiếp LightGBM Binary + Multiclass 6 lớp, Hybrid-L2 (nâng mức chặn từ 21/28 = 75,0% ML trực tiếp và 27/28 = 96,4% ML + IP-Blacklist lên 28/28 = 100%, 0% FP, AI EMA 0,28–0,36 ms, HTTP E2E mean 7,04 ms / P95 12,37 ms), xác thực X-SOC-Token, escapeHtml() chống XSS và cầu nối live_demo/live_pcap_bridge.py.")
 
     add_heading_custom(doc, "2. Hạn chế của đề tài", level=2)
     add_bullet_para(doc, "Khả năng khái quát hóa Zero-day thuần túy ở lớp ML-Only: ", "Thực nghiệm 4-Scenario LOSO OOD chỉ ra khi loại bỏ hoàn toàn các họ Botnet mang dấu hiệu cổng/hành vi khác biệt khỏi tập Train (Hakai F1 = 0,00%, Mirai-Var F1 = 0,95%, Torii F1 = 0,00%), mô hình nhị phân ML-Only ở ngưỡng 0,5 gặp khó khăn do phụ thuộc nặng vào id.resp_p (1.522 splits, SHAP = 1,8130) — đòi hỏi phải có tầng Hybrid-L2 bổ trợ.")
@@ -1382,67 +1790,143 @@ def build_complete_word_report():
     add_bullet_para(doc, "Triển khai phòng thủ đa tầng tại Gateway Linux nhúng: ", "Tích hợp trực tiếp Zeek / Suricata kết hợp eBPF/XDP trên phần cứng biên (Raspberry Pi / OpenWrt), phối hợp LightGBM (bắt tấn công bạo lực tốc độ cao) với Hybrid-L2 và mô hình phát hiện bất thường chuỗi thời gian (LSTM/Deep Autoencoder) cho Zero-day C&C.")
     add_bullet_para(doc, "Học liên kết và nâng cấp SOC doanh nghiệp: ", "Áp dụng Federated Learning để cập nhật mẫu Botnet mới giữa nhiều IoT Gateway mà không lộ dữ liệu người dùng, đồng thời bổ sung RBAC/JWT và SIEM forwarding cho Admin SOC Dashboard.")
 
-    doc.add_page_break()
-
     # =========================================================================
-    # TÀI LIỆU THAM KHẢO (16 TÀI LIỆU CHUẨN IEEE/USENIX/ACM/NEURIPS)
+    # TÀI LIỆU THAM KHẢO (DANH SÁCH PHẲNG (1)..(16) CHUẨN PBL6)
     # =========================================================================
     add_heading_custom(doc, "TÀI LIỆU THAM KHẢO", level=1)
     references = [
-        "[1] S. Garcia, A. Parmisano, and M. J. Erquiaga, \"IoT-23: A labeled dataset with malicious and benign IoT network traffic,\" Stratosphere Laboratory, AIC Group, FEL, Czech Technical University in Prague, Tech. Rep., Jan. 2020. [Online]. Available: https://www.stratosphereips.org/datasets-iot23",
-        "[2] M. Antonakakis et al., \"Understanding the Mirai Botnet,\" in Proc. 26th USENIX Security Symposium (USENIX Security 17), Vancouver, BC, Canada, Aug. 2017, pp. 1093–1110.",
-        "[3] G. Ke, Q. Meng, T. Finley, T. Wang, W. Chen, W. Ma, Q. Ye, and T.-Y. Liu, \"LightGBM: A Highly Efficient Gradient Boosting Decision Tree,\" in Advances in Neural Information Processing Systems (NeurIPS), vol. 30, Long Beach, CA, USA, 2017, pp. 3146–3154.",
-        "[4] T. Chen and C. Guestrin, \"XGBoost: A Scalable Tree Boosting System,\" in Proc. 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining (KDD '16), San Francisco, CA, USA, Aug. 2016, pp. 785–794.",
-        "[5] S. Edwards and I. Profetis, \"Hajime: Analysis of a decentralized internet worm for IoT devices,\" Rapidity Networks, Security Research Report, Oct. 2016.",
-        "[6] J. Kroustek, V. Iliushin, A. Shirokova, J. Neduchal, and M. Hron, \"Torii botnet - Not another Mirai variant,\" Avast Threat Labs, Sept. 2018. [Online]. Available: https://blog.avast.com/new-torii-botnet-threat-research",
-        "[7] V. Paxson, \"Bro: A system for detecting network intruders in real-time,\" Computer Networks, vol. 31, no. 23–24, pp. 2435–2463, Dec. 1999.",
-        "[8] L. Breiman, \"Random Forests,\" Machine Learning, vol. 45, no. 1, pp. 5–32, Oct. 2001.",
-        "[9] Y. Meidan et al., \"N-BaIoT: Network-Based Detection of IoT Botnet Attacks Using Deep Autoencoders,\" IEEE Pervasive Computing, vol. 17, no. 3, pp. 12–22, Jul.–Sept. 2018.",
-        "[10] N. Koroniotis, N. Moustafa, E. Sitnikova, and B. Turnbull, \"Towards the development of realistic botnet dataset in the Internet of Things for network forensic analytics: Bot-IoT dataset,\" Future Generation Computer Systems, vol. 100, pp. 779–796, Nov. 2019.",
-        "[11] T. Saito and M. Rehmsmeier, \"The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets,\" PLOS ONE, vol. 10, no. 3, e0118432, Mar. 2015.",
-        "[12] A. Alsaedi, N. Moustafa, Z. Tari, A. Mahmood, and A. Anwar, \"TON_IoT Telemetry Dataset: A New Generation Dataset of IoT and IIoT for Data-Driven Intrusion Detection Systems,\" IEEE Access, vol. 8, pp. 165130–165150, 2020.",
-        "[13] C. Kolias, G. Kambourakis, A. Stavrou, and J. Voas, \"DDoS in the IoT: Mirai and Other Botnets,\" IEEE Computer, vol. 50, no. 7, pp. 80–84, Jul. 2017.",
-        "[14] F. Pedregosa et al., \"Scikit-learn: Machine Learning in Python,\" Journal of Machine Learning Research (JMLR), vol. 12, pp. 2825–2830, Oct. 2011.",
-        "[15] Khoa Công nghệ Thông tin - Trường Đại học Bách Khoa, Đại học Đà Nẵng, \"Đề cương chi tiết Học phần Kiểm thử Xâm nhập (Penetration Testing),\" Đà Nẵng, 2025.",
-        "[16] OWASP Foundation, \"OWASP Internet of Things (IoT) Top 10 Security Vulnerabilities,\" OWASP Technical Standard, 2024.",
+        "(1) S. Garcia, A. Parmisano, and M. J. Erquiaga, \"IoT-23: A labeled dataset with malicious and benign IoT network traffic,\" Stratosphere Laboratory, AIC Group, FEL, Czech Technical University in Prague, Tech. Rep., Jan. 2020. [Online]. Available: https://www.stratosphereips.org/datasets-iot23",
+        "(2) M. Antonakakis et al., \"Understanding the Mirai Botnet,\" in Proc. 26th USENIX Security Symposium (USENIX Security 17), Vancouver, BC, Canada, Aug. 2017, pp. 1093–1110.",
+        "(3) G. Ke, Q. Meng, T. Finley, T. Wang, W. Chen, W. Ma, Q. Ye, and T.-Y. Liu, \"LightGBM: A Highly Efficient Gradient Boosting Decision Tree,\" in Advances in Neural Information Processing Systems (NeurIPS), vol. 30, Long Beach, CA, USA, 2017, pp. 3146–3154.",
+        "(4) T. Chen and C. Guestrin, \"XGBoost: A Scalable Tree Boosting System,\" in Proc. 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining (KDD '16), San Francisco, CA, USA, Aug. 2016, pp. 785–794.",
+        "(5) S. Edwards and I. Profetis, \"Hajime: Analysis of a decentralized internet worm for IoT devices,\" Rapidity Networks, Security Research Report, Oct. 2016.",
+        "(6) J. Kroustek, V. Iliushin, A. Shirokova, J. Neduchal, and M. Hron, \"Torii botnet - Not another Mirai variant,\" Avast Threat Labs, Sept. 2018. [Online]. Available: https://blog.avast.com/new-torii-botnet-threat-research",
+        "(7) V. Paxson, \"Bro: A system for detecting network intruders in real-time,\" Computer Networks, vol. 31, no. 23–24, pp. 2435–2463, Dec. 1999.",
+        "(8) L. Breiman, \"Random Forests,\" Machine Learning, vol. 45, no. 1, pp. 5–32, Oct. 2001.",
+        "(9) Y. Meidan et al., \"N-BaIoT: Network-Based Detection of IoT Botnet Attacks Using Deep Autoencoders,\" IEEE Pervasive Computing, vol. 17, no. 3, pp. 12–22, Jul.–Sept. 2018.",
+        "(10) N. Koroniotis, N. Moustafa, E. Sitnikova, and B. Turnbull, \"Towards the development of realistic botnet dataset in the Internet of Things for network forensic analytics: Bot-IoT dataset,\" Future Generation Computer Systems, vol. 100, pp. 779–796, Nov. 2019.",
+        "(11) T. Saito and M. Rehmsmeier, \"The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets,\" PLOS ONE, vol. 10, no. 3, e0118432, Mar. 2015.",
+        "(12) A. Alsaedi, N. Moustafa, Z. Tari, A. Mahmood, and A. Anwar, \"TON_IoT Telemetry Dataset: A New Generation Dataset of IoT and IIoT for Data-Driven Intrusion Detection Systems,\" IEEE Access, vol. 8, pp. 165130–165150, 2020.",
+        "(13) C. Kolias, G. Kambourakis, A. Stavrou, and J. Voas, \"DDoS in the IoT: Mirai and Other Botnets,\" IEEE Computer, vol. 50, no. 7, pp. 80–84, Jul. 2017.",
+        "(14) F. Pedregosa et al., \"Scikit-learn: Machine Learning in Python,\" Journal of Machine Learning Research (JMLR), vol. 12, pp. 2825–2830, Oct. 2011.",
+        "(15) Khoa Công nghệ Thông tin - Trường Đại học Bách Khoa, Đại học Đà Nẵng, \"Đề cương chi tiết Học phần Kiểm thử Xâm nhập (Penetration Testing),\" Đà Nẵng, 2025.",
+        "(16) OWASP Foundation, \"OWASP Internet of Things (IoT) Top 10 Security Vulnerabilities,\" OWASP Technical Standard, 2024.",
     ]
     for ref in references:
-        p_ref = doc.add_paragraph()
-        p_ref.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        p_ref = doc.add_paragraph(style="Normal")
+        p_ref.alignment = WD_ALIGN_PARAGRAPH.LEFT
         p_ref.paragraph_format.left_indent = Cm(0.8)
         p_ref.paragraph_format.first_line_indent = Cm(-0.8)
-        p_ref.paragraph_format.line_spacing = 1.15
-        p_ref.paragraph_format.space_after = Pt(2.5)
+        p_ref.paragraph_format.line_spacing = 1.10
+        p_ref.paragraph_format.space_before = Pt(0)
+        p_ref.paragraph_format.space_after = Pt(1.0)
         r = p_ref.add_run(ref)
-        set_run_font(r, size_pt=12.0)
+        set_run_font(r, size_pt=11.5, bold=False, italic=False, color_rgb=BLACK_RGB)
 
     doc.save(OUT_DOCX_1)
     print(f"[+] Đã xuất báo cáo DOCX thành công tại: {OUT_DOCX_1}")
 
 
-def export_docx_to_pdf(docx_path: str = OUT_DOCX_1, pdf_path: str = OUT_PDF):
+def export_docx_to_pdf(docx_path: str = OUT_DOCX_1, pdf_path: str = OUT_PDF) -> None:
     import win32com.client
+
     word = win32com.client.DispatchEx("Word.Application")
     word.Visible = False
+    word.DisplayAlerts = 0
+    doc_com = None
     try:
-        doc = word.Documents.Open(os.path.abspath(docx_path))
-        doc.Fields.Update()
-        for toc in doc.TablesOfContents:
-            toc.Update()
-        doc.SaveAs(os.path.abspath(pdf_path), FileFormat=17)
-        doc.Close(False)
+        doc_com = word.Documents.Open(os.path.abspath(docx_path))
+        doc_com.Fields.Update()
+        for ti in range(1, doc_com.TablesOfContents.Count + 1):
+            doc_com.TablesOfContents(ti).Update()
+        doc_com.Repaginate()
+        doc_com.Save()
+        doc_com.ExportAsFixedFormat(os.path.abspath(pdf_path), 17)
     finally:
+        if doc_com is not None:
+            try:
+                doc_com.Close(False)
+            except Exception:
+                pass
         try:
             word.Quit()
         except Exception:
             pass
+        time.sleep(0.5)
     print(f"[+] Đã xuất báo cáo PDF thành công tại: {pdf_path}")
 
 
+def extract_caption_pages(pdf_path: str) -> dict[str, str]:
+    """Trích xuất số trang Ả Rập thật (tính từ MỞ ĐẦU = trang 1) cho 31 Hình & 14 Bảng."""
+    import fitz
+
+    pdf = fitz.open(pdf_path)
+    try:
+        body_start_idx: int | None = None
+        for idx in range(len(pdf)):
+            txt = pdf[idx].get_text("text")
+            compact = re.sub(r"\s+", "", txt)
+            if "MỞĐẦU" in compact and "1.Tínhcấpthiết" in compact and "....." not in compact:
+                body_start_idx = idx
+                break
+        if body_start_idx is None:
+            raise RuntimeError("Không tìm thấy trang bắt đầu 'MỞ ĐẦU' trong PDF.")
+
+        page_map: dict[str, str] = {}
+        cap_re = re.compile(r"^(Hình|Bảng)\s*(\d+\.\d+)\s*:")
+        for idx in range(body_start_idx, len(pdf)):
+            arabic_page = idx - body_start_idx + 1
+            for ln in pdf[idx].get_text("text").splitlines():
+                norm_ln = re.sub(r"\s+", " ", ln.strip())
+                m = cap_re.match(norm_ln)
+                if m:
+                    key = f"{m.group(1)} {m.group(2)}"
+                    if key not in page_map:
+                        page_map[key] = str(arabic_page)
+        return page_map
+    finally:
+        pdf.close()
+
+
+def build_converged_report(export_pdf: bool = False) -> None:
+    print("=" * 78)
+    print("  XÂY DỰNG BÁO CÁO ĐỒ ÁN CUỐI KỲ (.DOCX) CHUẨN ĐHBK - ĐHĐN (PBL6 STYLE)")
+    print("=" * 78)
+
+    if not export_pdf:
+        build_complete_word_report(page_map=None)
+        return
+
+    tmp_pdf = os.path.join(BASE_DIR, "_tmp_report_pass.pdf")
+    try:
+        # Pass 1: build -> Word COM update + temp PDF -> trích page_map_1
+        build_complete_word_report(page_map=None)
+        export_docx_to_pdf(OUT_DOCX_1, tmp_pdf)
+        page_map_1 = extract_caption_pages(tmp_pdf)
+        print(f"[Pass 1] Extracted {len(page_map_1)} caption page numbers.")
+
+        # Pass 2: rebuild với exact page numbers -> Word COM + final PDF -> verify convergence
+        build_complete_word_report(page_map=page_map_1)
+        export_docx_to_pdf(OUT_DOCX_1, OUT_PDF)
+        page_map_2 = extract_caption_pages(OUT_PDF)
+        if page_map_2 != page_map_1:
+            print("[Pass 2] Page map shifted; running Pass 3 convergence...")
+            build_complete_word_report(page_map=page_map_2)
+            export_docx_to_pdf(OUT_DOCX_1, OUT_PDF)
+            page_map_3 = extract_caption_pages(OUT_PDF)
+            if page_map_3 != page_map_2:
+                raise RuntimeError(f"Page map did not converge: {page_map_2} vs {page_map_3}")
+            final_map = page_map_3
+        else:
+            final_map = page_map_2
+        print(f"[OK] Converged exact page numbers for {len(final_map)} figures/tables.")
+    finally:
+        if os.path.exists(tmp_pdf):
+            os.remove(tmp_pdf)
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Build Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx (+ optional PDF export)")
-    parser.add_argument("--export-pdf", action="store_true", help="Export DOCX to PDF via Microsoft Word COM")
+    parser = argparse.ArgumentParser(description="Build Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx (+ 2-pass PDF convergence)")
+    parser.add_argument("--export-pdf", action="store_true", help="Run 2-pass Word COM TOC/page convergence and export PDF")
     args = parser.parse_args()
-    build_complete_word_report()
-    if args.export_pdf:
-        export_docx_to_pdf()
+    build_converged_report(export_pdf=args.export_pdf)
