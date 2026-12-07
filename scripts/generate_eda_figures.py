@@ -9,10 +9,16 @@ import os
 import sys
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import matplotlib.ticker as ticker
+from sklearn.model_selection import train_test_split
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+from nids_encoders import binary_label
 TRAIN_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
 ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
@@ -26,10 +32,23 @@ plt.rcParams['axes.linewidth'] = 1.0
 
 
 def load_eda_sample(n_rows: int = 300000):
-    print(f"[*] Đang nạp {n_rows:,} bản ghi từ train_set.csv để phân tích EDA...")
-    df = pd.read_csv(TRAIN_CSV, nrows=n_rows, low_memory=False)
-    # Chuẩn hóa nhãn
-    df['is_malicious'] = df['label'].astype(str).apply(lambda x: 0 if 'benign' in x.lower() else 1)
+    print(f"[*] Đang nạp tập train_set.csv để lấy mẫu phân tầng {n_rows:,} bản ghi EDA...")
+    wanted = [
+        'label', 'proto', 'id.resp_p', 'duration', 'orig_bytes',
+        'resp_bytes', 'orig_pkts', 'resp_pkts', 'scenario_tag', 'detailed-label',
+    ]
+    avail = set(pd.read_csv(TRAIN_CSV, nrows=0).columns)
+    usecols = [c for c in wanted if c in avail]
+    df_full = pd.read_csv(TRAIN_CSV, usecols=usecols, low_memory=False)
+    y_all = binary_label(df_full['label']).values
+    if len(df_full) > n_rows:
+        _, df = train_test_split(df_full, test_size=n_rows, random_state=42, stratify=y_all)
+        df = df.copy()
+    else:
+        df = df_full.copy()
+
+    # Chuẩn hóa nhãn đồng nhất qua helper chung
+    df['is_malicious'] = binary_label(df['label']).values
     df['label_str'] = df['is_malicious'].map({0: 'Lưu lượng sạch (Benign)', 1: 'Lưu lượng độc hại (Malicious)'})
 
     # Ép kiểu số

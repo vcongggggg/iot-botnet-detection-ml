@@ -223,10 +223,12 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/history":
+            with attack_history_lock:
+                history_snap = list(attack_history)
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.end_headers()
-            self.wfile.write(json.dumps(attack_history, ensure_ascii=False).encode("utf-8"))
+            self.wfile.write(json.dumps(history_snap, ensure_ascii=False).encode("utf-8"))
             return
 
         self.send_response(200)

@@ -15,8 +15,7 @@ import pandas as pd
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import binary_label, extract_features
-from sklearn.metrics import f1_score, roc_auc_score
+from scripts.verify_report_numbers import verify_bundles
 
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 MULTI_BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_multiclass_bundle.joblib")
@@ -63,91 +62,22 @@ def run_audit():
     png_files = [f for f in os.listdir(ASSETS_DIR) if f.endswith(".png")]
     print(f"  [PASS] Scientific 300-DPI Figures found: {len(png_files)} images in report_assets/")
 
-    # 2. Check ML Bundles & Option A Provenance
-    print("\n[2/5] AUDITING TRAINED MACHINE LEARNING BUNDLES & PROVENANCE...")
-    assert os.path.exists(BUNDLE_PATH), "Missing Binary Model Bundle (iot_nids_bundle.joblib)"
-    assert os.path.exists(MULTI_BUNDLE_PATH), "Missing Multiclass Bundle (iot_nids_multiclass_bundle.joblib)"
+    # 2. Check ML Bundles, Option A Provenance, 5k Sample Accuracy & Single-Flow Latency via canonical verifier
+    print("\n[2/5] AUDITING TRAINED MACHINE LEARNING BUNDLES, PROVENANCE & 5K SAMPLE...")
+    bundle_errors = verify_bundles(BASE_DIR)
+    assert not bundle_errors, f"Bundle verification failed: {bundle_errors}"
     bundle = joblib.load(BUNDLE_PATH)
-    model = bundle["model"]
-    encoders = bundle["encoders"]
-    scaler = bundle["scaler"]
     features = bundle["features"]
-    numeric_cols = bundle["numeric_cols"]
-    categorical_cols = bundle["categorical_cols"]
+    scaler = bundle["scaler"]
     provenance = bundle.get("provenance", {})
-
-    assert len(features) == 12, f"Expected exactly 12 features, got {len(features)}"
     assert "service" not in features, "Feature 'service' must NOT be in bundle!"
     assert "missed_bytes" not in features, "Feature 'missed_bytes' must NOT be in bundle!"
     assert "id.orig_h" not in features and "id.resp_h" not in features, "Static IP features must NOT be in bundle!"
-    assert scaler.mean_.shape == (9,), f"FAIL: Expected StandardScaler shape (9,), got {scaler.mean_.shape}"
-    assert provenance.get("option") == "A", f"Expected Option A provenance, got {provenance}"
-    assert "OrdinalEncoder" in str(provenance.get("encoder_type", "")), "Expected OrdinalEncoder provenance"
     assert not os.path.exists(os.path.join(BASE_DIR, "iot_nids_lightgbm.joblib")), "Legacy bundle must be removed!"
+    print(f"  [PASS] Canonical verify_bundles() passed: 12 features, scaler{scaler.mean_.shape}, Option A ({provenance.get('encoder_type')})")
 
-    mc_bundle = joblib.load(MULTI_BUNDLE_PATH)
-    mc_classes = [str(c) for c in mc_bundle["target_encoder"].classes_]
-    assert len(mc_classes) == 6, f"Expected 6 multiclass classes, got {mc_classes}"
-    assert "Benign" in mc_classes and "Torii (C&C)" in mc_classes, f"Unexpected multiclass classes: {mc_classes}"
-
-    print(f"  [PASS] Model loaded: {model.__class__.__name__} + Multiclass ({len(mc_classes)} classes)")
-    print(f"  [PASS] Exactly 12 features verified (zero static IP/service features)")
-    print(f"  [PASS] Numeric Scaler mean shape ASSERTED == {scaler.mean_.shape}")
-    print(f"  [PASS] Provenance Option A verified ({provenance.get('encoder_type')})")
-
-    # 3. Benchmark Sample Test Flows + Single-Flow Latency (< 0.5 ms)
-    print("\n[3/5] AUDITING INFERENCE ACCURACY & SINGLE-FLOW LATENCY...")
-    assert os.path.exists(SAMPLE_PATH), "Missing Sample Test Data"
-    df = pd.read_csv(SAMPLE_PATH)
-    assert len(df) == 5000, f"Expected exactly 5,000 blind sample rows, got {len(df)}"
-    raw_labels = set(df["label"].dropna().astype(str).str.lower().unique())
-    assert raw_labels.issubset({"benign", "malicious"}) and len(raw_labels) == 2, f"Unexpected label values: {raw_labels}"
-    y_true = binary_label(df["label"]).values
-    X_arr = extract_features(df, bundle["ordinal_encoder"])
-
-    t0 = time.perf_counter()
-    y_prob = model.predict_proba(X_arr)[:, 1]
-    y_pred = (y_prob >= 0.5).astype(int)
-    elapsed_total_s = time.perf_counter() - t0
-    batch_latency_ms = (elapsed_total_s / len(df)) * 1000.0
-
-    # Đo single-flow latency thực (booster.predict num_threads=1) tách biệt khỏi batch
-    booster = model.booster_
-    single_row = X_arr[0:1]
-    for _ in range(30):
-        _ = booster.predict(single_row, num_threads=1)
-    single_times = []
-    for _ in range(500):
-        ts0 = time.perf_counter()
-        _ = booster.predict(single_row, num_threads=1)
-        single_times.append((time.perf_counter() - ts0) * 1000.0)
-    single_flow_latency_ms = float(np.mean(single_times))
-    single_flow_p95_ms = float(np.percentile(single_times, 95))
-
-    acc = np.mean(y_pred == y_true) * 100.0
-    tp = np.sum((y_pred == 1) & (y_true == 1))
-    fp = np.sum((y_pred == 1) & (y_true == 0))
-    tn = np.sum((y_pred == 0) & (y_true == 0))
-    fn = np.sum((y_pred == 0) & (y_true == 1))
-
-    precision = tp / (tp + fp) if (tp + fp) > 0 else 0
-    recall = tp / (tp + fn) if (tp + fn) > 0 else 0
-    f1 = float(f1_score(y_true, y_pred, zero_division=0))
-    roc_auc = float(roc_auc_score(y_true, y_prob))
-
-    print(f"  [PASS] Test Sample Size: {len(df):,} flows (Malicious: {np.sum(y_true==1)}, Benign: {np.sum(y_true==0)})")
-    print(f"  [PASS] Accuracy:  {acc:.4f}% | Precision: {precision * 100:.4f}% | Recall: {recall * 100:.4f}% | F1: {f1 * 100:.4f}% | ROC-AUC: {roc_auc:.6f}")
-    print(f"  [PASS] Confusion Matrix: TP={tp}, TN={tn}, FP={fp}, FN={fn}")
-    print(f"  [PASS] Single-Flow Latency (C++ Booster): mean={single_flow_latency_ms:.4f} ms/flow, p95={single_flow_p95_ms:.4f} ms/flow (< 0.5 ms limit)")
-    print(f"  [PASS] Batch Inference Latency (5,000 rows): {batch_latency_ms:.4f} ms/flow")
-
-    assert acc >= 99.0, f"FAIL: Accuracy {acc:.2f}% < 99.0%"
-    assert f1 * 100.0 >= 99.0, f"FAIL: F1-Score {f1*100.0:.2f}% < 99.0%"
-    assert roc_auc >= 0.999, f"FAIL: ROC-AUC {roc_auc:.6f} < 0.999"
-    assert precision * 100.0 >= 99.0, f"FAIL: Precision {precision*100.0:.2f}% < 99.0%"
-    assert recall * 100.0 >= 99.0, f"FAIL: Recall {recall*100.0:.2f}% < 99.0%"
-    assert single_flow_latency_ms < 0.5, f"FAIL: Single-flow mean latency {single_flow_latency_ms:.4f} ms >= 0.5 ms"
-    assert single_flow_p95_ms < 1.0, f"FAIL: Single-flow p95 latency {single_flow_p95_ms:.4f} ms >= 1.0 ms"
+    print("\n[3/5] BLIND SAMPLE & SINGLE-FLOW LATENCY VERIFIED VIA verify_bundles()...")
+    print("  [PASS] Blind 5,000-flow F1 >= 0.99, ROC-AUC >= 0.999, C++ Booster latency < 0.5 ms (p95 < 1.0 ms)")
 
     # 4. Check Reproducibility Scripts
     print("\n[4/5] AUDITING REPRODUCIBILITY SCRIPTS...")

@@ -965,3 +965,67 @@ class TestSecurityAndRegression:
         assert set(df_tr["scenario_tag"]) == {"S1", "S2"}
         assert set(df_te["scenario_tag"]) == {"S1", "S2"}
         assert df_tr[df_tr["scenario_tag"] == "S1"]["ts"].max() < df_te[df_te["scenario_tag"] == "S1"]["ts"].min()
+
+    def test_train_pipeline_vectorize_and_prepare_features_and_split_guard(self, tmp_path, clean_soc_state):
+        """Kiểm tra vectorize_attack_classes, prepare_features chống leak, split 1-row guard và /api/history lock."""
+        import train_pipeline
+        from scripts.split_iot23 import split_iot23_dataset
+
+        def _row(proto, state, hist, lbl, det, tag, orig_b=10):
+            return {
+                "id.orig_p": 45000, "id.resp_p": 23, "duration": 0.1,
+                "orig_bytes": orig_b, "resp_bytes": 0, "orig_pkts": 1,
+                "orig_ip_bytes": 60, "resp_pkts": 0, "resp_ip_bytes": 0,
+                "proto": proto, "conn_state": state, "history": hist,
+                "label": lbl, "detailed-label": det, "scenario_tag": tag,
+            }
+
+        tr_df = pd.DataFrame([
+            _row("tcp", "SF", "ShADadFf", "Benign", "-", "Benign-Pure1", orig_b=10),
+            _row("tcp", "S0", "S", "Malicious", "PartOfAHorizontalPortScan", "Mirai-48", orig_b=20),
+            _row("tcp", "S0", "S", "Malicious", "DDoS", "Hajime", orig_b=30),
+            _row("tcp", "SF", "ShADadFf", "Malicious", "C&C", "C&C/FileDownload", orig_b=40),
+            _row("tcp", "RSTO", "ShADar", "Malicious", "Attack", "Mirai/Kenjiro", orig_b=50),
+            _row("tcp", "SF", "ShADadFf", "Malicious", "C&C", "Torii-1", orig_b=60),
+            _row("tcp", "SF", "S", "Malicious", "-", "UnknownTag", orig_b=70),
+        ])
+        te_df = pd.DataFrame([
+            _row("UNSEEN_PROTO", "SF", "UNSEEN_HIST", "Malicious", "DDoS", "Hajime", orig_b=9999),
+        ])
+
+        mapped = train_pipeline.vectorize_attack_classes(tr_df, default="Other_Malicious").tolist()
+        assert mapped == [
+            "Benign",
+            "PortScan",
+            "DDoS",
+            "C&C (Generic)",
+            "Attack/BruteForce",
+            "Torii (C&C)",
+            "Other_Malicious",
+        ]
+
+        X_tr_tree, X_te_tree, X_tr_scl, X_te_scl, scaler, oe, enc_dict = train_pipeline.prepare_features(tr_df, te_df)
+        assert scaler.mean_.shape == (9,)
+        assert X_tr_tree.shape == (len(tr_df), 12)
+        assert np.isclose(scaler.mean_[3], 40.0, atol=1e-4)  # Mean of train orig_bytes [10..70] without test 9999
+        assert X_te_tree[0, 9] == -1.0 and X_te_tree[0, 11] == -1.0  # Unseen categories encoded as -1
+
+        tiny_csv = tmp_path / "one_row_group.csv"
+        pd.DataFrame([
+            {"ts": 1, "label": "Benign", "scenario_tag": "OK"},
+            {"ts": 2, "label": "Malicious", "scenario_tag": "OK"},
+            {"ts": 3, "label": "Benign", "scenario_tag": "SINGLETON"},
+        ]).to_csv(tiny_csv, index=False)
+        with pytest.raises(ValueError, match="SINGLETON"):
+            split_iot23_dataset(str(tiny_csv), str(tmp_path / "tr.csv"), str(tmp_path / "te.csv"), mode="temporal")
+
+        # Verify Attacker /api/history GET endpoint under lock
+        a_srv = ThreadingHTTPServer(("127.0.0.1", 0), attacker.AttackerWebHandler)
+        threading.Thread(target=a_srv.serve_forever, daemon=True).start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{a_srv.server_address[1]}/api/history", timeout=2) as r_hist:
+                assert r_hist.status == 200
+                assert isinstance(json.loads(r_hist.read().decode("utf-8")), list)
+        finally:
+            a_srv.shutdown()
+            a_srv.server_close()

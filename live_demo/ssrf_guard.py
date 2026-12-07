@@ -95,8 +95,8 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 
 def safe_urlopen(req, timeout: float = 3.0, default_url: str = "", literal_only: bool = False):
-    """Validate Request.full_url and perform HTTP call without following redirects."""
+    """Validate Request.full_url and perform HTTP call without following redirects or host proxy."""
     url = req.full_url if isinstance(req, urllib.request.Request) else str(req)
     validate_target_url(url, default_url=default_url, literal_only=literal_only)
-    opener = urllib.request.build_opener(_NoRedirectHandler())
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirectHandler())
     return opener.open(req, timeout=timeout)

@@ -18,7 +18,7 @@ from sklearn.metrics import confusion_matrix, accuracy_score, precision_score, r
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import ALL_FEATURES, extract_features
+from nids_encoders import ALL_FEATURES, binary_label, extract_features
 
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
@@ -31,7 +31,7 @@ def generate_fig6():
     oe = bundle["ordinal_encoder"]
 
     test_df = pd.read_csv(TEST_CSV, usecols=ALL_FEATURES + ['label'], low_memory=False)
-    y_true = (test_df['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
+    y_true = binary_label(test_df['label']).values
     X_test = extract_features(test_df, oe)
 
     y_pred = model.predict(X_test)

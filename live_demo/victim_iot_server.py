@@ -26,6 +26,7 @@ except ImportError:
 
 MAX_BODY_BYTES = 1_048_576
 ALLOWED_USER_ACTIONS = {"sync_ntp", "send_mqtt", "toggle_lock"}
+TELNET_CONN_SEM = threading.Semaphore(64)
 
 GUARDIAN_URL = os.environ.get("GUARDIAN_URL", "http://127.0.0.1:5000")
 VICTIM_HTTP_PORT = int(os.environ.get("VICTIM_HTTP_PORT", 8088))
@@ -69,6 +70,89 @@ def forward_flow_to_guardian(flow_data):
             "confidence": "0.0%",
             "note": f"Guardian unreachable: {str(e)}"
         }
+
+
+def render_iot_portal_html(
+    ds: dict,
+    http_port: int,
+    telnet_port: int,
+    title: str = "Smart Home IoT Portal - Giao Diện Người Sử Dụng",
+    heading_suffix: str = "Giao diện Người Sử Dụng",
+    badge_text: str = "● ĐANG HOẠT ĐỘNG (PROTECTED BY AI NIDS)",
+    telemetry_note: str = "Giao thức: MQTT / HTTP / NTP (Benign)",
+) -> str:
+    """Render shared SmartCam IoT Portal HTML shared by live_demo Victim and Blue Team Sensor."""
+    return f"""<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>{title}</title>
+    <style>
+        body {{ font-family: 'Segoe UI', Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }}
+        .container {{ max-width: 960px; margin: 0 auto; }}
+        .header {{ background: #1e293b; padding: 20px 24px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; }}
+        .badge {{ background: #10b981; color: #052e16; padding: 6px 14px; border-radius: 20px; font-weight: 700; font-size: 13px; }}
+        .grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }}
+        .card {{ background: #1e293b; padding: 20px; border-radius: 12px; border: 1px solid #334155; }}
+        .card h3 {{ margin-top: 0; color: #94a3b8; font-size: 14px; text-transform: uppercase; }}
+        .val {{ font-size: 26px; font-weight: 700; color: #38bdf8; margin: 8px 0; }}
+        .btn {{ background: #2563eb; color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; margin-right: 10px; }}
+        .btn:hover {{ background: #1d4ed8; }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div>
+                <h2 style="margin:0;">📹 Thiết Bị IoT: {ds['device_name']} ({heading_suffix})</h2>
+                <p style="margin:4px 0 0 0; color:#94a3b8; font-size:14px;">Firmware: {ds['firmware']} | Cổng HTTP: {http_port} | Cổng Telnet: {telnet_port}</p>
+            </div>
+            <span class="badge">{badge_text}</span>
+        </div>
+        <div class="grid">
+            <div class="card">
+                <h3>Nhiệt độ & Độ ẩm cảm biến</h3>
+                <div class="val" id="temp">{ds['temperature']} °C / {ds['humidity']}%</div>
+                <p style="color:#64748b; font-size:13px;">Cập nhật lúc: <span id="time">{ds['last_update']}</span></p>
+            </div>
+            <div class="card">
+                <h3>Trạng thái Camera & Cửa</h3>
+                <div class="val" style="color:#4ade80; font-size:20px;" id="lock">{ds['door_lock']}</div>
+                <p style="color:#94a3b8; font-size:13px;">Chế độ: {ds['camera_mode']}</p>
+            </div>
+            <div class="card">
+                <h3>Gói tin cảm biến đã gửi</h3>
+                <div class="val" id="cnt">{ds['telemetry_sent']}</div>
+                <p style="color:#64748b; font-size:13px;">{telemetry_note}</p>
+            </div>
+        </div>
+        <div class="card" style="margin-top:20px;">
+            <h3>Điều khiển thiết bị của Người sử dụng (Tạo luồng mạng Benign thực tế)</h3>
+            <button class="btn" onclick="sendNormalAction('sync_ntp')">🔄 Đồng bộ thời gian NTP (Port 123)</button>
+            <button class="btn" onclick="sendNormalAction('send_mqtt')">📡 Gửi gói tin cảm biến MQTT (Port 1883)</button>
+            <button class="btn" onclick="sendNormalAction('toggle_lock')">🔒 Đổi trạng thái Khóa cửa thông minh</button>
+            <span id="msg" style="margin-left:12px; color:#4ade80; font-weight:600;"></span>
+        </div>
+    </div>
+    <script>
+        async function sendNormalAction(act) {{
+            const res = await fetch('/api/user_action?act=' + encodeURIComponent(act), {{method: 'POST'}});
+            const data = await res.json();
+            document.getElementById('msg').innerText = data.message || data.error || ('HTTP ' + res.status);
+            refreshStatus();
+        }}
+        async function refreshStatus() {{
+            const res = await fetch('/api/status');
+            const d = await res.json();
+            document.getElementById('temp').innerText = d.temperature + ' °C / ' + d.humidity + '%';
+            document.getElementById('lock').innerText = d.door_lock;
+            document.getElementById('cnt').innerText = d.telemetry_sent;
+            document.getElementById('time').innerText = d.last_update;
+        }}
+        setInterval(refreshStatus, 2000);
+    </script>
+</body>
+</html>"""
 
 
 class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
@@ -123,77 +207,7 @@ class IoTDeviceHTTPHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
-        html = f"""<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="UTF-8">
-    <title>Smart Home IoT Portal - Giao Diện Người Sử Dụng</title>
-    <style>
-        body {{ font-family: 'Segoe UI', Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }}
-        .container {{ max-width: 960px; margin: 0 auto; }}
-        .header {{ background: #1e293b; padding: 20px 24px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; }}
-        .badge {{ background: #10b981; color: #052e16; padding: 6px 14px; border-radius: 20px; font-weight: 700; font-size: 13px; }}
-        .grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }}
-        .card {{ background: #1e293b; padding: 20px; border-radius: 12px; border: 1px solid #334155; }}
-        .card h3 {{ margin-top: 0; color: #94a3b8; font-size: 14px; text-transform: uppercase; }}
-        .val {{ font-size: 26px; font-weight: 700; color: #38bdf8; margin: 8px 0; }}
-        .btn {{ background: #2563eb; color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; margin-right: 10px; }}
-        .btn:hover {{ background: #1d4ed8; }}
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="header">
-            <div>
-                <h2 style="margin:0;">📹 Thiết Bị IoT: {ds['device_name']} (Giao diện Người Sử Dụng)</h2>
-                <p style="margin:4px 0 0 0; color:#94a3b8; font-size:14px;">Firmware: {ds['firmware']} | Cổng HTTP: {VICTIM_HTTP_PORT} | Cổng Telnet: {VICTIM_TELNET_PORT}</p>
-            </div>
-            <span class="badge">● ĐANG HOẠT ĐỘNG (PROTECTED BY AI NIDS)</span>
-        </div>
-        <div class="grid">
-            <div class="card">
-                <h3>Nhiệt độ & Độ ẩm cảm biến</h3>
-                <div class="val" id="temp">{ds['temperature']} °C / {ds['humidity']}%</div>
-                <p style="color:#64748b; font-size:13px;">Cập nhật lúc: <span id="time">{ds['last_update']}</span></p>
-            </div>
-            <div class="card">
-                <h3>Trạng thái Camera & Cửa</h3>
-                <div class="val" style="color:#4ade80; font-size:20px;" id="lock">{ds['door_lock']}</div>
-                <p style="color:#94a3b8; font-size:13px;">Chế độ: {ds['camera_mode']}</p>
-            </div>
-            <div class="card">
-                <h3>Gói tin cảm biến đã gửi</h3>
-                <div class="val" id="cnt">{ds['telemetry_sent']}</div>
-                <p style="color:#64748b; font-size:13px;">Giao thức: MQTT / HTTP / NTP (Benign)</p>
-            </div>
-        </div>
-        <div class="card" style="margin-top:20px;">
-            <h3>Điều khiển thiết bị của Người sử dụng (Tạo luồng mạng Benign thực tế)</h3>
-            <button class="btn" onclick="sendNormalAction('sync_ntp')">🔄 Đồng bộ thời gian NTP (Port 123)</button>
-            <button class="btn" onclick="sendNormalAction('send_mqtt')">📡 Gửi gói tin cảm biến MQTT (Port 1883)</button>
-            <button class="btn" onclick="sendNormalAction('toggle_lock')">🔒 Đổi trạng thái Khóa cửa thông minh</button>
-            <span id="msg" style="margin-left:12px; color:#4ade80; font-weight:600;"></span>
-        </div>
-    </div>
-    <script>
-        async function sendNormalAction(act) {{
-            const res = await fetch('/api/user_action?act=' + act, {{method: 'POST'}});
-            const data = await res.json();
-            document.getElementById('msg').innerText = data.message;
-            refreshStatus();
-        }}
-        async function refreshStatus() {{
-            const res = await fetch('/api/status');
-            const d = await res.json();
-            document.getElementById('temp').innerText = d.temperature + ' °C / ' + d.humidity + '%';
-            document.getElementById('lock').innerText = d.door_lock;
-            document.getElementById('cnt').innerText = d.telemetry_sent;
-            document.getElementById('time').innerText = d.last_update;
-        }}
-        setInterval(refreshStatus, 2000);
-    </script>
-</body>
-</html>"""
+        html = render_iot_portal_html(ds, VICTIM_HTTP_PORT, VICTIM_TELNET_PORT)
         self.wfile.write(html.encode("utf-8"))
 
     def _send_json_err(self, status: int, error_msg: str):
@@ -319,7 +333,13 @@ def _handle_telnet_client(conn: socket.socket, addr):
 
 
 def run_telnet_honeypot():
-    """Giả lập cổng Telnet 2323 đa luồng trên thiết bị IoT để ghi nhận thông tin đăng nhập thử từ Botnet."""
+    """Giả lập cổng Telnet 2323 đa luồng (giới hạn 64 kết nối đồng thời) trên thiết bị IoT."""
+    def _run_bounded_telnet(c: socket.socket, a):
+        try:
+            _handle_telnet_client(c, a)
+        finally:
+            TELNET_CONN_SEM.release()
+
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
@@ -328,8 +348,21 @@ def run_telnet_honeypot():
         print(f"[+] [VICTIM IoT] Dịch vụ Telnet IoT đang mở tại {VICTIM_HOST}:{VICTIM_TELNET_PORT}")
         while True:
             conn, addr = srv.accept()
-            t = threading.Thread(target=_handle_telnet_client, args=(conn, addr), daemon=True)
-            t.start()
+            if not TELNET_CONN_SEM.acquire(blocking=False):
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                continue
+            try:
+                t = threading.Thread(target=_run_bounded_telnet, args=(conn, addr), daemon=True)
+                t.start()
+            except Exception:
+                TELNET_CONN_SEM.release()
+                try:
+                    conn.close()
+                except Exception:
+                    pass
     except Exception as e:
         print(f"[!] Lỗi cổng Telnet giả lập: {e}")
 

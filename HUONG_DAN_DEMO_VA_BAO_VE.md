@@ -57,7 +57,8 @@ Giả sử **Laptop 1 (Nguyễn Công Minh - Blue Team & IoT)** có địa chỉ
 - **Trên Laptop 1 (Khởi chạy Trạm Gác AI NIDS + Thiết bị IoT Nạn nhân):**
   Mở 2 cửa sổ PowerShell tại thư mục `c:\Study\HocKy6\IoT_NIDS_Pipeline`:
   ```powershell
-  # Cửa sổ 1: Khởi chạy AI NIDS Guardian lắng nghe trên toàn mạng LAN
+  # Cửa sổ 1: Thiết lập token quản trị và khởi chạy AI NIDS Guardian lắng nghe trên LAN
+  $env:SOC_ADMIN_TOKEN = "nhom4-soc-2026"
   python live_demo/ai_nids_guardian_server.py --host 0.0.0.0 --port 5000
 
   # Cửa sổ 2: Khởi chạy Thiết bị IoT Nạn nhân
@@ -71,6 +72,23 @@ Giả sử **Laptop 1 (Nguyễn Công Minh - Blue Team & IoT)** có địa chỉ
   python live_demo/attacker_botnet_console.py --host 0.0.0.0 --port 9090 --guardian-url http://192.168.1.10:5000 --victim-ip 192.168.1.10 --victim-telnet-port 2323
   ```
   Sau đó mở trình duyệt trên Laptop 2 tại `http://127.0.0.1:9090` để phát động tấn công. Màn hình SOC trên Laptop 1 (`http://192.168.1.10:5000`) sẽ lập tức nhận luồng, phân loại hành vi (Binary + Multiclass 6 lớp) và kích hoạt IPS Auto-Block!
+
+### Cách 3: Chế độ Tách 2 Module Độc Lập (`blue_team/` vs `red_team/` — Strict Black-Box 2 Máy)
+Khắc phục giới hạn Gray-Box của `live_demo/` khi giảng viên yêu cầu chứng minh **tách độc lập Blue Team và Red Team trên 2 máy thật**:
+
+1. **Trên Máy 1 (Blue Team — Defender & Protected IoT Zone):**
+   - Nhấp đúp `blue_team\start_blue_team.bat` (hoặc chạy `blue_team/guardian_soc.py --host 127.0.0.1 --port 5000` + `blue_team/iot_network_sensor.py --host 0.0.0.0 --http-port 8088 --telnet-port 2323 --guardian-url http://127.0.0.1:5000`).
+   - AI NIDS Guardian `:5000` được cô lập **strict loopback (`127.0.0.1:5000`)** để Red Team không thể chạm API nội bộ.
+   - Inline IoT Network Sensor lắng nghe TCP/UDP thật trên các cổng `8088, 2323, 2222, 5555, 7547, 8080, 37215, 4444, 6667, 8443` và UDP `1230` (khi chạy qua Wi-Fi/LAN cần mở Windows Firewall inbound cho các cổng IoT này, tuyệt đối giữ đóng `:5000`).
+   - Sensor tự đo kích thước/cờ/trạng thái ở tầng socket, chuyển nội bộ sang Guardian `:5000` và đồng bộ Blacklist mỗi `0.5s` để thực thi chặn cứng bằng HTTP `403 Forbidden` (không rò rỉ điểm AI) và TCP `RST` (`SO_LINGER`).
+
+2. **Trên Máy 2 (Red Team — 100% Standalone Strict Black-Box):**
+   - Chỉ cần copy duy nhất thư mục `red_team/` sang Máy 2 (chạy thuần Python 3 chuẩn, không phụ thuộc `joblib` hay bất kỳ file nào của Blue Team).
+   - Nhấp đúp `red_team\start_red_team.bat` (nhập IP LAN của Máy 1), hoặc chạy:
+     ```powershell
+     python red_team/blackbox_attacker.py --host 127.0.0.1 --port 9090 --target-ip 192.168.1.10
+     ```
+   - Mở `http://127.0.0.1:9090` trên Máy 2 để kiểm chứng cô lập cổng `:5000` (`Probe Internal Port :5000` -> `ISOLATED`), gửi lưu lượng Benign (`200 OK`), phát động tấn công Telnet Brute-Force / Port Scan / C&C / TCP Flood và quan sát trực tiếp phản ứng chặn HTTP `403` & TCP `RST` hoàn toàn theo góc nhìn Black-Box.
 
 ### LƯU Ý VỀ TÍNH CHẤT DEMO (SIMULATION TESTBED vs. ZEEK LIVE BRIDGE)
 - Hệ thống demo được xây dựng theo mô hình **Simulation Testbed**: Module Attacker (`attacker_botnet_console.py`) mô phỏng luồng metadata chuẩn của các kịch bản Botnet Kill-Chain dưới dạng JSON và gửi qua REST API `/api/inspect_flow` của Trạm gác AI NIDS (Guardian AI EMA `0.56–0.63 ms`; độ trễ HTTP End-to-End `/api/inspect_flow` trung bình `9.72 ms`, `P95 = 26.67 ms`).

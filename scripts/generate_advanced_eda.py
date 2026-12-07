@@ -28,6 +28,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 from nids_encoders import binary_label, extract_features
+from train_pipeline import vectorize_attack_classes
 TRAIN_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
@@ -47,12 +48,12 @@ def clean_numeric(series):
 def generate_fig17(train_df: pd.DataFrame):
     print("[1/6] Đang tạo fig17_correlation_mi_eda.png (Stratified 100k sample)...")
     num_cols = ['id.orig_p', 'id.resp_p', 'duration', 'orig_bytes', 'resp_bytes', 'orig_pkts', 'orig_ip_bytes', 'resp_pkts', 'resp_ip_bytes']
-    y_all = (train_df['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
+    y_all = binary_label(train_df['label']).values
     _, sub = train_test_split(train_df[num_cols + ['label']], test_size=min(100000, len(train_df)), random_state=42, stratify=y_all)
     sub = sub.copy()
     for c in num_cols:
         sub[c] = clean_numeric(sub[c])
-    y_sub = (sub['label'].astype(str).str.lower().str.contains('malicious')).astype(int).values
+    y_sub = binary_label(sub['label']).values
 
     corr = sub[num_cols].corr()
     mi = mutual_info_classif(sub[num_cols].values, y_sub, random_state=42)
@@ -99,7 +100,7 @@ def generate_fig17(train_df: pd.DataFrame):
 def generate_fig18(test_df: pd.DataFrame):
     print("[2/6] Đang tạo fig18_port_connstate_heatmap.png (Full 1.14M test_set.csv)...")
     df = test_df[['label', 'conn_state', 'id.resp_p']].copy()
-    df['is_malicious'] = df['label'].astype(str).str.lower().str.contains('malicious').astype(int)
+    df['is_malicious'] = binary_label(df['label']).values
     df['id.resp_p'] = clean_numeric(df['id.resp_p']).astype(int)
 
     benign_df = df[df['is_malicious'] == 0]
@@ -150,22 +151,18 @@ def generate_fig19(train_df: pd.DataFrame):
     for c in ['duration', 'orig_pkts', 'orig_ip_bytes', 'resp_bytes']:
         df[c] = clean_numeric(df[c])
 
-    lbl = df['label'].astype(str).str.lower()
-    det = df['detailed-label'].astype(str)
-    tag = df['scenario_tag'].astype(str)
-    is_ben = lbl.str.contains('benign') | (det == '-')
-    is_torii = (~is_ben) & (tag.str.contains('Torii', case=False) | det.str.contains('Torii', case=False))
-    is_cnc = (~is_ben) & (~is_torii) & (det.str.contains('C&C', case=False) | tag.str.contains('C&C', case=False))
-    is_ddos = (~is_ben) & (~is_torii) & (~is_cnc) & det.str.contains('DDoS', case=False)
-    is_scan = (~is_ben) & (~is_torii) & (~is_cnc) & (~is_ddos) & det.str.contains('PortScan', case=False)
-    is_atk = (~is_ben) & (~is_torii) & (~is_cnc) & (~is_ddos) & (~is_scan) & det.str.contains('Attack', case=False)
-
+    canonical_classes = vectorize_attack_classes(df, default='Other_Malicious')
+    df = df[canonical_classes != 'Other_Malicious'].copy()
+    label_map = {
+        'Benign': 'Benign (Sạch)',
+        'PortScan': 'PortScan (Mirai/Hajime)',
+        'DDoS': 'Hajime/Mirai (DDoS)',
+        'Attack/BruteForce': 'Attack/BruteForce',
+        'C&C (Generic)': 'C&C (Generic)',
+        'Torii (C&C)': 'Torii (C&C)',
+    }
     classes = ['Benign (Sạch)', 'PortScan (Mirai/Hajime)', 'Hajime/Mirai (DDoS)', 'Attack/BruteForce', 'C&C (Generic)', 'Torii (C&C)']
-    df['behavior_class'] = np.select(
-        [is_ben, is_scan, is_ddos, is_atk, is_cnc, is_torii],
-        classes,
-        default='Attack/BruteForce'
-    )
+    df['behavior_class'] = canonical_classes[canonical_classes != 'Other_Malicious'].map(label_map)
 
     metrics = ['duration', 'orig_pkts', 'orig_ip_bytes', 'resp_bytes']
     titles = ['Thời lượng luồng (duration, s)', 'Số gói gửi (orig_pkts)', 'Kích thước IP gửi (orig_ip_bytes, B)', 'Kích thước nhận (resp_bytes, B)']
@@ -212,7 +209,7 @@ def generate_fig20(train_df: pd.DataFrame):
     cols = ['service', 'duration', 'orig_bytes', 'resp_bytes', 'local_orig', 'local_resp']
     cols_exist = [c for c in cols if c in train_df.columns]
 
-    is_mal = train_df['label'].astype(str).str.lower().str.contains('malicious').values
+    is_mal = binary_label(train_df['label']).values.astype(bool)
     benign_df = train_df[~is_mal]
     mal_df = train_df[is_mal]
 

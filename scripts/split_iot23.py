@@ -38,7 +38,7 @@ def split_iot23_dataset(
     train_out: str,
     test_out: str,
     random_state: int = 42,
-    mode: str = "temporal",
+    mode: str = "stratified",
 ):
     print("=" * 76)
     print(f"  CHIẾN LƯỢC CHIA TÁCH DỮ LIỆU IOT-23 (MODE={mode.upper()}) CHỐNG DATA LEAKAGE")
@@ -66,8 +66,12 @@ def split_iot23_dataset(
         print("\n[*] Thực thi chia tách theo thời gian (80% đầu Train / 20% cuối Test trong từng kịch bản)...")
         if 'scenario_tag' in df.columns:
             tr_parts, te_parts = [], []
-            for _, grp in df.groupby('scenario_tag', sort=False):
+            for tag, grp in df.groupby('scenario_tag', sort=False):
                 grp_sorted = grp.sort_values('ts', kind='mergesort') if 'ts' in grp.columns else grp
+                if len(grp_sorted) < 2:
+                    raise ValueError(
+                        f"Scenario '{tag}' has only {len(grp_sorted)} row(s); temporal split requires >= 2 rows per scenario"
+                    )
                 split_idx = max(1, min(len(grp_sorted) - 1, int(len(grp_sorted) * 0.80)))
                 tr_parts.append(grp_sorted.iloc[:split_idx])
                 te_parts.append(grp_sorted.iloc[split_idx:])
@@ -75,7 +79,9 @@ def split_iot23_dataset(
             test_df = pd.concat(te_parts, ignore_index=True)
         else:
             df_sorted = df.sort_values('ts', kind='mergesort') if 'ts' in df.columns else df
-            split_idx = int(len(df_sorted) * 0.80)
+            if len(df_sorted) < 2:
+                raise ValueError("Dataset requires >= 2 rows for temporal split")
+            split_idx = max(1, min(len(df_sorted) - 1, int(len(df_sorted) * 0.80)))
             train_df = df_sorted.iloc[:split_idx].reset_index(drop=True)
             test_df = df_sorted.iloc[split_idx:].reset_index(drop=True)
     else:
@@ -116,7 +122,7 @@ def main():
     parser.add_argument("--train-out", type=str, default=TRAIN_OUTPUT_CSV, help="File train đầu ra")
     parser.add_argument("--test-out", type=str, default=TEST_OUTPUT_CSV, help="File test đầu ra")
     parser.add_argument("--seed", type=int, default=42, help="Random seed phân tầng")
-    parser.add_argument("--mode", choices=["temporal", "stratified"], default="temporal", help="Chế độ tách dữ liệu (mặc định temporal theo kịch bản)")
+    parser.add_argument("--mode", choices=["temporal", "stratified"], default="stratified", help="Chế độ tách dữ liệu (mặc định stratified 80/20)")
     args = parser.parse_args()
 
     split_iot23_dataset(args.input, args.train_out, args.test_out, random_state=args.seed, mode=args.mode)

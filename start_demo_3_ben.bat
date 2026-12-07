@@ -9,9 +9,16 @@ echo   3. Ben 3 (Thiet bi IoT Nan nhan - User) : http://127.0.0.1:8088
 echo ============================================================================
 
 if not defined SOC_ADMIN_TOKEN (
-    for /f "usebackq delims=" %%T in (`powershell -NoProfile -Command "[Guid]::NewGuid().ToString('N')"`) do set "SOC_ADMIN_TOKEN=%%T"
+    set /p "SOC_ADMIN_TOKEN=Nhap X-SOC-Token (Enter de tu sinh va luu vao %TEMP%\iot_nids_soc_token.txt): "
+    if not defined SOC_ADMIN_TOKEN (
+        for /f "usebackq delims=" %%T in (`powershell -NoProfile -Command "$t=[Guid]::NewGuid().ToString('N'); Set-Content -Path (Join-Path $env:TEMP 'iot_nids_soc_token.txt') -Value $t -Encoding ascii; Write-Output $t"`) do set "SOC_ADMIN_TOKEN=%%T"
+        echo [+] Da luu X-SOC-Token vao: %TEMP%\iot_nids_soc_token.txt ^(mo file nay de copy token vao :5000^).
+    ) else (
+        echo [+] X-SOC-Token da duoc nhap thu cong ^(khong in ra man hinh^).
+    )
+) else (
+    echo [+] X-SOC-Token da duoc nap tu bien moi truong ^(khong in ra man hinh^).
 )
-echo [+] X-SOC-Token runtime da duoc thiet lap trong phien (khong in ra man hinh).
 
 start "BEN 1 - RED TEAM BOTNET CONSOLE (Port 9090)" cmd /k "python "%~dp0live_demo\attacker_botnet_console.py" --host 127.0.0.1 --port 9090"
 start "BEN 2 - AI NIDS ADMIN SOC (Port 5000)" cmd /k "python "%~dp0live_demo\ai_nids_guardian_server.py" --host 127.0.0.1 --port 5000"

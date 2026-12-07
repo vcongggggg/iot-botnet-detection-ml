@@ -99,7 +99,11 @@ Hệ thống tự động bật 3 dịch vụ và mở 3 tab trình duyệt:
 2. **Bên 2: Admin SOC Dashboard (`:5000`):** `http://127.0.0.1:5000`
 3. **Bên 3: Victim IoT Device (`:8088` & Telnet `:2323`):** `http://127.0.0.1:8088`
 
-Xem chi tiết kịch bản 4 bước bảo vệ và cách chạy 2 laptop qua LAN/Wi-Fi tại: [HUONG_DAN_DEMO_VA_BAO_VE.md](HUONG_DAN_DEMO_VA_BAO_VE.md).
+Xem chi tiết kịch bản 4 bước bảo vệ, cách chạy 2 laptop qua LAN/Wi-Fi, và **chế độ tách 2 module độc lập Strict Black-Box (`blue_team/` vs `red_team/`)** tại: [HUONG_DAN_DEMO_VA_BAO_VE.md](HUONG_DAN_DEMO_VA_BAO_VE.md).
+
+### 4.3. Chế độ Tách 2 Module Độc Lập (2 Máy Strict Black-Box):
+- **Máy 1 (`blue_team/`):** `blue_team/start_blue_team.bat` chạy Guardian SOC cô lập trên `127.0.0.1:5000` và Inline TCP/UDP Sensor trên `0.0.0.0` (HTTP `:8088`, Telnet `:2323`, cảm biến `:2222/:5555/:7547/:8080/:37215/:4444/:6667/:8443` & UDP `:1230`).
+- **Máy 2 (`red_team/`):** Copy độc lập thư mục `red_team/` (100% Python stdlib, zero dependency) và chạy `red_team/start_red_team.bat` để tấn công TCP/HTTP thật kiểu Black-Box vào IP Máy 1.
 
 ---
 
@@ -156,6 +160,15 @@ Xem chi tiết kịch bản 4 bước bảo vệ và cách chạy 2 laptop qua L
     ├── ai_nids_guardian_server.py               # Bên 2: Trạm gác AI NIDS / Admin SOC (:5000)
     ├── victim_iot_server.py                     # Bên 3: Thiết bị IoT Nạn nhân (:8088 / :2323)
     └── live_pcap_bridge.py                      # Cầu nối đọc Zeek conn.log thời gian thực
+├── blue_team/                                   # Module Máy 1: Guardian Loopback + Real TCP/UDP Sensor
+│   ├── guardian_soc.py                          # Cô lập Admin SOC trên 127.0.0.1:5000
+│   ├── iot_network_sensor.py                    # Inline Sensor đo luồng thật & chặn HTTP 403 / TCP RST
+│   ├── start_blue_team.bat                      # Script khởi chạy Blue Team trên Máy 1
+│   └── README.md                                # Hướng dẫn triển khai Máy 1 & mở Firewall LAN
+└── red_team/                                    # Module Máy 2: 100% Standalone Strict Black-Box
+    ├── blackbox_attacker.py                     # Console & CLI thuần stdlib tấn công TCP/HTTP thật
+    ├── start_red_team.bat                       # Script khởi chạy Red Team trên Máy 2
+    └── README.md                                # Hướng dẫn copy độc lập & lệnh nmap/curl/nc
 ```
 
 ---

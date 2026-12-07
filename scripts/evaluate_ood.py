@@ -131,6 +131,7 @@ def run_ood_evaluation():
     loso_results = []
     strict_torii_model = None
     strict_torii_oe = None
+    strict_torii_train_samples = 0
 
     print("\n" + "=" * 112)
     print(f"{'KỊCH BẢN LOSO':<16} | {'TRAIN':>10} | {'MAL/BEN':>13} | {'ACC':>7} | {'PREC':>7} | {'REC':>7} | {'F1@0.5':>7} | {'ROC-AUC':>8} | {'PR-AUC':>8}")
@@ -184,6 +185,7 @@ def run_ood_evaluation():
         if target_name == "Torii":
             strict_torii_model = clf_fold
             strict_torii_oe = fold_oe
+            strict_torii_train_samples = len(fold_train_df)
 
         mb_str = f"{len(fold_test_mal):,}/{len(fixed_benign_pool)//1000}k"
         print(
@@ -212,7 +214,7 @@ def run_ood_evaluation():
     row_strict = compute_metrics_row(
         "Strict_OOD_on_Torii_Raw",
         "Strict OOD Model on Torii Raw (Zero Torii in Train)",
-        row["Train_Samples"], int(np.sum(y_torii_raw == 1)), int(np.sum(y_torii_raw == 0)),
+        strict_torii_train_samples, int(np.sum(y_torii_raw == 1)), int(np.sum(y_torii_raw == 0)),
         y_torii_raw, strict_pred, strict_prob
     )
     loso_results.append(row_strict)
