@@ -12,6 +12,7 @@ import ast
 import json
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -370,3 +371,52 @@ def test_red_team_http_console_validation_and_ipv6_url(monkeypatch):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows cmd.exe batch safety check")
+def test_batch_launchers_cmd_safety(tmp_path):
+    red_bat = os.path.join(BASE_DIR, "red_team", "start_red_team.bat")
+    with open(red_bat, "r", encoding="utf-8") as f:
+        red_lines = f.read().splitlines()[:16]
+    red_snippet = "\r\n".join("rem" if ln.strip().lower() == "pause" else ln for ln in red_lines) + "\r\n"
+    red_test = tmp_path / "test_red.bat"
+    red_test.write_text(red_snippet, encoding="utf-8")
+
+    payload = '127.0.0.1"=="127.0.0.1" & echo INJECTED_PWN & rem \r\n'
+    res_red = subprocess.run(
+        ["cmd", "/c", str(red_test)],
+        input=payload,
+        text=True,
+        capture_output=True,
+        timeout=15,
+    )
+    assert res_red.returncode == 1
+    assert "INJECTED_PWN" not in (res_red.stdout + res_red.stderr)
+
+    blue_bat = os.path.join(BASE_DIR, "blue_team", "start_blue_team.bat")
+    with open(blue_bat, "r", encoding="utf-8") as f:
+        blue_lines = f.read().splitlines()[:20]
+    blue_snippet = (
+        "\r\n".join(blue_lines)
+        + '\r\npowershell -NoProfile -Command "Write-Output (\'LEN=\' + $env:SOC_ADMIN_TOKEN.Length)"\r\n'
+    )
+    blue_test = tmp_path / "test_blue.bat"
+    blue_test.write_text(blue_snippet, encoding="utf-8")
+
+    env = {k: v for k, v in os.environ.items() if k.upper() != "SOC_ADMIN_TOKEN"}
+    env["TEMP"] = str(tmp_path)
+    env["TMP"] = str(tmp_path)
+    res_blue = subprocess.run(
+        ["cmd", "/c", str(blue_test)],
+        input="\r\n",
+        text=True,
+        capture_output=True,
+        env=env,
+        timeout=15,
+    )
+    assert res_blue.returncode == 0
+    assert res_blue.stderr == ""
+    assert "LEN=32" in res_blue.stdout
+    tok_file = tmp_path / "iot_nids_soc_token.txt"
+    assert tok_file.is_file()
+    assert len(tok_file.read_text(encoding="ascii").strip()) == 32

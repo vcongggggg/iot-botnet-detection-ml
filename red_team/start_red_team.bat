@@ -6,7 +6,7 @@ echo   RED TEAM (MAY 2) - STRICT BLACK-BOX IoT ATTACK CONSOLE (100%% STANDALONE)
 echo ============================================================================
 set "RED_TARGET_IP="
 set /p "RED_TARGET_IP=Nhap IP May 1 Blue Team (Enter de dung mac dinh 127.0.0.1): "
-if "%RED_TARGET_IP%"=="" set "RED_TARGET_IP=127.0.0.1"
+if not defined RED_TARGET_IP set "RED_TARGET_IP=127.0.0.1"
 
 powershell -NoProfile -Command "if ($env:RED_TARGET_IP -notmatch '^(localhost|[0-9a-fA-F.:]+)$') { exit 1 }"
 if errorlevel 1 (

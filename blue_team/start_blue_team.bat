@@ -2,9 +2,9 @@
 chcp 65001 >nul
 title BLUE TEAM (MAY 1) - AI IoT-NIDS SOC + INLINE SENSOR
 echo ============================================================================
-echo   KHOI DONG BLUE TEAM (MAY 1 - DEFENDER & PROTECTED IoT ZONE)
+echo   KHOI DONG BLUE TEAM (MAY 1 - DEFENDER ^& PROTECTED IoT ZONE)
 echo   1. AI NIDS Admin SOC (Loopback Isolated): http://127.0.0.1:5000
-echo   2. IoT Network Sensor & Victim Portal   : http://0.0.0.0:8088 (Telnet :2323)
+echo   2. IoT Network Sensor ^& Victim Portal   : http://0.0.0.0:8088 (Telnet :2323)
 echo ============================================================================
 
 if not defined SOC_ADMIN_TOKEN (

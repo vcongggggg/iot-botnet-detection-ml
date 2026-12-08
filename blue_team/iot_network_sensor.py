@@ -394,8 +394,8 @@ class IoTSensorNode:
         src_port = int(addr[1])
 
         if self.is_blocked(src_ip):
-            self.inspect_flow(self._s0_flow(src_ip, src_port, dst_port))
             _hard_reset_socket(conn)
+            self.inspect_flow(self._s0_flow(src_ip, src_port, dst_port))
             return
 
         banner = b"DUT-SmartCam-Pro-X1 Login: "
@@ -464,8 +464,8 @@ class IoTSensorNode:
         src_port = int(addr[1])
 
         if self.is_blocked(src_ip):
-            self.inspect_flow(self._s0_flow(src_ip, src_port, dst_port))
             _hard_reset_socket(conn)
+            self.inspect_flow(self._s0_flow(src_ip, src_port, dst_port))
             return
 
         orig_bytes = 0
