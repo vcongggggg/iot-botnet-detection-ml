@@ -15,16 +15,16 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [*] Khoi dong Red Team Console tai http://127.0.0.1:9090
-start "RED TEAM - BLACK-BOX CONSOLE (:9090)" cmd /k "python "%~dp0blackbox_attacker.py" --host 127.0.0.1 --port 9090"
+echo [*] Khoi dong Red Team Console tai http://127.0.0.1:9091
+start "RED TEAM - BLACK-BOX CONSOLE (:9091)" cmd /k "python "%~dp0blackbox_attacker.py" --host 127.0.0.1 --port 9091"
 
-powershell -NoProfile -Command "for($i=0;$i -lt 30;$i++){try{$r=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:9090/api/history' -TimeoutSec 1; if($r.StatusCode -eq 200){exit 0}}catch{}; Start-Sleep -Milliseconds 300}; exit 1"
+powershell -NoProfile -Command "for($i=0;$i -lt 30;$i++){try{$r=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:9091/api/history' -TimeoutSec 1; if($r.StatusCode -eq 200){exit 0}}catch{}; Start-Sleep -Milliseconds 300}; exit 1"
 if errorlevel 1 (
-    echo [!] Khong ket noi duoc toi Red Team Console (:9090). Kiem tra cua so cmd!
+    echo [!] Khong ket noi duoc toi Red Team Console (:9091). Kiem tra cua so cmd!
     pause
     exit /b 1
 )
 
-start http://127.0.0.1:9090
+start http://127.0.0.1:9091
 echo [+] Red Team Black-Box Console da san sang!
 pause

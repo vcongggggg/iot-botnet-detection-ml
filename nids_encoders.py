@@ -39,11 +39,14 @@ def binary_label(label_input):
 
 
 def clean_numeric_matrix(df: pd.DataFrame) -> np.ndarray:
-    """Coerce 9 numeric flow columns to float32 with NaN/errors -> 0.0."""
+    """Coerce 9 numeric flow columns to float32 with NaN/errors -> 0.0.
+    Non-finite values (inf from '1e999', -inf) also become 0.0
+    (ponytail round-2 #16)."""
     num_raw = np.zeros((len(df), len(NUMERIC_FEATURES)), dtype=np.float32)
     for i, col in enumerate(NUMERIC_FEATURES):
         if col in df.columns:
-            num_raw[:, i] = pd.to_numeric(df[col], errors='coerce').fillna(0.0).values.astype(np.float32)
+            vals = pd.to_numeric(df[col], errors='coerce').to_numpy(dtype=np.float64)
+            num_raw[:, i] = np.nan_to_num(vals, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
     return num_raw
 
 

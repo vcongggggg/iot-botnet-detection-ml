@@ -60,6 +60,9 @@ def run_audit():
     print(f"  [PASS] roc_auc_results.csv verified (5 models, LightGBM AUC = {roc_df[roc_df['Model'].str.contains('LightGBM')].iloc[0]['ROC_AUC']})")
 
     png_files = [f for f in os.listdir(ASSETS_DIR) if f.endswith(".png")]
+    # Canonical count is 27 PNGs; require at least 20 so a degraded/missing
+    # figure set fails instead of printing PASS (ponytail round-2 #17).
+    assert len(png_files) >= 20, f"FAIL: only {len(png_files)} figures in report_assets/, expected >= 20"
     print(f"  [PASS] Scientific 300-DPI Figures found: {len(png_files)} images in report_assets/")
 
     # 2. Check ML Bundles, Option A Provenance, 5k Sample Accuracy & Single-Flow Latency via canonical verifier
@@ -77,7 +80,7 @@ def run_audit():
     print(f"  [PASS] Canonical verify_bundles() passed: 12 features, scaler{scaler.mean_.shape}, Option A ({provenance.get('encoder_type')})")
 
     print("\n[3/5] BLIND SAMPLE & SINGLE-FLOW LATENCY VERIFIED VIA verify_bundles()...")
-    print("  [PASS] Blind 5,000-flow F1 >= 0.99, ROC-AUC >= 0.999, C++ Booster latency < 0.5 ms (p95 < 1.0 ms)")
+    print("  [PASS] Blind 5,000-flow F1 >= 0.999, FP <= 5, ROC-AUC >= 0.9999, C++ Booster latency < 0.5 ms (p95 < 1.0 ms)")
 
     # 4. Check Reproducibility Scripts
     print("\n[4/5] AUDITING REPRODUCIBILITY SCRIPTS...")
@@ -98,7 +101,9 @@ def run_audit():
         "live_demo/attacker_botnet_console.py",
         "live_demo/ai_nids_guardian_server.py",
         "live_demo/victim_iot_server.py",
-        "start_demo_3_ben.bat",
+        "blue_team/iot_network_sensor.py",
+        "blue_team/start_blue_team.bat",
+        "red_team/start_red_team.bat",
         "HUONG_DAN_DEMO_VA_BAO_VE.md"
     ]
     for df_rel in demo_files:

@@ -8,6 +8,7 @@ Hoàn toàn độc lập bằng Python 3 Standard Library:
 """
 
 import argparse
+import hmac
 import ipaddress
 import json
 import os
@@ -25,7 +26,7 @@ DEFAULT_TARGET_IP = "127.0.0.1"
 DEFAULT_HTTP_PORT = 8088
 DEFAULT_TELNET_PORT = 2323
 DEFAULT_FLOOD_PORT = 8080
-DEFAULT_CONSOLE_PORT = 9090
+DEFAULT_CONSOLE_PORT = 9091
 
 _history_lock = threading.Lock()
 _probe_history = []
@@ -287,8 +288,9 @@ def run_mirai_telnet_bruteforce(
             banner = sock.recv(256)
             recvd += len(banner)
             if not banner:
-                outcome = "BLOCKED (TCP RST)"
-                detail = "Dropped before login banner"
+                # Empty recv = clean FIN close, not a RST (ponytail round-2 #4).
+                outcome = "CLOSED (clean close)"
+                detail = "Session closed cleanly before login banner (FIN)"
             else:
                 u_bytes = f"{user}\r\n".encode("ascii")
                 sock.sendall(u_bytes)
@@ -305,8 +307,9 @@ def run_mirai_telnet_bruteforce(
                     outcome = "AUTH_FAILED (OPEN)"
                     detail = f"{user}:{pwd} -> Login incorrect"
                 elif not resp:
-                    outcome = "BLOCKED (TCP RST)"
-                    detail = f"{user}:{pwd} -> Session terminated without auth reply"
+                    # Empty recv = clean FIN close, not a RST (ponytail round-2 #4).
+                    outcome = "CLOSED (clean close)"
+                    detail = f"{user}:{pwd} -> Session closed cleanly without auth reply (FIN)"
                 else:
                     outcome = "OPEN"
                     detail = f"{user}:{pwd} -> {resp_txt[:60]}"
@@ -371,12 +374,13 @@ def run_torii_cnc_beacon(
             sent = len(beacon_msg)
             reply = sock.recv(64)
             recvd = len(reply)
-            if b"ACK" in reply:
+            if reply.strip() == b"ACK":
                 outcome = "CONNECTED (ACK)"
                 detail = f"C&C channel active ({reply.decode('utf-8', errors='replace').strip()})"
             elif not reply:
-                outcome = "BLOCKED (TCP RST)"
-                detail = "Session closed without ACK"
+                # Empty recv = clean FIN close, not a RST (ponytail round-2 #4).
+                outcome = "CLOSED (clean close)"
+                detail = "Session closed cleanly without ACK (FIN)"
             else:
                 outcome = "OPEN"
                 detail = f"Reply ({recvd}B)"
@@ -493,12 +497,29 @@ def run_hajime_tcp_flood(
 def run_verify_isolation(target_ip: str, soc_port: int = 5000) -> list:
     ip = validate_target_ip(target_ip)
     port = int(soc_port)
+    # A loopback target shares the host with the SOC by definition: a
+    # successful connect only proves the SOC is reachable on this laptop,
+    # not that it is exposed on the LAN (ponytail round-2 #3). Judge LAN
+    # exposure from a peer laptop instead.
+    try:
+        ip_obj = ipaddress.ip_address(ip)
+        mapped = getattr(ip_obj, "ipv4_mapped", None)
+        is_loopback = (mapped or ip_obj).is_loopback
+    except ValueError:
+        is_loopback = False
     t0 = time.perf_counter()
     sock = None
     try:
         sock = socket.create_connection((ip, port), timeout=0.5)
-        outcome = "EXPOSED (OPEN)"
-        detail = f"Port {port} accepted TCP connection — internal SOC must stay loopback-only!"
+        if is_loopback:
+            outcome = "SAME-HOST (LOOPBACK)"
+            detail = (
+                f"Port {port} accepted TCP connection on loopback — the SOC "
+                "is loopback-only by design; judge LAN exposure from a peer laptop."
+            )
+        else:
+            outcome = "EXPOSED (OPEN)"
+            detail = f"Port {port} accepted TCP connection — internal SOC must stay loopback-only!"
     except (ConnectionRefusedError, TimeoutError, socket.timeout, OSError) as exc:
         outcome = "ISOLATED (CLOSED/REFUSED)"
         detail = f"Port {port} unreachable from Red Team ({type(exc).__name__})"
@@ -549,8 +570,38 @@ def run_scenario(
     raise ValueError(f"Unknown campaign scenario: {scenario!r}")
 
 
+class _BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a hard cap on concurrent request threads
+    (ponytail round-2 #5). When the cap (64) is hit, the connection is
+    closed immediately instead of spawning another thread, so a flood of
+    slow connections cannot exhaust threads/memory."""
+    _request_semaphore = threading.BoundedSemaphore(64)
+
+    def process_request(self, request, client_address):
+        if not self._request_semaphore.acquire(blocking=False):
+            try:
+                request.close()
+            except Exception:
+                pass
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._request_semaphore.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._request_semaphore.release()
+
+
 def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flood_port: int):
     class RedTeamBlackBoxHandler(BaseHTTPRequestHandler):
+        # Socket timeout per connection (ponytail round-2 #5).
+        timeout = 10
+
         def log_message(self, format, *args):
             pass
 
@@ -629,6 +680,8 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
             <input type="number" id="telnetPort" value="{telnet_port}" style="width:82px;">
             <span>Flood Port:</span>
             <input type="number" id="floodPort" value="{flood_port}" style="width:82px;">
+            <span>Console Token:</span>
+            <input type="password" id="consoleToken" placeholder="RED_CONSOLE_TOKEN" style="width:150px;">
         </div>
 
         <div class="grid">
@@ -711,6 +764,9 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
             }}).join('');
         }}
         async function launch(scenario) {{
+            const tokenEl = document.getElementById('consoleToken');
+            const token = tokenEl.value;
+            try {{ sessionStorage.setItem('redConsoleToken', token); }} catch (e) {{}}
             const body = {{
                 scenario,
                 target_ip: document.getElementById('targetIp').value.trim(),
@@ -720,7 +776,7 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
             }};
             const res = await fetch('/api/launch', {{
                 method: 'POST',
-                headers: {{'Content-Type': 'application/json'}},
+                headers: {{'Content-Type': 'application/json', 'X-Red-Console-Token': token}},
                 body: JSON.stringify(body),
             }});
             const data = await res.json();
@@ -729,6 +785,10 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
             }}
             await refreshHistory();
         }}
+        try {{
+            const saved = sessionStorage.getItem('redConsoleToken');
+            if (saved) document.getElementById('consoleToken').value = saved;
+        }} catch (e) {{}}
         refreshHistory();
     </script>
 </body>
@@ -743,6 +803,22 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
         def do_POST(self):
             if self.path != "/api/launch":
                 self._send_json({"status": "error", "message": "Endpoint not found"}, status=404)
+                return
+            # /api/launch is gated by RED_CONSOLE_TOKEN (ponytail round-2 #8):
+            # fail closed when the env token is unset/empty or the header is
+            # missing/mismatched. Uses a red-console-specific token/header
+            # (NOT the SOC token) so the black-box module stays isolated.
+            expected_token = os.environ.get("RED_CONSOLE_TOKEN", "")
+            provided_token = self.headers.get("X-Red-Console-Token", "")
+            if (
+                not expected_token
+                or not provided_token
+                or not hmac.compare_digest(str(provided_token), expected_token)
+            ):
+                self._send_json(
+                    {"status": "error", "message": "Forbidden: missing or invalid X-Red-Console-Token"},
+                    status=403,
+                )
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -788,16 +864,16 @@ def main() -> None:
         description="Red Team Strict Black-Box IoT Attack Console (100% Standalone)"
     )
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Host web console Red Team (mặc định: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=DEFAULT_CONSOLE_PORT, help="Cổng web console Red Team (mặc định: 9090)")
+    parser.add_argument("--port", type=_parse_port, default=DEFAULT_CONSOLE_PORT, help="Cổng web console Red Team (mặc định: 9091)")
     parser.add_argument(
         "--target-ip",
         type=str,
         default=os.environ.get("RED_TARGET_IP", DEFAULT_TARGET_IP),
         help="IP thiết bị IoT mục tiêu (mặc định: RED_TARGET_IP hoặc 127.0.0.1)",
     )
-    parser.add_argument("--http-port", type=int, default=DEFAULT_HTTP_PORT, help="Cổng HTTP IoT mục tiêu (mặc định: 8088)")
-    parser.add_argument("--telnet-port", type=int, default=DEFAULT_TELNET_PORT, help="Cổng Telnet IoT mục tiêu (mặc định: 2323)")
-    parser.add_argument("--flood-port", type=int, default=DEFAULT_FLOOD_PORT, help="Cổng TCP flood mục tiêu (mặc định: 8080)")
+    parser.add_argument("--http-port", type=_parse_port, default=DEFAULT_HTTP_PORT, help="Cổng HTTP IoT mục tiêu (mặc định: 8088)")
+    parser.add_argument("--telnet-port", type=_parse_port, default=DEFAULT_TELNET_PORT, help="Cổng Telnet IoT mục tiêu (mặc định: 2323)")
+    parser.add_argument("--flood-port", type=_parse_port, default=DEFAULT_FLOOD_PORT, help="Cổng TCP flood mục tiêu (mặc định: 8080)")
     parser.add_argument("--auto-campaign", action="store_true", help="Chạy tự động toàn bộ chiến dịch Black-Box qua CLI")
     args = parser.parse_args()
 
@@ -838,7 +914,7 @@ def main() -> None:
     print("=" * 72)
 
     handler_cls = _build_handler(target_ip, args.http_port, args.telnet_port, args.flood_port)
-    server = ThreadingHTTPServer((args.host, args.port), handler_cls)
+    server = _BoundedThreadingHTTPServer((args.host, args.port), handler_cls)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

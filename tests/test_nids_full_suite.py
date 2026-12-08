@@ -9,7 +9,7 @@ Covers:
    - Accurate blocked_requests & count tracking (no undercount, no double-count)
    - X-SOC-Token Classroom-Grade Authentication (401 vs 200)
    - Hybrid L2 Defense Layer (Torii C&C ports, 5-port sliding window vs benign baseline)
-   - Victim IoT Server Fail-Closed / Degraded Alert protection
+   - Blue Team Sensor (Victim) Fail-Closed / Degraded Alert protection
    - Stored XSS prevention
 """
 
@@ -40,7 +40,7 @@ SAMPLE_PATH = os.path.join(BASE_DIR, "sample_test_data", "sample_test_flows_5000
 sys.path.insert(0, BASE_DIR)
 from nids_encoders import binary_label, clean_categorical_frame, extract_features
 from live_demo import ai_nids_guardian_server as guardian
-from live_demo import victim_iot_server as victim
+from blue_team.iot_network_sensor import IoTSensorNode
 from live_demo import live_pcap_bridge as pcap_bridge
 from live_demo import attacker_botnet_console as attacker
 from live_demo import ssrf_guard
@@ -405,24 +405,18 @@ class TestLiveDemoSecurityAndFixes:
         assert v5["l2_triggered"] is True
         assert "Rapid Port Scan" in v5["behavior"]
 
-    def test_victim_fail_closed_on_guardian_offline(self):
+    def test_sensor_fail_closed_on_guardian_offline(self):
         """
-        Kiểm tra cơ chế Fail-Closed của Victim IoT Server:
-        Khi Guardian không phản hồi, hàm forward_flow_to_guardian PHẢI trả về
-        GUARDIAN_UNREACHABLE / DEGRADED_ALERT, tuyệt đối không trả fake ALLOW 99.9%.
+        Kiểm tra cơ chế Fail-Closed của Blue Team Sensor (thay Victim cũ, ponytail round-2 #1):
+        Khi Guardian không phản hồi, IoTSensorNode.inspect_flow PHẢI trả về
+        GUARDIAN_UNREACHABLE, tuyệt đối không trả fake ALLOW.
         """
         # Trỏ sang 1 cổng không tồn tại trên localhost
         dead_url = "http://127.0.0.1:59999"
-        old_url = victim.GUARDIAN_URL
-        try:
-            victim.GUARDIAN_URL = dead_url
-            verdict = victim.forward_flow_to_guardian({"src_ip": "127.0.0.1"})
-            assert verdict["action"] == "GUARDIAN_UNREACHABLE"
-            assert verdict["prediction"] == "DEGRADED_ALERT"
-            assert verdict["confidence"] == "0.0%"
-            assert "unreachable" in verdict["note"].lower()
-        finally:
-            victim.GUARDIAN_URL = old_url
+        node = IoTSensorNode(guardian_url=dead_url, enable_telemetry=False)
+        verdict = node.inspect_flow({"src_ip": "127.0.0.1"})
+        assert verdict["action"] == "GUARDIAN_UNREACHABLE"
+        assert verdict.get("note")
 
     def test_stored_xss_sanitization(self, clean_soc_state):
         """Kiểm tra HTTP server thật: payload XSS gửi qua /api/inspect_flow KHÔNG BAO GIỜ được render thô vào HTML dashboard & escapeHtml luôn hiện diện."""
@@ -518,24 +512,59 @@ class TestLiveDemoSecurityAndFixes:
         assert res["action"] == "ALLOW"
         assert res["ml_only_pred"] == "Benign"
 
-    def test_victim_post_user_action_fail_closed_and_block(self, clean_soc_state):
-        """Victim POST /api/user_action phải fail-closed 503 khi Guardian chết, 403 khi IP bị block, và 404 sai path."""
-        v_srv = ThreadingHTTPServer(("127.0.0.1", 0), victim.IoTDeviceHTTPHandler)
-        v_port = v_srv.server_address[1]
-        vt = threading.Thread(target=v_srv.serve_forever, daemon=True)
-        vt.start()
+    def test_unseen_category_encodes_to_minus_one_both_paths(self, clean_soc_state):
+        """Regression test (ponytail round-2 #18): an unseen categorical
+        value (e.g. history 'ZZZ_UNKNOWN') must encode to -1 in BOTH the
+        offline extract_features path and the live guardian encoder map.
+        Distinct from missing values, which encode to 'UNKNOWN' (index 218)."""
+        bundle = joblib.load(BUNDLE_PATH)
+        df = pd.DataFrame([{
+            "id.orig_p": 45123, "id.resp_p": 23, "duration": 0.1,
+            "orig_bytes": 100, "resp_bytes": 100, "orig_pkts": 1,
+            "orig_ip_bytes": 60, "resp_pkts": 1, "resp_ip_bytes": 60,
+            "proto": "tcp", "conn_state": "SF", "history": "ZZZ_UNKNOWN"
+        }])
+        X = extract_features(df, bundle["ordinal_encoder"])
+        assert X.shape == (1, 12)
+        assert int(X[0, 11]) == -1  # history column encodes unseen -> -1
 
+        assert guardian.encoder_maps["history"].get("ZZZ_UNKNOWN", -1) == -1
+
+        # Live path must not crash on the unseen category.
+        flow = {
+            "src_ip": "192.168.1.210",
+            "id.orig_p": 45123, "id.resp_p": 23, "duration": 0.1,
+            "orig_bytes": 100, "resp_bytes": 100, "orig_pkts": 1,
+            "orig_ip_bytes": 60, "resp_pkts": 1, "resp_ip_bytes": 60,
+            "proto": "tcp", "conn_state": "SF", "history": "ZZZ_UNKNOWN",
+        }
+        res = guardian.inspect_single_flow(flow)
+        assert res["action"] in ("ALLOW", "BLOCK")
+
+    def test_sensor_post_user_action_fail_closed_and_block(self, clean_soc_state):
+        """Sensor POST /api/user_action phải fail-closed 503 khi Guardian chết, 403 khi IP bị block, và 404 sai path (thay Victim cũ, ponytail round-2 #1)."""
         g_srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
         g_port = g_srv.server_address[1]
         gt = threading.Thread(target=g_srv.serve_forever, daemon=True)
         gt.start()
 
-        old_url = victim.GUARDIAN_URL
-        with victim.device_state_lock:
-            orig_telemetry = victim.device_state["telemetry_sent"]
-            orig_lock = victim.device_state["door_lock"]
+        node = IoTSensorNode(
+            bind_host="127.0.0.1",
+            http_port=0,
+            telnet_port=0,
+            sensor_ports=(),
+            udp_port=0,
+            guardian_url=f"http://127.0.0.1:{g_port}",
+            enable_telemetry=False,
+            sync_interval=30.0,
+        )
+        node.start()
+
+        with node.state_lock:
+            orig_telemetry = node.device_state["telemetry_sent"]
+            orig_lock = node.device_state["door_lock"]
         try:
-            v_base = f"http://127.0.0.1:{v_port}"
+            v_base = f"http://127.0.0.1:{node.actual_http_port}"
 
             # 404 cho unknown POST path
             req_404 = urllib.request.Request(f"{v_base}/api/unknown", data=b"{}", method="POST")
@@ -549,37 +578,36 @@ class TestLiveDemoSecurityAndFixes:
             s_dead.bind(("127.0.0.1", 0))
             dead_port = s_dead.getsockname()[1]
             s_dead.close()
-            victim.GUARDIAN_URL = f"http://127.0.0.1:{dead_port}"
+            node.guardian_url = f"http://127.0.0.1:{dead_port}"
             req_503 = urllib.request.Request(f"{v_base}/api/user_action/toggle_lock", data=b"{}", method="POST")
             with pytest.raises(urllib.error.HTTPError) as exc_503:
                 urllib.request.urlopen(req_503, timeout=5)
             assert exc_503.value.code == 503
-            with victim.device_state_lock:
-                assert victim.device_state["telemetry_sent"] == orig_telemetry
-                assert victim.device_state["door_lock"] == orig_lock
+            with node.state_lock:
+                assert node.device_state["telemetry_sent"] == orig_telemetry
+                assert node.device_state["door_lock"] == orig_lock
 
             # 403 khi 127.0.0.1 nằm trong blacklist của Guardian
             with guardian.soc_lock:
                 guardian.soc_state["blocked_ips"]["127.0.0.1"] = {
                     "reason": "Test Block", "time": "00:00:00", "count": 1
                 }
-            victim.GUARDIAN_URL = f"http://127.0.0.1:{g_port}"
+            node.guardian_url = f"http://127.0.0.1:{g_port}"
             req_403 = urllib.request.Request(f"{v_base}/api/user_action/toggle_lock", data=b"{}", method="POST")
             with pytest.raises(urllib.error.HTTPError) as exc_403:
                 urllib.request.urlopen(req_403, timeout=2)
             assert exc_403.value.code == 403
-            with victim.device_state_lock:
-                assert victim.device_state["telemetry_sent"] == orig_telemetry
-                assert victim.device_state["door_lock"] == orig_lock
+            with node.state_lock:
+                assert node.device_state["telemetry_sent"] == orig_telemetry
+                assert node.device_state["door_lock"] == orig_lock
         finally:
-            victim.GUARDIAN_URL = old_url
-            with victim.device_state_lock:
-                victim.device_state["telemetry_sent"] = orig_telemetry
-                victim.device_state["door_lock"] = orig_lock
+            node.guardian_url = f"http://127.0.0.1:{g_port}"
+            with node.state_lock:
+                node.device_state["telemetry_sent"] = orig_telemetry
+                node.device_state["door_lock"] = orig_lock
+            node.stop()
             g_srv.shutdown()
             g_srv.server_close()
-            v_srv.shutdown()
-            v_srv.server_close()
 
     def test_attacker_ssrf_url_validation(self):
         """Attacker console chỉ cho phép URL LAN/localhost/GUARDIAN_URL và chặn metadata/public IP/file scheme."""
@@ -715,6 +743,71 @@ class TestSecurityAndRegression:
             srv.shutdown()
             srv.server_close()
 
+    def test_empty_ip_block_does_not_insert_empty_string(self, clean_soc_state):
+        """Regression test (ponytail round-2 #18): blocking an empty IP must
+        not insert "" into the block-list, via admin block_ip or via a flow
+        whose src_ip is empty (normalizes to 0.0.0.0, not "")."""
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            headers = {"Content-Type": "application/json", "X-SOC-Token": guardian.SOC_ADMIN_TOKEN}
+            req = urllib.request.Request(
+                f"{base}/api/admin/block_ip",
+                data=json.dumps({"ip": ""}).encode("utf-8"),
+                headers=headers, method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=2) as r:
+                assert r.status == 200
+            assert "" not in guardian.soc_state["blocked_ips"]
+
+            # A malicious flow with an empty src_ip normalizes to 0.0.0.0.
+            flow = {
+                "src_ip": "",
+                "id.orig_p": 45123, "id.resp_p": 23, "duration": 0.1,
+                "orig_bytes": 1000, "resp_bytes": 100, "orig_pkts": 10,
+                "orig_ip_bytes": 1200, "resp_pkts": 5, "resp_ip_bytes": 500,
+                "proto": "tcp", "conn_state": "S0", "history": "S",
+            }
+            guardian.inspect_single_flow(flow)
+            assert "" not in guardian.soc_state["blocked_ips"]
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_admin_post_endpoints_require_token(self, clean_soc_state):
+        """Regression test (ponytail round-2 #18): all admin POST endpoints
+        must return 403 without X-SOC-Token. The guardian has five admin
+        POST endpoints (toggle_autoblock, toggle_l2, unblock_ip, block_ip,
+        clear_logs); the audit said 'four' but all five are covered here."""
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            headers = {"Content-Type": "application/json"}
+            for path, body in (
+                ("/api/admin/toggle_autoblock", {}),
+                ("/api/admin/toggle_l2", {}),
+                ("/api/admin/unblock_ip", {"ip": "10.0.0.1"}),
+                ("/api/admin/block_ip", {"ip": "10.0.0.1"}),
+                ("/api/admin/clear_logs", {}),
+            ):
+                req = urllib.request.Request(
+                    f"{base}{path}",
+                    data=json.dumps(body).encode("utf-8"),
+                    headers=headers, method="POST",
+                )
+                with pytest.raises(urllib.error.HTTPError) as exc:
+                    urllib.request.urlopen(req, timeout=2)
+                assert exc.value.code == 403, f"{path} without token returned {exc.value.code}, expected 403"
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
     def test_guardian_overflow_1e999_and_content_length_bounds(self, clean_soc_state):
         """Guardian không crash với 1e999 và từ chối Content-Length lỗi (400) / >1MB (413)."""
         srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
@@ -782,22 +875,29 @@ class TestSecurityAndRegression:
         finally:
             guardian.MAX_PORTS_PER_IP = orig_ports_cap
 
-    def test_victim_http_200_act_validation_and_telnet_honeypot(self, clean_soc_state):
-        """Kiểm tra Victim 200 path, 400 invalid act, body drain và Telnet honeypot đa luồng."""
+    def test_sensor_http_200_act_validation_and_telnet_honeypot(self, clean_soc_state):
+        """Kiểm tra Sensor 200 path, 400 invalid act, body drain và Telnet honeypot đa luồng (thay Victim cũ, ponytail round-2 #1)."""
         g_srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
-        v_srv = ThreadingHTTPServer(("127.0.0.1", 0), victim.IoTDeviceHTTPHandler)
         gt = threading.Thread(target=g_srv.serve_forever, daemon=True)
-        vt = threading.Thread(target=v_srv.serve_forever, daemon=True)
         gt.start()
-        vt.start()
 
-        old_url = victim.GUARDIAN_URL
-        with victim.device_state_lock:
-            orig_lock = victim.device_state["door_lock"]
-            orig_tel = victim.device_state["telemetry_sent"]
+        node = IoTSensorNode(
+            bind_host="127.0.0.1",
+            http_port=0,
+            telnet_port=0,
+            sensor_ports=(),
+            udp_port=0,
+            guardian_url=f"http://127.0.0.1:{g_srv.server_address[1]}",
+            enable_telemetry=False,
+            sync_interval=30.0,
+        )
+        node.start()
+
+        with node.state_lock:
+            orig_lock = node.device_state["door_lock"]
+            orig_tel = node.device_state["telemetry_sent"]
         try:
-            victim.GUARDIAN_URL = f"http://127.0.0.1:{g_srv.server_address[1]}"
-            v_base = f"http://127.0.0.1:{v_srv.server_address[1]}"
+            v_base = f"http://127.0.0.1:{node.actual_http_port}"
 
             # Valid action + non-empty body drained -> 200
             req_ok = urllib.request.Request(
@@ -816,7 +916,16 @@ class TestSecurityAndRegression:
                 urllib.request.urlopen(req_bad, timeout=2)
             assert exc_bad.value.code == 400
 
-            # Multi-client Telnet honeypot handler test
+            # Multi-client Telnet honeypot handler test (sensor _handle_telnet_client).
+            # Trỏ sensor sang Guardian chết để inspect_flow trả GUARDIAN_UNREACHABLE
+            # (không BLOCK) — nếu không, lần thử đầu có thể block 127.0.0.1 và
+            # client thứ hai sẽ nhận TCP RST thay vì banner Login:.
+            s_dead = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s_dead.bind(("127.0.0.1", 0))
+            dead_port = s_dead.getsockname()[1]
+            s_dead.close()
+            node.guardian_url = f"http://127.0.0.1:{dead_port}"
+
             srv_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             srv_sock.bind(("127.0.0.1", 0))
             srv_sock.listen(5)
@@ -825,7 +934,7 @@ class TestSecurityAndRegression:
             def _accept_two():
                 for _ in range(2):
                     c, a = srv_sock.accept()
-                    threading.Thread(target=victim._handle_telnet_client, args=(c, a), daemon=True).start()
+                    threading.Thread(target=node._handle_telnet_client, args=(c, a, 2323), daemon=True).start()
 
             acc_t = threading.Thread(target=_accept_two, daemon=True)
             acc_t.start()
@@ -844,12 +953,10 @@ class TestSecurityAndRegression:
             acc_t.join(timeout=2)
             srv_sock.close()
         finally:
-            victim.GUARDIAN_URL = old_url
-            with victim.device_state_lock:
-                victim.device_state["door_lock"] = orig_lock
-                victim.device_state["telemetry_sent"] = orig_tel
-            v_srv.shutdown()
-            v_srv.server_close()
+            with node.state_lock:
+                node.device_state["door_lock"] = orig_lock
+                node.device_state["telemetry_sent"] = orig_tel
+            node.stop()
             g_srv.shutdown()
             g_srv.server_close()
 

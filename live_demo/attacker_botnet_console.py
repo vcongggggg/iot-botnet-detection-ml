@@ -25,10 +25,23 @@ except ImportError:
 
 MAX_BODY_BYTES = 1_048_576
 
+def _parse_port(val) -> int:
+    """Validate a port number 1..65535 (ponytail round-2 #6)."""
+    if isinstance(val, bool):
+        raise ValueError("Invalid port: must be an integer")
+    try:
+        port = int(val)
+    except (TypeError, ValueError):
+        raise ValueError(f"Invalid port: {val!r} (must be an integer)") from None
+    if not (1 <= port <= 65535):
+        raise ValueError(f"Port out of range (1..65535): {port}")
+    return port
+
+
 GUARDIAN_URL = os.environ.get("GUARDIAN_URL", "http://127.0.0.1:5000")
 VICTIM_HOST = os.environ.get("VICTIM_HOST", "127.0.0.1")
-VICTIM_TELNET_PORT = int(os.environ.get("VICTIM_TELNET_PORT", 2323))
-ATTACKER_PORT = int(os.environ.get("ATTACKER_PORT", 9090))
+VICTIM_TELNET_PORT = _parse_port(os.environ.get("VICTIM_TELNET_PORT", 2323))
+ATTACKER_PORT = _parse_port(os.environ.get("ATTACKER_PORT", 9090))
 
 attack_history_lock = threading.Lock()
 attack_history = []
@@ -217,7 +230,37 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
     return results
 
 
+class _BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a hard cap on concurrent request threads
+    (ponytail round-2 #5). When the cap (64) is hit, the connection is
+    closed immediately instead of spawning another thread, so a flood of
+    slow connections cannot exhaust threads/memory."""
+    _request_semaphore = threading.BoundedSemaphore(64)
+
+    def process_request(self, request, client_address):
+        if not self._request_semaphore.acquire(blocking=False):
+            try:
+                request.close()
+            except Exception:
+                pass
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._request_semaphore.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._request_semaphore.release()
+
+
 class AttackerWebHandler(BaseHTTPRequestHandler):
+    # Socket timeout per connection (ponytail round-2 #5).
+    timeout = 10
+
     def log_message(self, format, *args):
         pass
 
@@ -374,6 +417,20 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
             return
 
         sc = body.get("scenario", "mirai_port_scan")
+        # Unknown scenarios must fail loudly instead of returning an empty
+        # success (ponytail round-2 #8).
+        if sc not in (
+            "mirai_port_scan",
+            "mirai_bruteforce",
+            "torii_cnc",
+            "hajime_ddos",
+            "benign_traffic",
+        ):
+            self._send_json(
+                {"status": "error", "message": f"Unknown scenario: {sc}", "results": []},
+                status=400,
+            )
+            return
         ip = body.get("attacker_ip", "192.168.1.105 (Kali-Botnet)")
         raw_url = body.get("guardian_url", GUARDIAN_URL)
         try:
@@ -394,10 +451,10 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Kẻ tấn công - Red Team Botnet Console")
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Địa chỉ host lắng nghe Web Console (mặc định: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=ATTACKER_PORT, help="Cổng Web Console (mặc định: 9090)")
+    parser.add_argument("--port", type=_parse_port, default=ATTACKER_PORT, help="Cổng Web Console (mặc định: 9090)")
     parser.add_argument("--guardian-url", type=str, default=GUARDIAN_URL, help="URL Trạm gác AI NIDS")
     parser.add_argument("--victim-ip", type=str, default=VICTIM_HOST, help="Địa chỉ IP của thiết bị IoT nạn nhân")
-    parser.add_argument("--victim-telnet-port", type=int, default=VICTIM_TELNET_PORT, help="Cổng Telnet nạn nhân")
+    parser.add_argument("--victim-telnet-port", type=_parse_port, default=VICTIM_TELNET_PORT, help="Cổng Telnet nạn nhân")
     parser.add_argument("--auto-demo", action="store_true", help="Chạy tự động cả 5 kịch bản qua CLI và in bảng kết quả")
     args = parser.parse_args()
 
@@ -431,6 +488,6 @@ if __name__ == "__main__":
     print(f" - Kết nối Trạm gác AI NIDS   : {GUARDIAN_URL}")
     print(f" - Thiết bị IoT Nạn nhân đích : {VICTIM_HOST}:{VICTIM_TELNET_PORT}")
     print("=" * 72)
-    server = ThreadingHTTPServer((args.host, ATTACKER_PORT), AttackerWebHandler)
+    server = _BoundedThreadingHTTPServer((args.host, ATTACKER_PORT), AttackerWebHandler)
     server.serve_forever()
 

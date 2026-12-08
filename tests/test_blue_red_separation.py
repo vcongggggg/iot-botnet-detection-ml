@@ -107,6 +107,19 @@ def test_red_team_strict_blackbox_static_isolation():
     for tok in forbidden_tokens:
         assert tok not in src, f"Forbidden White/Gray-Box token found in red_team: {tok}"
 
+    # Dynamic code execution / import must not exist in the black-box module
+    # (ponytail round-2 #18). AST-based so comments/docstrings do not
+    # false-positive; source tokens only for the dynamic-import patterns.
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            if isinstance(func, ast.Name) and func.id in ("eval", "exec", "__import__"):
+                raise AssertionError(f"Forbidden dynamic call in red_team: {func.id}")
+            if isinstance(func, ast.Attribute) and func.attr == "import_module":
+                raise AssertionError("Forbidden dynamic import in red_team: import_module")
+    for tok in ("importlib", "__import__"):
+        assert tok not in src, f"Forbidden dynamic-import token in red_team: {tok}"
+
 
 def test_red_team_target_ip_guard():
     assert red_box.validate_target_ip("127.0.0.1") == "127.0.0.1"
@@ -155,7 +168,8 @@ def test_end_to_end_blackbox_attack_and_ips_enforcement(monkeypatch):
         iso_closed = red_box.run_verify_isolation("127.0.0.1", soc_port=unused_port)
         assert iso_closed[0]["outcome"] == "ISOLATED (CLOSED/REFUSED)"
         iso_open = red_box.run_verify_isolation("127.0.0.1", soc_port=guardian_port)
-        assert iso_open[0]["outcome"] == "EXPOSED (OPEN)"
+        # Loopback probe: same host, not LAN exposure (ponytail round-2 #3).
+        assert iso_open[0]["outcome"] == "SAME-HOST (LOOPBACK)"
 
         # (a) Benign user traffic allowed before attack
         benign_res = red_box.run_benign_user("127.0.0.1", http_port=sensor.actual_http_port)
@@ -199,6 +213,56 @@ def test_end_to_end_blackbox_attack_and_ips_enforcement(monkeypatch):
 
         cnc_l2_on = red_box.run_torii_cnc_beacon("127.0.0.1", ports=(4444,))
         assert cnc_l2_on[0]["outcome"] == "BLOCKED (TCP RST)"
+    finally:
+        sensor.stop()
+        guardian_srv.shutdown()
+        guardian_srv.server_close()
+        _reset_guardian_state()
+
+
+def test_sensor_start_stop_start_restarts_all_loops(monkeypatch):
+    """Regression test (ponytail round-2 #13): start() after stop() must
+    restart the HTTP server and the TCP accept loop, not leave the node
+    half-dead (HTTP serving while TCP/UDP/sync/telemetry loops exited)."""
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1,localhost")
+    monkeypatch.setenv("no_proxy", "127.0.0.1,localhost")
+    _reset_guardian_state()
+
+    guardian_srv = ThreadingHTTPServer(("127.0.0.1", 0), guardian.GuardianSOCHandler)
+    guardian_port = int(guardian_srv.server_address[1])
+    guardian_url = f"http://127.0.0.1:{guardian_port}"
+    threading.Thread(target=guardian_srv.serve_forever, daemon=True).start()
+
+    sensor = IoTSensorNode(
+        bind_host="127.0.0.1",
+        http_port=0,
+        telnet_port=0,
+        sensor_ports=(),
+        udp_port=0,
+        guardian_url=guardian_url,
+        enable_telemetry=False,
+        sync_interval=0.1,
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        sensor.start()
+        assert sensor.actual_http_port > 0
+        assert sensor.actual_telnet_port > 0
+        with opener.open(f"http://127.0.0.1:{sensor.actual_http_port}/", timeout=2.0) as resp:
+            assert resp.status == 200
+
+        sensor.stop()
+        # Restart: every loop must come back, and the portal must serve again.
+        sensor.start()
+        assert sensor.actual_http_port > 0
+        assert sensor.actual_telnet_port > 0
+        with opener.open(f"http://127.0.0.1:{sensor.actual_http_port}/", timeout=2.0) as resp:
+            assert resp.status == 200
+        # The Telnet accept loop is alive after restart: a fresh connection
+        # gets the login banner.
+        with socket.create_connection(("127.0.0.1", sensor.actual_telnet_port), timeout=2.0) as cli:
+            banner = cli.recv(128)
+            assert b"Login:" in banner
     finally:
         sensor.stop()
         guardian_srv.shutdown()
@@ -295,6 +359,8 @@ def test_port_scan_flood_udp_proxy_and_sync_race(monkeypatch):
 
 
 def test_red_team_http_console_validation_and_ipv6_url(monkeypatch):
+    # /api/launch is gated by RED_CONSOLE_TOKEN (ponytail round-2 #8).
+    monkeypatch.setenv("RED_CONSOLE_TOKEN", "pytest-red-console-token")
     # Verify IPv6 private host is bracketed cleanly in URL builder
     captured_urls = []
 
@@ -318,11 +384,14 @@ def test_red_team_http_console_validation_and_ipv6_url(monkeypatch):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-    def _post_raw(raw_bytes: bytes, extra_len: int | None = None):
+    def _post_raw(raw_bytes: bytes, extra_len: int | None = None, token: str | None = "pytest-red-console-token"):
+        headers = {"Content-Type": "application/json"}
+        if token is not None:
+            headers["X-Red-Console-Token"] = token
         req = urllib.request.Request(
             f"http://127.0.0.1:{port}/api/launch",
             data=raw_bytes,
-            headers={"Content-Type": "application/json"},
+            headers=headers,
             method="POST",
         )
         if extra_len is not None:
@@ -334,6 +403,18 @@ def test_red_team_http_console_validation_and_ipv6_url(monkeypatch):
             return exc.code, json.loads(exc.read().decode("utf-8"))
 
     try:
+        # Missing token -> 403 (fail closed); wrong token -> 403.
+        st, data = _post_raw(
+            json.dumps({"scenario": "verify_isolation", "target_ip": "127.0.0.1"}).encode(),
+            token=None,
+        )
+        assert st == 403
+        st, data = _post_raw(
+            json.dumps({"scenario": "verify_isolation", "target_ip": "127.0.0.1"}).encode(),
+            token="wrong-token",
+        )
+        assert st == 403
+
         st, data = _post_raw(b"{not-json")
         assert st == 400
 
@@ -355,6 +436,7 @@ def test_red_team_http_console_validation_and_ipv6_url(monkeypatch):
             s.sendall(
                 b"POST /api/launch HTTP/1.1\r\n"
                 b"Host: 127.0.0.1\r\n"
+                b"X-Red-Console-Token: pytest-red-console-token\r\n"
                 b"Content-Length: 2000000\r\n"
                 b"Connection: close\r\n\r\n"
             )

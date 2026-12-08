@@ -248,6 +248,15 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
             errors.append(f"ood_evaluation_results.csv missing scenarios: {missing_ood}")
         if df_ood[list(req_ood_cols)].isna().any().any():
             errors.append("ood_evaluation_results.csv contains NaN in required metric columns")
+        # Metric values must be in [0, 1] (ponytail round-2 #17): a degraded
+        # or corrupted OOD artifact (e.g. PR_AUC > 1, negative FPR) fails
+        # instead of passing on scenario presence alone. Exact OOD values
+        # are NOT pinned — they may legitimately shift on retrain.
+        for col in ("PR_AUC", "FPR", "FNR", "F1_Score", "ROC_AUC", "Accuracy"):
+            if col in df_ood.columns:
+                vals = pd.to_numeric(df_ood[col], errors="coerce")
+                if vals.isna().any() or ((vals < 0) | (vals > 1)).any():
+                    errors.append(f"ood_evaluation_results.csv column {col} out of [0, 1]")
 
     # 7. shap_feature_importance.csv
     shap_path = os.path.join(base_dir, "shap_feature_importance.csv")
@@ -422,8 +431,14 @@ def verify_bundles(base_dir: str) -> List[str]:
         y_pred_s = (y_prob_s >= 0.5).astype(int)
         s_f1 = float(f1_score(y_s, y_pred_s, zero_division=0))
         s_auc = float(roc_auc_score(y_s, y_prob_s))
-        if s_f1 < 0.99 or s_auc < 0.999:
-            errors.append(f"Blind sample recomputed metrics too low: F1={s_f1:.6f}, ROC-AUC={s_auc:.6f}")
+        # FP from the confusion matrix: canonical blind sample is
+        # TP=4000, TN=998, FP=2, FN=0 (F1 99.9750%, ROC-AUC 0.999994).
+        # Tight bounds (ponytail round-2 #17) so a degraded bundle fails.
+        s_fp = int(((y_s == 0) & (y_pred_s == 1)).sum())
+        if not (0.999 <= s_f1 <= 1.0) or s_fp > 5 or s_auc < 0.9999:
+            errors.append(
+                f"Blind sample recomputed metrics too low: F1={s_f1:.6f}, FP={s_fp}, ROC-AUC={s_auc:.6f}"
+            )
 
         booster = bundle["model"].booster_
         row0 = X_s[0:1]
@@ -753,7 +768,8 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
         failures = int(suite.attrib.get("failures", 0))
         errors_cnt = int(suite.attrib.get("errors", 0))
         total_tests = int(suite.attrib.get("tests", 0))
-        if failures != 0 or errors_cnt != 0 or total_tests < 20:
+        # 29 = 26 full-suite tests at 578b16e + 3 round-2 regression tests (#18).
+        if failures != 0 or errors_cnt != 0 or total_tests < 29:
             errors.append(
                 f"tests/pytest_results.xml invalid status: tests={total_tests}, failures={failures}, errors={errors_cnt}"
             )
@@ -770,7 +786,8 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
             errors.append("tests/pytest_results.xml missing or mismatched binary_bundle_sha256 property")
         if props.get("multiclass_bundle_sha256", "").upper() != mc_sha:
             errors.append("tests/pytest_results.xml missing or mismatched multiclass_bundle_sha256 property")
-        if len(props.get("git_head", "")) < 7:
+        git_head = props.get("git_head", "")
+        if not git_head or git_head == "unknown" or len(git_head) < 7:
             errors.append("tests/pytest_results.xml missing git_head property")
     except Exception as exc:
         errors.append(f"tests/pytest_results.xml parse error: {exc}")

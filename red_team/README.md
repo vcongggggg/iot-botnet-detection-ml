@@ -2,13 +2,15 @@
 
 Thư mục `red_team/` hoạt động hoàn toàn độc lập bằng Python 3 chuẩn (không cần `joblib`, `lightgbm`, `scikit-learn` hay bất kỳ file nào của Blue Team). Để triển khai sang **Máy 2** (Laptop tấn công trong phòng Lab), bạn chỉ cần copy duy nhất thư mục `red_team/`.
 
+> **Hai console Red Team (ponytail round-2 #7):** console **canonical** cho demo 3 bên là `live_demo/attacker_botnet_console.py` (cổng **9090**) — các số đã công bố **21/28 (ML-direct), 27/28 (hệ thống), 28/28 (Hybrid)** đều đo bằng console này. Console Black-Box này (`red_team/blackbox_attacker.py`) chạy ở cổng **9091** để không đụng cổng với console canonical.
+
 ## Khởi chạy nhanh trên Windows (Máy 2)
 ```bat
 red_team\start_red_team.bat
 ```
-Hoặc chạy bằng terminal (Web Console tại `http://127.0.0.1:9090`):
+Hoặc chạy bằng terminal (Web Console tại `http://127.0.0.1:9091`):
 ```bash
-python red_team/blackbox_attacker.py --host 127.0.0.1 --port 9090 --target-ip <IP_MAY_1>
+python red_team/blackbox_attacker.py --host 127.0.0.1 --port 9091 --target-ip <IP_MAY_1>
 ```
 Chạy toàn bộ chiến dịch tự động qua CLI:
 ```bash

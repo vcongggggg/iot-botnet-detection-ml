@@ -35,8 +35,22 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 import nids_encoders
+def _parse_port(val) -> int:
+    """Validate a port number 0..65535 (ponytail round-2 #6). Port 0 is
+    allowed (ephemeral / test use)."""
+    if isinstance(val, bool):
+        raise ValueError("Invalid port: must be an integer")
+    try:
+        port = int(val)
+    except (TypeError, ValueError):
+        raise ValueError(f"Invalid port: {val!r} (must be an integer)") from None
+    if not (0 <= port <= 65535):
+        raise ValueError(f"Port out of range (0..65535): {port}")
+    return port
+
+
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
-GUARDIAN_PORT = int(os.environ.get("GUARDIAN_PORT", 5000))
+GUARDIAN_PORT = _parse_port(os.environ.get("GUARDIAN_PORT", 5000))
 GUARDIAN_HOST = os.environ.get("GUARDIAN_HOST", "127.0.0.1")
 
 # Quản trị Token xác thực lớp học X-SOC-Token (Bắt buộc set env, không hardcode fallback)
@@ -98,8 +112,26 @@ soc_state = {
     "l2_triggered_count": 0,
     "avg_inference_ms": 0.0,
     "blocked_ips": {},  # ip -> {"reason": ..., "time": ..., "count": ...}
+    "blocked_dropped": 0,  # Số IP bị từ chối vì block-list đầy (không tự evict, ponytail round-2 #10)
     "flow_logs": []     # Lưu tối đa 120 luồng gần nhất
 }
+
+
+def _parse_quad_octet(part: str) -> int:
+    """Parse one dotted-quad octet with inet_aton semantics: 0x.. = hex,
+    leading 0 = octal, otherwise decimal. Raises ValueError on junk.
+    (Note: int(part, 0) alone cannot parse leading-zero octets such as
+    '001' — it raises ValueError — so the per-octet split is required.)"""
+    if not part:
+        raise ValueError("empty octet")
+    low = part.lower()
+    if low.startswith("0x"):
+        return int(part, 16)
+    if len(part) > 1 and part[0] == "0" and part.isdigit():
+        return int(part, 8)
+    if not part.isdigit():
+        raise ValueError(f"not a decimal octet: {part!r}")
+    return int(part, 10)
 
 
 @lru_cache(maxsize=4096)
@@ -109,9 +141,36 @@ def _normalize_src_ip_str(s: str) -> str:
     token = re.split(r"[\s(]+", s, maxsplit=1)[0].strip()
     if token:
         try:
-            return str(ipaddress.ip_address(token))
+            ip = ipaddress.ip_address(token)
+            mapped = getattr(ip, "ipv4_mapped", None)
+            if mapped is not None:
+                return str(mapped)
+            return str(ip)
         except ValueError:
             pass
+        # Manual parse for non-canonical spellings ipaddress rejects:
+        # dotted quads with leading-zero / hex octets, and single-integer
+        # forms (e.g. "2130706433", "0x7f000001") — inet_aton semantics.
+        parts = token.split(".")
+        if len(parts) == 4:
+            try:
+                quads = [_parse_quad_octet(p) for p in parts]
+            except ValueError:
+                quads = None
+            if quads is not None and all(0 <= q <= 255 for q in quads):
+                return ".".join(str(q) for q in quads)
+        elif len(parts) == 1:
+            try:
+                if token.lower().startswith("0x"):
+                    num = int(token, 16)
+                elif token.isdigit():
+                    num = int(token, 10)
+                else:
+                    num = None
+                if num is not None and 0 <= num <= 0xFFFFFFFF:
+                    return str(ipaddress.IPv4Address(num))
+            except ValueError:
+                pass
     return s
 
 
@@ -132,10 +191,25 @@ def _safe_int(val, default=0):
         return default
 
 
-def _cap_blocked_ips():
-    """Giữ kích thước blocked_ips trong giới hạn MAX_TRACKED_IPS (chạy dưới soc_lock)."""
-    while len(soc_state["blocked_ips"]) >= MAX_TRACKED_IPS and soc_state["blocked_ips"]:
-        soc_state["blocked_ips"].pop(next(iter(soc_state["blocked_ips"])))
+def _add_blocked_ip_locked(ip: str, reason: str) -> bool:
+    """Insert ip into the block-list (caller must hold soc_lock). If ip is
+    already blocked, bump its count. When the list is full and ip is new,
+    refuse the entry and count it in blocked_dropped instead of silently
+    evicting the oldest entry (ponytail round-2 #10). Returns True if the
+    entry is present after the call."""
+    entry = soc_state["blocked_ips"].get(ip)
+    if entry is not None:
+        entry["count"] = entry.get("count", 0) + 1
+        return True
+    if len(soc_state["blocked_ips"]) >= MAX_TRACKED_IPS:
+        soc_state["blocked_dropped"] = soc_state.get("blocked_dropped", 0) + 1
+        return False
+    soc_state["blocked_ips"][ip] = {
+        "reason": reason,
+        "time": datetime.now().strftime("%H:%M:%S"),
+        "count": 1,
+    }
+    return True
 
 
 def _cap_ip_port_history(now_ts=None):
@@ -196,9 +270,17 @@ def inspect_single_flow(flow_dict):
                 val = 0.0
             row_vals.append(val)
         elif col in categorical_cols:
-            raw_str = str(flow_dict.get(col, "-"))
-            if raw_str in ("-", "(empty)", ""):
+            # Live encoding must match offline clean_categorical_frame:
+            # None / float NaN / literal "nan"/"None" strings are missing
+            # values -> "UNKNOWN" (ponytail round-2 #16). Unseen categories
+            # still encode to -1 via the .get(..., -1) fallback below.
+            raw_val = flow_dict.get(col, "-")
+            if raw_val is None:
                 raw_str = "UNKNOWN"
+            else:
+                raw_str = str(raw_val)
+                if raw_str in ("-", "(empty)", "", "nan", "NaN", "None"):
+                    raw_str = "UNKNOWN"
             mapped = encoder_maps[col].get(raw_str, -1)
             row_vals.append(mapped)
 
@@ -268,15 +350,9 @@ def inspect_single_flow(flow_dict):
             if soc_state["auto_block_enabled"]:
                 action = "BLOCK"
                 soc_state["blocked_requests"] += 1
-                if src_ip not in soc_state["blocked_ips"]:
-                    _cap_blocked_ips()
-                    soc_state["blocked_ips"][src_ip] = {
-                        "reason": behavior_detail,
-                        "time": datetime.now().strftime("%H:%M:%S"),
-                        "count": 1
-                    }
-                else:
-                    soc_state["blocked_ips"][src_ip]["count"] += 1
+                # At cap, the persistent entry is refused (blocked_dropped++)
+                # but the current flow is still BLOCKed — ponytail round-2 #10.
+                _add_blocked_ip_locked(src_ip, behavior_detail)
         else:
             soc_state["benign_count"] += 1
 
@@ -314,7 +390,39 @@ def inspect_single_flow(flow_dict):
     return log_entry
 
 
+class _BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a hard cap on concurrent request threads
+    (ponytail round-2 #5). When the cap (64) is hit, the connection is
+    closed immediately instead of spawning another thread, so a flood of
+    slow connections cannot exhaust threads/memory."""
+    _request_semaphore = threading.BoundedSemaphore(64)
+
+    def process_request(self, request, client_address):
+        if not self._request_semaphore.acquire(blocking=False):
+            try:
+                request.close()
+            except Exception:
+                pass
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._request_semaphore.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._request_semaphore.release()
+
+
 class GuardianSOCHandler(BaseHTTPRequestHandler):
+    # Socket timeout per connection (ponytail round-2 #5): a slow client
+    # cannot hold a handler thread forever. BaseHTTPRequestHandler.setup()
+    # applies this to the connection socket.
+    timeout = 10
+
     def log_message(self, format, *args):
         pass
 
@@ -738,14 +846,18 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             ip = _normalize_src_ip(raw_ip) if raw_ip else ""
             if ip:
                 with soc_lock:
-                    if ip not in soc_state["blocked_ips"]:
-                        _cap_blocked_ips()
-                    soc_state["blocked_ips"][ip] = {
-                        "reason": payload.get("reason", "Admin Manual Block"),
-                        "time": datetime.now().strftime("%H:%M:%S"),
-                        "count": 1
-                    }
-            self._send_json({"status": "blocked", "ip": ip})
+                    inserted = _add_blocked_ip_locked(ip, payload.get("reason", "Admin Manual Block"))
+                if inserted:
+                    self._send_json({"status": "blocked", "ip": ip})
+                else:
+                    self._send_json({
+                        "status": "dropped",
+                        "ip": ip,
+                        "reason": "block list full (cap reached)",
+                        "blocked_dropped": soc_state.get("blocked_dropped", 0),
+                    })
+            else:
+                self._send_json({"status": "blocked", "ip": ip})
             return
 
         if self.path == "/api/admin/clear_logs":
@@ -761,6 +873,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
                 ip_port_history.clear()
                 if payload.get("clear_blacklist", False):
                     soc_state["blocked_ips"].clear()
+                    soc_state["blocked_dropped"] = 0
             self._send_json({"status": "cleared", "blacklist_cleared": bool(payload.get("clear_blacklist", False))})
             return
 
@@ -770,7 +883,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Trạm Gác AI NIDS - Admin SOC Dashboard")
     parser.add_argument("--host", type=str, default=GUARDIAN_HOST, help="Địa chỉ host lắng nghe (mặc định: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=GUARDIAN_PORT, help="Cổng dịch vụ (mặc định: 5000)")
+    parser.add_argument("--port", type=_parse_port, default=GUARDIAN_PORT, help="Cổng dịch vụ (mặc định: 5000)")
     args = parser.parse_args()
 
     listen_host = args.host
@@ -781,5 +894,5 @@ if __name__ == "__main__":
     print(f" - Địa chỉ truy cập Admin Dashboard: http://{listen_host}:{listen_port}")
     print(f" - API nhận luồng kiểm tra         : http://{listen_host}:{listen_port}/api/inspect_flow")
     print("=" * 72)
-    server = ThreadingHTTPServer((listen_host, listen_port), GuardianSOCHandler)
+    server = _BoundedThreadingHTTPServer((listen_host, listen_port), GuardianSOCHandler)
     server.serve_forever()

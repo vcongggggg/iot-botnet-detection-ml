@@ -50,11 +50,18 @@ def _hard_reset_socket(conn: socket.socket) -> None:
 
 
 def _recv_line(conn: socket.socket, timeout: float = 0.35, max_bytes: int = 256):
-    """Đọc tối đa 1 dòng hoặc đến khi hết timeout; trả về (text, total_bytes, closed_or_timeout)."""
+    """Đọc tối đa 1 dòng hoặc đến khi hết timeout; trả về (text, total_bytes, closed_or_timeout).
+    Ngoài timeout từng byte, áp deadline tuyệt đối 5.0s cho cả dòng để một
+    client chậm không giữ slot semaphore hàng phút (ponytail round-2 #12)."""
+    deadline = time.monotonic() + 5.0
     conn.settimeout(timeout)
     buf = bytearray()
     total = 0
     while len(buf) < max_bytes:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        conn.settimeout(min(timeout, remaining))
         try:
             chunk = conn.recv(1)
         except socket.timeout:
@@ -69,6 +76,33 @@ def _recv_line(conn: socket.socket, timeout: float = 0.35, max_bytes: int = 256)
         if chunk != b"\r":
             buf.extend(chunk)
     return buf.decode("utf-8", errors="replace").strip(), total
+
+
+class _BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a hard cap on concurrent request threads
+    (ponytail round-2 #5). When the cap (64) is hit, the connection is
+    closed immediately instead of spawning another thread, so a flood of
+    slow connections cannot exhaust threads/memory."""
+    _request_semaphore = threading.BoundedSemaphore(64)
+
+    def process_request(self, request, client_address):
+        if not self._request_semaphore.acquire(blocking=False):
+            try:
+                request.close()
+            except Exception:
+                pass
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._request_semaphore.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._request_semaphore.release()
 
 
 class IoTSensorNode:
@@ -86,10 +120,10 @@ class IoTSensorNode:
         sync_interval: float = 0.5,
     ):
         self.bind_host = bind_host
-        self.http_port = int(http_port)
-        self.telnet_port = int(telnet_port)
-        self.sensor_ports = tuple(int(p) for p in sensor_ports if int(p) > 0)
-        self.udp_port = int(udp_port)
+        self.http_port = _parse_port(http_port, allow_zero=True)
+        self.telnet_port = _parse_port(telnet_port, allow_zero=True)
+        self.sensor_ports = _parse_ports(sensor_ports)
+        self.udp_port = _parse_port(udp_port, allow_zero=True)
         self.guardian_url = validate_target_url(guardian_url, literal_only=True)
         self.enable_telemetry = bool(enable_telemetry)
         self.sync_interval = max(0.05, float(sync_interval))
@@ -174,34 +208,23 @@ class IoTSensorNode:
             self._stop_event.wait(self.sync_interval)
 
     def _auto_telemetry_loop(self) -> None:
+        # Telemetry chỉ cập nhật counter/nhiệt độ local; KHÔNG tạo flow giả
+        # qua inspect_flow nữa (ponytail round-2 #11) — flow giả làm phồng
+        # counter của Guardian và xoay log dashboard 120 dòng trong ~8 phút.
+        # Lưu lượng thật (HTTP/Telnet/TCP/UDP) vẫn qua inspect_flow bình thường.
         while not self._stop_event.wait(4.0):
             with self.state_lock:
                 self.device_state["telemetry_sent"] += 1
                 self.device_state["temperature"] = round(random.uniform(25.0, 27.8), 1)
                 self.device_state["last_update"] = datetime.now().strftime("%H:%M:%S")
-            chosen_port = random.choice([443, 123, 53, self.actual_http_port or 8088])
-            proto = "udp" if chosen_port in (53, 123) else "tcp"
-            flow = {
-                "src_ip": "192.168.1.50",
-                "id.orig_p": random.randint(35000, 58000),
-                "id.resp_p": chosen_port,
-                "proto": proto,
-                "duration": round(random.uniform(0.08, 3.20), 3),
-                "orig_bytes": random.randint(64, 320),
-                "resp_bytes": random.randint(128, 640),
-                "orig_pkts": random.randint(2, 8),
-                "orig_ip_bytes": random.randint(120, 520),
-                "resp_pkts": random.randint(2, 8),
-                "resp_ip_bytes": random.randint(180, 820),
-                "conn_state": "SF",
-                "history": "Dd" if proto == "udp" else "ShADadFf",
-            }
-            self.inspect_flow(flow)
 
     def _make_http_handler(self):
         node = self
 
         class SensorHTTPHandler(BaseHTTPRequestHandler):
+            # Socket timeout per connection (ponytail round-2 #5).
+            timeout = 10
+
             def log_message(self, format, *args):
                 pass
 
@@ -229,10 +252,18 @@ class IoTSensorNode:
                 return len(raw_req) + len(raw_hdrs) + 2
 
             def do_GET(self):
-                if urlparse(self.path).path == "/api/status":
+                path = urlparse(self.path).path
+                if path == "/api/status":
                     with node.state_lock:
                         snap = dict(node.device_state)
                     self._send_json(snap, status=200)
+                    return
+
+                # Only the portal paths may create a guardian flow; any other
+                # GET path (favicon, robots, mistyped) returns 404 without a
+                # guardian round-trip (ponytail round-2 #19).
+                if path not in ("/", "/index.html"):
+                    self._send_plain("404 Not Found", status=404)
                     return
 
                 src_ip = self.client_address[0]
@@ -565,6 +596,10 @@ class IoTSensorNode:
         while not self._stop_event.is_set():
             try:
                 conn, addr = srv.accept()
+            except socket.timeout:
+                # Listening socket has a 0.5s timeout so the loop can observe
+                # _stop_event (ponytail round-2 #13).
+                continue
             except OSError:
                 break
             if not self._conn_sem.acquire(blocking=False):
@@ -603,7 +638,8 @@ class IoTSensorNode:
                 "history": "Dd",
             }
             if self.is_blocked(src_ip):
-                self.inspect_flow(flow)
+                # Silent drop: no guardian round-trip for an already-blocked
+                # IP (ponytail round-2 #14).
                 continue
             verdict = self.inspect_flow(flow)
             if verdict.get("action") == "ALLOW":
@@ -618,6 +654,9 @@ class IoTSensorNode:
         try:
             srv.bind((self.bind_host, port))
             srv.listen(64)
+            # Listening-socket timeout so _tcp_accept_loop can observe
+            # _stop_event on restart (ponytail round-2 #13).
+            srv.settimeout(0.5)
             bound_port = int(srv.getsockname()[1])
             self._sockets.append(srv)
             t = threading.Thread(
@@ -637,9 +676,13 @@ class IoTSensorNode:
             return None
 
     def start(self) -> None:
+        # Clear the stop flag so a start() after stop() restarts every loop
+        # (ponytail round-2 #13); otherwise TCP/UDP/sync/telemetry loops
+        # would exit immediately while HTTP still served.
+        self._stop_event.clear()
         # 1. HTTP Victim Portal
         handler_cls = self._make_http_handler()
-        self._http_server = ThreadingHTTPServer((self.bind_host, self.http_port), handler_cls)
+        self._http_server = _BoundedThreadingHTTPServer((self.bind_host, self.http_port), handler_cls)
         self.actual_http_port = int(self._http_server.server_address[1])
         t_http = threading.Thread(target=self._http_server.serve_forever, daemon=True)
         t_http.start()
@@ -712,13 +755,38 @@ class IoTSensorNode:
         self._threads.clear()
 
 
-def _parse_ports(raw: str):
-    out = []
-    for tok in str(raw or "").split(","):
-        tok = tok.strip()
-        if tok:
-            out.append(int(tok))
-    return tuple(out)
+def _parse_port(val, allow_zero: bool = False) -> int:
+    """Validate a single port number (ponytail round-2 #6). Port 0 is only
+    allowed when allow_zero=True (ephemeral bind / disabled UDP)."""
+    if isinstance(val, bool):
+        raise ValueError("Invalid port: must be an integer")
+    try:
+        port = int(val)
+    except (TypeError, ValueError):
+        raise ValueError(f"Invalid port: {val!r} (must be an integer)") from None
+    lo = 0 if allow_zero else 1
+    if not (lo <= port <= 65535):
+        raise ValueError(f"Port out of range ({lo}..65535): {port}")
+    return port
+
+
+def _parse_cli_port(val) -> int:
+    """argparse type for CLI ports: 0..65535 (0 = ephemeral / disabled)."""
+    return _parse_port(val, allow_zero=True)
+
+
+def _parse_ports(raw):
+    """Parse a comma-separated port list (or an already-parsed tuple) into
+    a tuple of ints, validating each port is in 1..65535 (ponytail round-2 #6)."""
+    if isinstance(raw, (tuple, list)):
+        ports = list(raw)
+    else:
+        ports = []
+        for tok in str(raw or "").split(","):
+            tok = tok.strip()
+            if tok:
+                ports.append(tok)
+    return tuple(_parse_port(p) for p in ports)
 
 
 def main() -> None:
@@ -726,15 +794,15 @@ def main() -> None:
         description="Blue Team Inline IoT Network Sensor & Victim Gateway"
     )
     parser.add_argument("--host", type=str, default="0.0.0.0", help="Host bind sensor (mặc định: 0.0.0.0)")
-    parser.add_argument("--http-port", "--port", dest="http_port", type=int, default=8088, help="Cổng IoT HTTP Portal (mặc định: 8088)")
-    parser.add_argument("--telnet-port", type=int, default=2323, help="Cổng Telnet IoT (mặc định: 2323)")
+    parser.add_argument("--http-port", "--port", dest="http_port", type=_parse_cli_port, default=8088, help="Cổng IoT HTTP Portal (mặc định: 8088)")
+    parser.add_argument("--telnet-port", type=_parse_cli_port, default=2323, help="Cổng Telnet IoT (mặc định: 2323)")
     parser.add_argument(
         "--sensor-ports",
-        type=str,
+        type=_parse_ports,
         default=",".join(str(p) for p in DEFAULT_SENSOR_PORTS),
         help="Danh sách cổng TCP cảm biến bổ sung phân tách bởi dấu phẩy",
     )
-    parser.add_argument("--udp-port", type=int, default=1230, help="Cổng UDP cảm biến (0 để tắt, mặc định: 1230)")
+    parser.add_argument("--udp-port", type=_parse_cli_port, default=1230, help="Cổng UDP cảm biến (0 để tắt, mặc định: 1230)")
     parser.add_argument(
         "--guardian-url",
         type=str,
@@ -752,7 +820,7 @@ def main() -> None:
         bind_host=args.host,
         http_port=args.http_port,
         telnet_port=args.telnet_port,
-        sensor_ports=_parse_ports(args.sensor_ports),
+        sensor_ports=args.sensor_ports,
         udp_port=args.udp_port,
         guardian_url=args.guardian_url,
         enable_telemetry=not args.no_telemetry,

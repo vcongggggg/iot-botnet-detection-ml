@@ -29,7 +29,8 @@ def validate_target_url(url: str, default_url: str = "", literal_only: bool = Fa
     """
     Validate target Guardian/NIDS base or inspect_flow URL against SSRF.
     When literal_only=True, only 'localhost' or IP literals are permitted.
-    Always resolves default_host / allowed hostnames via DNS and verifies every IP.
+    Otherwise any hostname is allowed as long as every DNS-resolved IP is
+    loopback/private — peer-laptop IPs included (ponytail round-2 #9).
     """
     raw = (url or "").strip()
     parsed = urlparse(raw)
@@ -43,7 +44,6 @@ def validate_target_url(url: str, default_url: str = "", literal_only: bool = Fa
         raise ValueError(f"Invalid port in target URL: {exc}") from exc
 
     host = parsed.hostname.strip().lower()
-    default_host = (urlparse((default_url or "").strip()).hostname or "").strip().lower()
 
     try:
         ip = ipaddress.ip_address(host)
@@ -57,13 +57,10 @@ def validate_target_url(url: str, default_url: str = "", literal_only: bool = Fa
     if literal_only and host != "localhost":
         raise ValueError(f"Bridge only allows localhost or literal IP, got host: {host}")
 
-    if not literal_only and host not in ("localhost", default_host):
-        raise ValueError(f"Disallowed non-literal target host: {host}")
-
     if host == "localhost":
         return raw.rstrip("/")
 
-    # Resolve DNS for default_host and validate every resolved IP
+    # Resolve DNS for the hostname and validate every resolved IP
     try:
         infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
     except OSError as exc:
