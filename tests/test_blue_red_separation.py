@@ -375,6 +375,8 @@ def test_red_team_http_console_validation_and_ipv6_url(monkeypatch):
     assert rec["target"] == "[fd00::1]:8088/"
 
     monkeypatch.undo()
+    # undo() cleared RED_CONSOLE_TOKEN that the server needs for subsequent 400 checks
+    monkeypatch.setenv("RED_CONSOLE_TOKEN", "pytest-red-console-token")
 
     srv = ThreadingHTTPServer(
         ("127.0.0.1", 0),
