@@ -536,7 +536,7 @@ def build_presentation() -> None:
         s1, 0.70, 6.56, 11.93, 0.82,
         [
             ("Đà Nẵng, Tháng 12/2026   |   Báo Cáo Đồ Án Cuối Kỳ — Kiểm Thử Xâm Nhập", {"font": FONT_HEAD, "size": 16.0, "bold": True, "color": WHITE, "align": PP_ALIGN.CENTER, "space_after": 2}),
-            ("LightGBM Binary + Multiclass 6 Hành Vi  •  Hybrid-L2 Gate  •  Red Team vs Admin SOC vs Victim IoT", {"font": FONT_BODY, "size": 14.0, "color": ICE_BLUE, "align": PP_ALIGN.CENTER, "space_after": 0}),
+            ("Phát Hiện Nhị Phân & 6 Nhóm Hành Vi  •  Tầng Chặn Bổ Trợ Hybrid-L2  •  Diễn Tập Tấn Công & Phòng Thủ Trực Tiếp", {"font": FONT_BODY, "size": 14.0, "color": ICE_BLUE, "align": PP_ALIGN.CENTER, "space_after": 0}),
         ],
         anchor=MSO_ANCHOR.MIDDLE,
     )
@@ -556,21 +556,21 @@ def build_presentation() -> None:
     add_content_chrome(s2, "01 / ĐẶT VẤN ĐỀ & MỤC TIÊU", "Thách Thức Giám Sát Botnet IoT & Mục Tiêu Đề Tài", 2)
 
     cards_s2 = [
-        (0.55, 1.26, "01", TEAL, TINT_BLUE, BORDER_BLUE, "Bùng nổ mã độc Botnet IoT", [
-            ("Bề mặt tấn công lớn", "Camera IP, router gia dụng thường giữ mật khẩu Telnet 23/2323 mặc định."),
-            ("Đa dạng họ mã độc", "Mirai, Hajime quét cổng ồ ạt; Torii liên lạc C&C ẩn danh qua cổng lạ."),
+        (0.55, 1.26, "01", TEAL, TINT_BLUE, BORDER_BLUE, "Thiết bị IoT dễ bị biến thành Botnet", [
+            ("Lỗ hổng phổ biến", "Camera IP, router gia đình hay giữ mật khẩu điều khiển từ xa (Telnet) mặc định."),
+            ("Cách tấn công đa dạng", "Mirai, Hajime quét cổng hàng loạt; Torii liên lạc bí mật về máy chủ điều khiển (C&C)."),
         ]),
-        (6.81, 1.26, "02", TEXT_RED, TINT_RED, BORDER_RED, "Hạn chế của IDS chữ ký tĩnh", [
-            ("Dễ bị vượt mặt", "Luật Snort/Suricata theo chữ ký hay cổng cố định kém trước biến thể mới."),
-            ("C&C phiên dài ít gói", "Torii ẩn dưới dạng lưu lượng chậm, giống kết nối SmartHome hợp lệ."),
+        (6.81, 1.26, "02", TEXT_RED, TINT_RED, BORDER_RED, "Hạn chế của tường lửa mẫu chữ ký cũ", [
+            ("Bỏ sót biến thể mới", "Luật tĩnh viết sẵn (như Snort/Suricata) chỉ bắt mẫu cũ, đổi cổng là bị lọt."),
+            ("Khó lộ kết nối ngầm", "Kênh điều khiển (C&C) của Torii gửi ít gói, chậm giống lưu lượng SmartHome sạch."),
         ]),
-        (0.55, 4.14, "03", TEXT_AMBER, TINT_AMBER, BORDER_AMBER, "Yêu cầu triển khai IPS nội mạng", [
-            ("Suy luận < 0,5 ms", "Phân loại từng luồng đơn lẻ tức thì, không làm nghẽn thiết bị nhúng."),
-            ("Giảm báo động giả", "Không chặn nhầm gói tin NTP, MQTT hay SmartHome hợp lệ."),
+        (0.55, 4.14, "03", TEXT_AMBER, TINT_AMBER, BORDER_AMBER, "Yêu cầu khi chặn trực tiếp trong mạng", [
+            ("Xử lý dưới 0,5 ms/luồng", "Phải phân loại từng luồng kết nối tức thì, tránh làm nghẽn thiết bị nhúng."),
+            ("Ít báo động giả", "Không chặn nhầm gói tin bình thường như đồng bộ giờ (NTP) hay cảm biến (MQTT)."),
         ]),
-        (6.81, 4.14, "04", TEXT_TEAL, TINT_TEAL, BORDER_TEAL, "Mục tiêu 3 tầng của đồ án", [
-            ("Lõi ML 12 đặc trưng", "Loại bỏ IP phòng lab; phân loại nhị phân & đa lớp 6 hành vi."),
-            ("Kiểm định & Demo 3 bên", "SHAP, Ablation, LOSO OOD và diễn tập Attacker - Guardian - Victim."),
+        (6.81, 4.14, "04", TEXT_TEAL, TINT_TEAL, BORDER_TEAL, "Mục tiêu 3 phần của đồ án", [
+            ("AI dùng 12 đặc trưng", "Bỏ địa chỉ IP phòng lab; vừa lọc sạch/độc vừa phân biệt 6 nhóm hành vi."),
+            ("Kiểm chứng & Diễn tập", "Giải thích quyết định AI, thử mã độc chưa từng học và demo 3 bên thực tế."),
         ]),
     ]
     for cx, cy, badge, bcol, cfill, cborder, ctitle, items in cards_s2:
@@ -597,20 +597,20 @@ def build_presentation() -> None:
     tx3, ty3, tw3 = add_card_shell(
         s3, 0.55, 1.22, 12.23, 3.36, fill=WHITE, border=BORDER_SLATE,
         badge_text="01", badge_color=NAVY,
-        title="4 dòng mẫu thực tế từ tệp IoT-23 Zeek (23 cột gốc — giữ 12 đặc trưng hành vi thuần)",
+        title="4 dòng log mạng thực tế IoT-23 (23 cột gốc — lọc giữ 12 đặc trưng hành vi thuần)",
         title_size=15.5,
     )
 
     cols_z = [
-        ("ts / uid (Loại)", True),
-        ("id.orig_h (Loại)", True),
-        ("service (Loại)", True),
-        ("id.resp_p", False),
-        ("proto", False),
-        ("conn_state", False),
-        ("history", False),
-        ("orig_bytes", False),
-        ("label (Nhãn)", False),
+        ("Thời gian / ID (Loại)", True),
+        ("IP nguồn (Loại)", True),
+        ("Dịch vụ (Loại)", True),
+        ("Cổng đích", False),
+        ("Giao thức", False),
+        ("Trạng thái", False),
+        ("Chuỗi cờ", False),
+        ("Byte gửi", False),
+        ("Nhãn thật", False),
     ]
     rows_z = [
         ["1532525568 / CQqEh...", "192.168.100.111", "-", "23", "tcp", "S0", "S", "-", "Malicious"],
@@ -619,7 +619,7 @@ def build_presentation() -> None:
         ["1526198xxx / CO0xl...", "192.168.100.103", "-", "14472", "udp", "S0", "D", "-", "Benign"],
     ]
     tbl_s3 = s3.shapes.add_table(5, 9, Inches(tx3), Inches(ty3 + 0.04), Inches(tw3), Inches(2.14)).table
-    col_ws = [1.85, 1.50, 1.15, 0.95, 0.78, 1.05, 0.88, 1.05, 1.49]
+    col_ws = [2.05, 1.50, 1.22, 0.96, 0.88, 1.00, 0.90, 0.92, 1.32]
     s_fac = tw3 / sum(col_ws)
     for j, wv in enumerate(col_ws):
         tbl_s3.columns[j].width = Inches(wv * s_fac)
@@ -650,22 +650,22 @@ def build_presentation() -> None:
 
     add_kpi_card(
         s3, 0.55, 4.78, 2.85, 2.04,
-        value="5.696.295", label="Luồng Zeek IoT-23", sub="Gộp 9 mã độc + 2 honeypot",
+        value="5.696.295", label="Tổng luồng mạng IoT-23", sub="Gộp 9 tệp mã độc + 2 tệp sạch",
         fill=TINT_BLUE, border=BORDER_BLUE, val_color=NAVY, val_size=26.0,
     )
     add_kpi_card(
         s3, 3.60, 4.78, 2.85, 2.04,
-        value="80 / 20", label="Stratified Anti-Leakage", sub="4.557.036 Train / 1.139.259 Test",
+        value="80 / 20", label="Chia tập chống rò rỉ", sub="4.557.036 Train / 1.139.259 Test",
         fill=TINT_TEAL, border=BORDER_TEAL, val_color=TEAL_DARK, val_size=26.0,
     )
     tx3r, ty3r, tw3r = add_card_shell(
         s3, 6.65, 4.78, 6.13, 2.04, fill=WHITE, border=BORDER_SLATE,
         badge_text="02", badge_color=TEAL,
-        title="Quy mô hợp nhất & Phân bố lệch lớp", title_size=15.5,
+        title="Vì sao gộp chung 11 kịch bản trước khi chia", title_size=15.5,
     )
     add_bullets(s3, tx3r, ty3r + 0.04, tw3r, 1.32, [
-        ("Tránh lệch theo file", "Hợp nhất 11 capture thay vì dùng file Train/Test rời rạc."),
-        ("Tỷ lệ 91,26% : 8,74%", "Malicious áp đảo (PortScan >90%); chuẩn bị cân bằng lớp."),
+        ("Đủ cả sạch và độc", "Tránh việc tách theo từng tệp khiến tập Train thiếu luồng sạch."),
+        ("Lệch lớp 91,26% : 8,74%", "Lưu lượng tấn công áp đảo; cần xử lý cân bằng cho lớp hiếm."),
     ], font_size=14.0, space_after=6)
 
     set_notes(s3, (
@@ -694,17 +694,17 @@ def build_presentation() -> None:
     )
 
     steps_s4 = [
-        (1.24, "01", NAVY, TINT_BLUE, BORDER_BLUE, "Chuẩn hóa dữ liệu khuyết Zeek", [
-            ("9 cột số học", "id.orig_p, id.resp_p, duration, bytes, pkts ép '-' về 0,0 (float32)."),
-            ("3 cột phân loại", "proto, conn_state, history đưa '-', '(empty)' về 'UNKNOWN'."),
+        (1.24, "01", NAVY, TINT_BLUE, BORDER_BLUE, "Làm sạch 12 cột trước khi đưa vào AI", [
+            ("9 cột số (cổng, byte, gói)", "Chuyển ký hiệu thiếu '-' về 0 để phép tính số học không bị lỗi."),
+            ("3 cột chữ (giao thức, cờ)", "Gom các giá trị trống về chung một nhãn 'UNKNOWN'."),
         ]),
-        (3.16, "02", TEAL, TINT_TEAL, BORDER_TEAL, "Mã hóa chống rò rỉ (Zero Leakage)", [
-            ("OrdinalEncoder", "Fit duy nhất trên Train (proto 3, conn_state 13, history 230 lớp)."),
-            ("An toàn OOD", "Giá trị chưa từng thấy trả về -1, không lỗi như mã hóa cứng."),
+        (3.16, "02", TEAL, TINT_TEAL, BORDER_TEAL, "Đổi chữ sang số — không lộ tập Kiểm thử", [
+            ("Học từ điển chỉ trên Train", "OrdinalEncoder lập bảng (3 giao thức, 13 trạng thái, 230 chuỗi cờ)."),
+            ("An toàn khi gặp giá trị lạ", "Chuỗi mới chưa từng thấy lúc học tự gán mã -1 thay vì lỗi."),
         ]),
-        (5.08, "03", TEXT_GREEN, TINT_SLATE, BORDER_SLATE, "StandardScaler & extract_features()", [
-            ("Tách nhánh input", "Scaler fit trên đúng 9 cột số Train cấp cho Logistic Regression."),
-            ("Nhất quán Train/Serve", "Cây dùng raw_9 + enc_3 qua 1 hàm chung trong nids_encoders.py."),
+        (5.08, "03", TEXT_GREEN, TINT_SLATE, BORDER_SLATE, "Chuẩn hóa thang đo & Dùng chung 1 quy trình", [
+            ("Tách theo loại mô hình", "Đưa 9 cột số về cùng thang đo cho mô hình tuyến tính; cây giữ gốc."),
+            ("Train & Chạy thật giống hệt", "Mọi bước test và demo đi qua cùng bộ biến đổi để tránh sai lệch."),
         ]),
     ]
     for cy, badge, bcol, cfill, cborder, stitle, spts in steps_s4:
@@ -715,13 +715,13 @@ def build_presentation() -> None:
         add_bullets(s4, tx, ty + 0.02, tw, 1.12, spts, font_size=14.0, space_after=4)
 
     set_notes(s4, (
-        "Biểu đồ heatmap bên trái cho thấy cấu trúc phân bố hành vi trên tập kiểm thử: 90,87 phần trăm lưu lượng "
-        "Benign mang trạng thái S0 (chủ yếu lưu lượng UDP cổng 53/123), bác bỏ luật lọc tĩnh theo cờ S0. Bên phải là ba bước tiền xử lý "
-        "chống rò rỉ dữ liệu tuyệt đối. Thứ nhất, các dấu gạch ngang hay giá trị rỗng trong log Zeek được ép về 0,0 "
-        "cho 9 cột số và chuỗi UNKNOWN cho 3 cột phân loại. Thứ hai, bộ OrdinalEncoder với tham số unknown_value bằng -1 "
-        "chỉ được fit duy nhất trên tập Train để không rò rỉ từ điển Test và không bị crash khi gặp nhãn lạ. Thứ ba, "
-        "StandardScaler chỉ chuẩn hóa 9 cột số học cho Logistic Regression, trong khi 4 mô hình cây nhận trực tiếp "
-        "giá trị thô qua một hàm extract_features dùng chung xuyên suốt từ huấn luyện tới triển khai live."
+        "Biểu đồ heatmap bên trái chỉ ra lý do không thể dùng luật tĩnh đơn giản: tới 90,87 phần trăm lưu lượng "
+        "sạch cũng mang trạng thái S0 (chủ yếu qua cổng DNS 53 và đồng bộ giờ 123 bằng UDP). Vì vậy cần mô hình AI học "
+        "đồng thời nhiều đặc trưng. Ở cột bên phải là quy trình xử lý 12 cột để AI học đúng và không gian lận dữ liệu: "
+        "bước 1 chuyển dấu gạch ngang ở 9 cột số về 0 và giá trị thiếu ở 3 cột chữ về UNKNOWN; bước 2 dùng OrdinalEncoder "
+        "đổi chữ sang số nhưng chỉ học bảng từ điển trên tập Train, gặp nhãn mới sẽ trả về -1 để không bị treo khi chạy thật; "
+        "bước 3 chuẩn hóa thang đo 9 cột số cho mô hình tuyến tính Logistic Regression, còn các mô hình cây giữ nguyên giá trị "
+        "cổng và byte gốc qua cùng một hàm chuẩn hóa dùng chung từ lúc huấn luyện tới lúc demo."
     ))
 
     # =========================================================================
@@ -734,17 +734,17 @@ def build_presentation() -> None:
     add_fitted_picture(s5, "fig1_system_architecture.png", 0.72, 1.26, 11.89, 3.48)
 
     pillars_s5 = [
-        (0.55, "L1", NAVY, TINT_BLUE, BORDER_BLUE, "Tầng L1: Phân loại Học máy", [
-            ("Binary IPS", "Phân tách Benign vs Malicious < 0,5 ms."),
-            ("Multiclass 6 lớp", "Gắn nhãn họ mã độc khi L1 báo xấu."),
+        (0.55, "L1", NAVY, TINT_BLUE, BORDER_BLUE, "Tầng L1: Phân loại bằng AI", [
+            ("Chặn nhanh nhị phân", "Phân biệt gói sạch hay độc dưới 0,5 ms/luồng."),
+            ("Nhận diện 6 hành vi", "Gắn nhãn cụ thể (PortScan, DDoS, BruteForce, C&C...)."),
         ]),
-        (4.70, "L2", TEAL, TINT_TEAL, BORDER_TEAL, "Tầng L2: Hybrid-L2 & Gate", [
-            ("IP-Blacklist Gate", "Kiểm tra khóa IP trước khi xét gói."),
-            ("Luật hành vi L2", "Cổng 4444/6667/8443 & >= 5 cổng/60s."),
+        (4.70, "L2", TEAL, TINT_TEAL, BORDER_TEAL, "Tầng L2: Khóa IP & Luật bổ trợ", [
+            ("Khóa cứng IP-Blacklist", "IP đã vi phạm bị chặn mọi gói sau, không cho lách."),
+            ("Luật Hybrid-L2", "Bắt thêm cổng C&C nhạy cảm (4444/6667/8443) & quét cổng."),
         ]),
-        (8.85, "IO", TEXT_GREEN, TINT_SLATE, BORDER_SLATE, "Bảo vệ IoT Fail-Closed", [
-            ("Chặn chủ động", "Trả HTTP 403 ngay khi IP vi phạm."),
-            ("Mất kết nối NIDS", "Trả 503 giữ nguyên trạng thái thiết bị."),
+        (8.85, "IO", TEXT_GREEN, TINT_SLATE, BORDER_SLATE, "Bảo vệ IoT Đóng Mặc Định", [
+            ("Chặn ngay khi vi phạm", "Trả mã 403 cấm truy cập hoặc ngắt kết nối tức thì."),
+            ("An toàn khi mất AI", "Trạm giám sát ngắt -> trả 503 giữ nguyên thiết bị."),
         ]),
     ]
     for lx, badge, bcol, cfill, cborder, ptitle, ppts in pillars_s5:
@@ -776,41 +776,41 @@ def build_presentation() -> None:
     )
     add_styled_table(
         s6, tx6, ty6 + 0.06, tw6, 3.86,
-        ["Thuật toán", "Đầu vào 12 chiều", "Siêu tham số chính"],
+        ["Thuật toán", "Dạng dữ liệu 12 cột", "Cấu hình huấn luyện chính"],
         [
-            ["Logistic Regression", "[scaled_9, enc_3]", "max_iter=200, random_state=42"],
-            ["Decision Tree", "[raw_9, enc_3]", "max_depth=12, random_state=42"],
-            ["Random Forest", "[raw_9, enc_3]", "n_estimators=25, max_depth=12"],
-            ["XGBoost", "[raw_9, enc_3]", "100 cây, depth=6, lr=0,1, hist"],
-            ["LightGBM", "[raw_9, enc_3]", "100 cây, depth=6, lr=0,1, Booster"],
+            ["Logistic Regression", "9 số chuẩn hóa + 3 mã chữ", "Tối đa 200 vòng lặp (seed=42)"],
+            ["Decision Tree", "9 số gốc + 3 mã chữ", "1 cây quyết định, sâu tối đa 12"],
+            ["Random Forest", "9 số gốc + 3 mã chữ", "25 cây song song, sâu tối đa 12"],
+            ["XGBoost", "9 số gốc + 3 mã chữ", "100 cây tăng cường (hist), sâu 6, lr=0,1"],
+            ["LightGBM", "9 số gốc + 3 mã chữ", "100 cây LightGBM, sâu 6, lr=0,1"],
         ],
-        [2.05, 1.85, 3.09],
+        [1.95, 2.15, 2.89],
         font_size=11.5, header_size=12.0,
         highlight_rows={4: TINT_TEAL}, center_cols={1},
     )
     add_bullets(s6, tx6, 5.90, tw6, 0.78, [
-        ("Đóng gói triển khai", "Cả hai bundle .joblib lưu kèm provenance, scaler 9 cột và wrapper tương thích."),
+        ("Đóng gói dùng lại đồng bộ", "Lưu mô hình kèm bộ mã hóa chữ và bộ chuẩn hóa 9 cột số vào 2 tệp .joblib."),
     ], font_size=14.0, space_after=2)
 
     tx6a, ty6a, tw6a = add_card_shell(
         s6, 8.12, 1.24, 4.66, 2.64, fill=TINT_AMBER, border=BORDER_AMBER,
         badge_text="02", badge_color=TEXT_AMBER,
-        title="Cân bằng lớp Multiclass 6 lớp", title_size=15.5,
+        title="Cân bằng 6 nhóm hành vi khi học", title_size=15.5,
     )
     add_bullets(s6, tx6a, ty6a + 0.06, tw6a, 1.88, [
-        ("Độ lệch cực đại", "PortScan chiếm đa số, Torii chỉ có 28 luồng Train."),
-        ("Nghịch đảo tần suất", "Dùng sample_weight = N / (6 x count) cho lớp hiếm."),
+        ("Lệch mẫu cực lớn", "Nhóm quét cổng chiếm đa số; nhóm Torii chỉ có 28 luồng Train."),
+        ("Tăng trọng số lớp hiếm", "Phạt nặng hơn theo tỷ lệ nghịch số mẫu: Tổng / (6 x số mẫu lớp)."),
     ], font_size=14.0, space_after=8)
 
     tx6b, ty6b, tw6b = add_card_shell(
         s6, 8.12, 4.10, 4.66, 2.72, fill=TINT_BLUE, border=BORDER_BLUE,
         badge_text="03", badge_color=TEAL,
-        title="4 Tuyến kiểm định định lượng", title_size=15.5,
+        title="4 phép kiểm chứng độ tin cậy", title_size=15.5,
     )
     add_bullets(s6, tx6b, ty6b + 0.06, tw6b, 1.98, [
-        ("ROC-AUC & PR-AUC", "Đo 6 chữ số trên toàn bộ 1.139.259 mẫu Test."),
-        ("SHAP & True Ablation", "Native TreeSHAP 10k mẫu; retrain thật bỏ Port."),
-        ("4-Scenario LOSO OOD", "Giữ 0% trùng lặp Benign giữa Train và Test."),
+        ("Đo phân tách tổng thể", "Tính ROC-AUC & PR-AUC trên toàn bộ 1.139.259 luồng Kiểm thử."),
+        ("Giải thích & Thử bỏ cột", "Đo đóng góp từng cột (SHAP 10k mẫu) & học lại khi bỏ cột cổng."),
+        ("Thử mã độc chưa từng học", "Giấu từng họ khỏi Train (LOSO), thử cùng 50.000 gói sạch tách riêng."),
     ], font_size=14.0, space_after=6)
 
     set_notes(s6, (
@@ -853,11 +853,11 @@ def build_presentation() -> None:
         title="Vì sao chọn LightGBM?", title_color=TEAL_DARK, title_size=16.0,
     )
     add_bullets(s7, tx7r, ty7r + 0.04, tw7r, 2.52, [
-        ("Xếp hạng cao nhất", "ROC-AUC 0,999992 và PR-AUC 0,999999 dẫn đầu bảng."),
-        ("Train nhanh nhất", "20,30s cho 4,557M dòng (nhanh gấp ~3,5 lần RF)."),
-        ("Chuẩn IPS inline", "C++ Booster 0,0906 ms/flow (Notebook 02, < 0,5 ms)."),
-        ("Báo động giả thấp", "Benign FPR chỉ 0,08% (81/99.592 luồng sạch)."),
-    ], font_size=14.0, space_after=6)
+        ("Phân tách cao nhất", "ROC-AUC 0,999992 & PR-AUC 0,999999 dẫn đầu bảng."),
+        ("Huấn luyện nhanh nhất", "Chỉ 20,30s trên 4,557M dòng (nhanh gấp 3,5x RF)."),
+        ("Đủ nhanh chặn tức thì", "Trễ 0,0906 ms/luồng (Notebook 02, chuẩn < 0,5 ms)."),
+        ("Ít báo động giả", "Chỉ nhầm 0,08% gói sạch (81/99.592 luồng Benign)."),
+    ], font_size=14.0, space_after=4)
 
     set_notes(s7, (
         "Bảng kết quả đối sánh trên toàn bộ 1.139.259 luồng kiểm thử độc lập cho thấy cả 4 mô hình cây đều vượt "
@@ -877,20 +877,20 @@ def build_presentation() -> None:
     tx8l, ty8l, tw8l = add_card_shell(
         s8, 0.55, 1.24, 5.95, 4.66, fill=WHITE, border=BORDER_SLATE,
         badge_text="01", badge_color=NAVY,
-        title="LightGBM Nhị phân (TN=99.511 | FP=81 | FN=13)", title_size=14.5,
+        title="Nhị phân (Đúng sạch 99.511 | Nhầm 81 | Bỏ sót 13)", title_size=14.5,
     )
     add_fitted_picture(s8, "fig6_confusion_matrix.png", tx8l, ty8l + 0.04, tw8l, 3.96)
 
     tx8r, ty8r, tw8r = add_card_shell(
         s8, 6.72, 1.24, 6.06, 4.66, fill=WHITE, border=BORDER_SLATE,
         badge_text="02", badge_color=TEAL,
-        title="LightGBM Đa lớp (Acc 99,94% | Macro F1 97,95%)", title_size=14.5,
+        title="Đa lớp 6 hành vi (Độ đúng 99,94% | Macro F1 97,95%)", title_size=14.5,
     )
     add_fitted_picture(s8, "figure_multiclass_confusion_matrix.png", tx8r, ty8r + 0.04, tw8r, 3.96)
 
     add_rect(s8, 0.55, 6.04, 12.23, 0.84, fill=TINT_TEAL, line=BORDER_TEAL, line_pt=1.0, rounded=True, adjust=0.14)
     add_bullets(s8, 0.78, 6.14, 11.78, 0.66, [
-        ("Đọc sâu từng lớp", "Benign F1 99,96% | PortScan 99,97% | DDoS 99,98% | BruteForce 97,69% | C&C Generic 90,09% (Prec 84,33%) | Torii 2/2 trên Multiclass vs 0/2 trên Binary.")
+        ("Kết quả từng nhóm (F1)", "Sạch 99,96% | Quét cổng 99,97% | DDoS 99,98% | Dò mật khẩu 97,69% | C&C 90,09% | Torii: đa lớp bắt 2/2, nhị phân 0/2.")
     ], font_size=14.0, space_after=0, bullet_char="★ ", kw_color=TEAL_DARK)
 
     set_notes(s8, (
@@ -906,25 +906,25 @@ def build_presentation() -> None:
     # SLIDE 9: 05 / KẾT QUẢ THỰC NGHIỆM (3/4) — SHAP & ABLATION
     # =========================================================================
     s9 = prs.slides.add_slide(blank)
-    add_content_chrome(s9, "05 / KẾT QUẢ THỰC NGHIỆM (3/4)", "Giải Thích Đặc Trưng (Native TreeSHAP) & Độ Bền Ablation", 9)
+    add_content_chrome(s9, "05 / KẾT QUẢ THỰC NGHIỆM (3/4)", "AI Dựa Vào Cột Nào & Kiểm Chứng Không Học Vẹt Cổng", 9)
 
     tx9l, ty9l, tw9l = add_card_shell(
         s9, 0.55, 1.24, 5.95, 4.66, fill=WHITE, border=BORDER_SLATE,
         badge_text="01", badge_color=NAVY,
-        title="Native TreeSHAP (10.000 mẫu phân tầng Test)", title_size=14.5,
+        title="Mức đóng góp từng cột (SHAP — 10.000 mẫu Test)", title_size=14.5,
     )
     add_fitted_picture(s9, "fig24_shap_summary.png", tx9l, ty9l + 0.04, tw9l, 3.96)
 
     tx9r, ty9r, tw9r = add_card_shell(
         s9, 6.72, 1.24, 6.06, 4.66, fill=WHITE, border=BORDER_SLATE,
         badge_text="02", badge_color=TEAL,
-        title="True Retrain Ablation Study (Train lại thật 4,557M)", title_size=14.5,
+        title="Bỏ từng nhóm cột & Train lại thật (Ablation 4,557M)", title_size=14.5,
     )
     add_fitted_picture(s9, "ablation.png", tx9r, ty9r + 0.04, tw9r, 3.96)
 
     add_rect(s9, 0.55, 6.04, 12.23, 0.84, fill=TINT_BLUE, line=BORDER_BLUE, line_pt=1.0, rounded=True, adjust=0.14)
     add_bullets(s9, 0.78, 6.14, 11.78, 0.66, [
-        ("Không lệ thuộc cổng cố định", "id.resp_p & proto dẫn đầu SHAP (1,81 và 1,73), nhưng khi bỏ CẢ 2 PORT thì F1 chỉ giảm -0,44% xuống 99,56% nhờ orig_ip_bytes & history.")
+        ("Không lệ thuộc số cổng", "Cổng đích (1,81) & Giao thức (1,73) đóng góp lớn nhất, nhưng bỏ CẢ 2 CỘT CỔNG thì F1 chỉ giảm 0,44% xuống 99,56% nhờ byte & lịch sử cờ.")
     ], font_size=14.0, space_after=0, bullet_char="★ ", kw_color=NAVY)
 
     set_notes(s9, (
@@ -940,25 +940,25 @@ def build_presentation() -> None:
     # SLIDE 10: 05 / KẾT QUẢ THỰC NGHIỆM (4/4) — LOSO & OOD
     # =========================================================================
     s10 = prs.slides.add_slide(blank)
-    add_content_chrome(s10, "05 / KẾT QUẢ THỰC NGHIỆM (4/4)", "Kiểm Thử OOD / LOSO: Sức Mạnh & Điểm Mù Zero-Day", 10)
+    add_content_chrome(s10, "05 / KẾT QUẢ THỰC NGHIỆM (4/4)", "Thử Nghiệm Mã Độc Chưa Từng Học (Zero-Day / LOSO)", 10)
 
     tx10l, ty10l, tw10l = add_card_shell(
         s10, 0.55, 1.24, 7.35, 5.58, fill=WHITE, border=BORDER_SLATE,
         badge_text="01", badge_color=NAVY,
-        title="Ma trận 4-Scenario LOSO (Hold-out Benign 50k Test)", title_size=15.0,
+        title="Giấu hẳn 1 họ mã độc khi Train — kiểm cùng 50.000 mẫu sạch", title_size=15.0,
     )
     add_fitted_picture(s10, "fig23_loso_ood_matrix.png", tx10l, ty10l + 0.04, tw10l, 4.86)
 
     ood_cards = [
-        (1.24, 1.46, "✓", TEXT_GREEN, TINT_TEAL, BORDER_TEAL, "Điểm mạnh: Tổng quát họ gần", [
-            ("LOSO Muhstik", "Chưa thấy khi train vẫn đạt F1 = 91,19%, ROC-AUC = 0,9595."),
+        (1.24, 1.46, "✓", TEXT_GREEN, TINT_TEAL, BORDER_TEAL, "Bắt tốt họ có hành vi tương tự", [
+            ("Giấu Muhstik khi học", "Chưa từng gặp nhưng vẫn đạt F1 = 91,19% (ROC-AUC 0,9595)."),
         ]),
-        (2.86, 2.22, "!", TEXT_RED, TINT_RED, BORDER_RED, "Điểm mù ngưỡng 0,5 với Zero-day", [
-            ("Torii (Strict OOD)", "ROC-AUC = 0,9783–0,9998 nhưng ở 0,5 Recall chỉ 0/30 (Bundle: 11/30)."),
-            ("Mirai-Var & Hakai", "F1@0,5 lần lượt còn 0,95% và 0% (trượt phân phối cổng)."),
+        (2.86, 2.22, "!", TEXT_RED, TINT_RED, BORDER_RED, "Điểm mù ngưỡng cứng 0,5 với mã độc lạ", [
+            ("Torii (ẩn khi học)", "Xếp hạng tốt (ROC-AUC 0,9783–0,9998) nhưng ở ngưỡng 0,5 bắt 0/30."),
+            ("Mirai-Var & Hakai", "F1 tại ngưỡng 0,5 giảm còn 0,95% và 0% do khác hẳn cổng/hành vi."),
         ]),
-        (5.24, 1.58, "→", TEAL, TINT_BLUE, BORDER_BLUE, "Hàm ý thiết kế hệ thống IPS", [
-            ("Cần Hybrid-L2", "Không phó mặc ML đơn luồng ở ngưỡng 0,5 -> bổ sung tầng luật L2."),
+        (5.24, 1.58, "→", TEAL, TINT_BLUE, BORDER_BLUE, "Kết luận thiết kế tường lửa", [
+            ("Ghép tầng luật Hybrid-L2", "Không tin hoàn toàn vào một ngưỡng 0,5 -> bổ sung luật tầng 2."),
         ]),
     ]
     for cy, ch, badge, bcol, cfill, cborder, ot, opts in ood_cards:
@@ -1000,22 +1000,22 @@ def build_presentation() -> None:
     tx11c, ty11c, tw11c = add_card_shell(
         s11, 7.03, 1.24, 5.75, 2.40, fill=TINT_TEAL, border=BORDER_TEAL,
         badge_text="01", badge_color=TEAL,
-        title="Vận hành 3 bên + Cầu nối Zeek conn.log", title_size=15.5,
+        title="Diễn tập 3 bên & Kết nối mạng thật", title_size=15.5,
     )
     add_bullets(s11, tx11c, ty11c + 0.04, tw11c, 1.72, [
-        ("5 Kịch bản thực tế", "4 Benign + 28 Malicious (Mirai S0, BruteForce, Torii C&C, Hajime DDoS)."),
-        ("Bridge Zeek thật", "live_pcap_bridge.py chuẩn hóa '-'/(empty) thành 0,0 và UNKNOWN."),
+        ("5 Kịch bản thực chiến", "4 luồng sạch + 28 luồng tấn công (quét cổng, dò Telnet, C&C, DDoS)."),
+        ("Đọc log mạng Zeek thật", "Cầu nối tự đọc đuôi log thật, làm sạch ô trống '-' như lúc Train."),
     ], font_size=14.0, space_after=6)
 
     tx11d, ty11d, tw11d = add_card_shell(
         s11, 7.03, 3.82, 5.75, 3.00, fill=TINT_BLUE, border=BORDER_BLUE,
         badge_text="02", badge_color=NAVY,
-        title="6 lớp Hardening kiểm chứng 25/25 PyTest", title_size=15.5,
+        title="6 lớp bảo vệ tự kiểm thử (25/25 PyTest)", title_size=15.5,
     )
     add_bullets(s11, tx11d, ty11d + 0.04, tw11d, 2.30, [
-        ("Chống bypass & XSS", "Kiểm tra IP-Blacklist trước; thoát HTML bằng escapeHtml()."),
-        ("Auth, SSRF & RAM", "X-SOC-Token hmac.compare_digest; ssrf_guard; MAX_TRACKED_IPS=10.000."),
-        ("Victim Fail-Closed", "Kiểm tra Guardian trước khi mở khóa: 403 (BLOCK) / 503 (Mất NIDS)."),
+        ("Chống lách & chèn mã", "Kiểm tra IP-Blacklist trước; lọc mã độc XSS trên giao diện SOC."),
+        ("Khóa API & Giới hạn RAM", "Xác thực bằng token bí mật; chặn SSRF; giới hạn 10.000 IP lưu vết."),
+        ("Đóng an toàn (Fail-Closed)", "Thiết bị IoT trả 403 nếu bị khóa, hoặc 503 khi mất kết nối bộ AI."),
     ], font_size=14.0, space_after=6)
 
     set_notes(s11, (
@@ -1042,14 +1042,14 @@ def build_presentation() -> None:
 
     add_kpi_card(
         s12, 8.95, 1.24, 3.83, 1.74,
-        value="7,04 ms", label="Độ trễ HTTP E2E trung bình",
-        sub="Đo 100 req /api/inspect_flow (P95 = 12,37 ms)",
+        value="7,04 ms", label="Độ trễ HTTP toàn trình TB",
+        sub="Đo 100 lượt kiểm tra thật (P95 = 12,37 ms)",
         fill=TINT_TEAL, border=BORDER_TEAL, val_color=TEAL_DARK, val_size=28.0,
     )
     add_kpi_card(
         s12, 8.95, 3.16, 3.83, 1.74,
-        value="0,36 ms", label="Suy luận ML Guardian (EMA)",
-        sub="Binary + Multiclass 6 lớp + L2 (0,28–0,36 ms)",
+        value="0,36 ms", label="Suy luận tại bộ giám sát AI",
+        sub="Chạy cả Nhị phân + 6 lớp + Hybrid-L2",
         fill=TINT_BLUE, border=BORDER_BLUE, val_color=NAVY, val_size=28.0,
     )
     add_kpi_card(
@@ -1145,9 +1145,9 @@ def build_presentation() -> None:
         s14, 0.78, 1.54, 5.54, 4.22,
         [
             ("KẾT LUẬN CỐT LÕI ĐÃ ĐẠT ĐƯỢC", {"font": FONT_HEAD, "size": 17.0, "bold": True, "color": TEAL_BRIGHT, "space_after": 10}),
-            ("• Pipeline sạch & tái lập: 4,557M Train / 1,139M Test, 12 đặc trưng hành vi với OrdinalEncoder chống rò rỉ.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 8}),
-            ("• Hiệu năng LightGBM: Acc 99,99%, F1 99,9955%, ROC-AUC 0,999992, Benign FPR 0,08%, Booster 0,0906 ms/flow (Notebook 02).", {"font": FONT_BODY, "size": 14.5, "color": ICE_BLUE, "space_after": 8}),
-            ("• Kiến trúc Hybrid-L2: Kết hợp ML + IP-Blacklist + Hybrid-L2 đạt 28/28 (100%) trên Live Demo 3 bên (25/25 PyTest).", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 0}),
+            ("• Pipeline sạch, không rò rỉ: 4,557M Train / 1,139M Test, 12 đặc trưng hành vi với OrdinalEncoder.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 8}),
+            ("• Hiệu năng LightGBM: Độ đúng 99,99%, F1 99,9955%, ROC-AUC 0,999992, nhầm sạch 0,08%, trễ 0,0906 ms.", {"font": FONT_BODY, "size": 14.5, "color": ICE_BLUE, "space_after": 8}),
+            ("• Phòng thủ Hybrid-L2: Ghép AI + IP-Blacklist + luật tầng 2 chặn 28/28 (100%) khi diễn tập 3 bên.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 0}),
         ],
     )
 
@@ -1156,9 +1156,9 @@ def build_presentation() -> None:
         s14, 7.01, 1.54, 5.54, 4.22,
         [
             ("HẠN CHẾ & HƯỚNG PHÁT TRIỂN TIẾP THEO", {"font": FONT_HEAD, "size": 17.0, "bold": True, "color": TEAL_BRIGHT, "space_after": 10}),
-            ("• Hiệu chỉnh ngưỡng xác suất: Tối ưu ngưỡng động theo validation thay vì giữ cứng 0,5 cho C&C ẩn danh.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 8}),
-            ("• Đặc trưng cửa sổ thời gian: Đưa trực tiếp số cổng/giây theo IP nguồn vào vector đầu vào của mô hình ML.", {"font": FONT_BODY, "size": 14.5, "color": ICE_BLUE, "space_after": 8}),
-            ("• Phát hiện bất thường mới: Bổ sung Isolation Forest / Autoencoder học lớp Benign để bắt zero-day như Hakai.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 0}),
+            ("• Tự động chỉnh ngưỡng quyết định: Không giữ cứng ngưỡng 0,5 để bắt tốt mã độc gửi ít gói.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 8}),
+            ("• Thêm đặc trưng theo cửa sổ thời gian: Đếm số cổng quét theo giây đưa thẳng vào đầu vào AI.", {"font": FONT_BODY, "size": 14.5, "color": ICE_BLUE, "space_after": 8}),
+            ("• Phát hiện bất thường mới: Kết hợp học hành vi bình thường (Isolation Forest) bắt zero-day.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 0}),
         ],
     )
 
