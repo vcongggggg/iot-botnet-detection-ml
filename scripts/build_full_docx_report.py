@@ -1031,7 +1031,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         ("5", "Kiểm định ROC/PR-AUC toàn tập, True Retrain Ablation, Permutation Importance và 4-Scenario LOSO OOD (evaluate_ablation.py, evaluate_ood.py)", "Ngô Văn Công\nNguyễn Công Minh"),
         ("6", "Xây dựng phân hệ Blue Team Trạm gác AI NIDS / SOC Dashboard (:5000) tích hợp Hybrid-L2, bảo mật X-SOC-Token & cầu nối Zeek log", "Ngô Văn Công"),
         ("7", "Xây dựng phân hệ Red Team Botnet Console (:9090) với 5 kịch bản kiểm thử và Thiết bị IoT Nạn nhân (:8088/:2323) Fail-Closed", "Nguyễn Công Minh"),
-        ("8", "Chạy kiểm thử tự động PyTest (25/25), diễn tập đo lường thực chiến 3 vòng reset sạch (run_demo_and_capture.py) và hoàn thiện báo cáo/slide", "Nguyễn Công Minh\nNgô Văn Công"),
+        ("8", "Chạy kiểm thử tự động PyTest (36/36: 29 full-suite + 7 tách Blue/Red), diễn tập đo lường thực chiến 3 vòng reset sạch (run_demo_and_capture.py) và hoàn thiện báo cáo/slide", "Nguyễn Công Minh\nNgô Văn Công"),
     ]
     add_styled_table(
         doc,
@@ -1675,7 +1675,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
     add_body_para(
         doc,
         "Hệ thống kiểm thử thực nghiệm được xây dựng theo kiến trúc Simulation Testbed 3 Bên trong thư mục live_demo/ "
-        "(khởi chạy bằng 1 cú nhấp chuột qua start_demo_3_ben.bat trên 1 laptop hoặc phân tán trên 2 laptop qua LAN/Wi-Fi), "
+        "(kèm 2 phân hệ triển khai độc lập blue_team/ và red_team/ cổng :9091 bảo vệ bằng RED_CONSOLE_TOKEN để chạy trên 1 laptop hoặc tách 2 laptop qua LAN/Wi-Fi), "
         "đồng thời tích hợp cầu nối live_demo/live_pcap_bridge.py hỗ trợ đọc nhật ký Zeek conn.log (7) thực tế theo thời gian thực để đẩy vào /api/inspect_flow. "
         "Nền tảng sử dụng Python 3.12 (ThreadingHTTPServer đa luồng, socket, threading, joblib, LightGBM C++ Booster API, NumPy) và giao diện Web HTML5/CSS3/Fetch API "
         "cập nhật thời gian thực mỗi 1 giây. Bảng 3.1 thống nhất vai trò và cổng kết nối của cả 3 phân hệ."
@@ -1684,7 +1684,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
     arch_nodes_rows = [
         ("Bên 1: Kẻ tấn công (Red Team Console)", "live_demo/attacker_botnet_console.py", "TCP 9090 (Web UI & CLI --auto-demo)", "Kiểm thử viên xâm nhập (Red Team)", "Phát động 4 kịch bản tấn công Botnet + 1 luồng Benign đối chứng, kết nối TCP thật tới cổng Telnet 2323 của Victim"),
         ("Bên 2: Trạm gác AI NIDS (Admin SOC)", "live_demo/ai_nids_guardian_server.py", "TCP 5000 (SOC UI & REST API)", "Quản trị viên An ninh mạng (Admin)", "Nạp LightGBM Binary + Multiclass 6 lớp, suy luận C++ Booster (0,28–0,36 ms EMA), chạy Hybrid-L2, xác thực X-SOC-Token và chống XSS"),
-        ("Bên 3: Thiết bị IoT Nạn nhân (Victim)", "live_demo/victim_iot_server.py", "TCP 8088 (Web UI) & TCP 2323 (Telnet)", "Người sử dụng cuối (User) & IoT Device", "Giả lập Camera DUT-SmartCam-Pro-X1, gửi telemetry hợp lệ định kỳ, mở Telnet 2323 và thực thi Fail-Closed 403/503"),
+        ("Bên 3: Thiết bị IoT Nạn nhân (Victim)", "blue_team/iot_network_sensor.py (HTML: victim_iot_server.py)", "TCP 8088 (Web UI) & TCP 2323 (Telnet)", "Người sử dụng cuối (User) & IoT Device", "Giả lập Camera DUT-SmartCam-Pro-X1, gửi telemetry hợp lệ định kỳ, mở Telnet 2323 và thực thi Fail-Closed 403/503"),
     ]
     add_styled_table(
         doc,

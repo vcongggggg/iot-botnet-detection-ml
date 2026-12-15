@@ -1010,7 +1010,7 @@ def build_presentation() -> None:
     tx11d, ty11d, tw11d = add_card_shell(
         s11, 7.03, 3.82, 5.75, 3.00, fill=TINT_BLUE, border=BORDER_BLUE,
         badge_text="02", badge_color=NAVY,
-        title="6 lớp bảo vệ tự kiểm thử (25/25 PyTest)", title_size=15.5,
+        title="6 lớp bảo vệ tự kiểm thử (36/36 PyTest)", title_size=15.5,
     )
     add_bullets(s11, tx11d, ty11d + 0.04, tw11d, 2.30, [
         ("Chống lách & chèn mã", "Kiểm tra IP-Blacklist trước; lọc mã độc XSS trên giao diện SOC."),
@@ -1022,7 +1022,7 @@ def build_presentation() -> None:
         "Mô hình demo của nhóm tách thành ba phân hệ độc lập: giao diện tấn công ở cổng 9090 bắn ra 5 kịch bản "
         "gồm 4 luồng Benign sạch và 28 luồng mã độc, trong đó kịch bản Brute-Force mở cả kết nối TCP thật vào cổng Telnet 2323 "
         "của thiết bị IoT nạn nhân ở cổng 8088. Ngoài luồng mô phỏng, cầu nối Zeek conn.log đọc log mạng thật và chuẩn hóa "
-        "an toàn mọi giá trị thiếu. Toàn bộ phần mềm demo đã được gia cố bảo mật và kiểm thử tự động đạt 25 trên 25 bài PyTest: "
+        "an toàn mọi giá trị thiếu, cùng bản tách độc lập blue_team/ và red_team/ trên cổng 9091 dùng RED_CONSOLE_TOKEN. Toàn bộ phần mềm demo đã được gia cố bảo mật và kiểm thử tự động đạt 36 trên 36 bài PyTest: "
         "kiểm tra IP-Blacklist trước để chống bypass, xác thực X-SOC-Token bằng hmac.compare_digest không nhúng token vào HTML, "
         "chặn XSS, chặn SSRF, giới hạn bộ nhớ và bảo đảm thiết bị Victim Fail-Closed trả HTTP 503 khi mất kết nối NIDS."
     ))

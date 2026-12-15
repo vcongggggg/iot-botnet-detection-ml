@@ -41,14 +41,14 @@ flowchart TD
     subgraph S4["4. Live Demo 3 Bên & Cầu nối Zeek (live_demo/)"]
         D1["attacker_botnet_console.py (:9090) - 5 kịch bản tấn công & Benign"] -->|POST /api/inspect_flow| D2["ai_nids_guardian_server.py (:5000) - Binary + Multiclass + Hybrid-L2 + Blacklist"]
         D4["live_pcap_bridge.py - Theo dõi Zeek conn.log thực tế"] -->|POST /api/inspect_flow| D2
-        D3["victim_iot_server.py (HTTP :8088 / Telnet :2323) - Fail-Closed"] -->|Kiểm tra trước khi phục vụ/đổi trạng thái| D2
+        D3["blue_team/iot_network_sensor.py (HTTP :8088 / Telnet :2323) - Fail-Closed"] -->|Kiểm tra trước khi phục vụ/đổi trạng thái| D2
         B4 --> D2
         B5 --> D2
         D2 -->|"ALLOW / BLOCK (403) / Fail-Closed (503)"| D3
     end
 
     subgraph S5["5. Kiểm thử & Tài liệu bàn giao"]
-        E1["tests/test_nids_full_suite.py (25 PyTest HTTP/Security/Latency/Regression)"]
+        E1["tests/test_nids_full_suite.py + test_blue_red_separation.py (36 PyTest)"]
         E2["test_quick_audit.py (5,000 mẫu mù + Provenance + Latency)"]
         E3["scripts/verify_report_numbers.py (7/7 kiểm tra khớp số liệu CSV/DOCX/PPTX/PDF/MD/Git)"]
     end
@@ -288,9 +288,11 @@ Mỗi JSON gửi tới `POST /api/inspect_flow` được hàm `inspect_single_fl
     4. `torii_cnc` (**4 flows**): beaconing phiên dài (`2.5–12.0s`), payload nhỏ qua 4 luồng trên `[4444, 6667, 4444, 8443]`, `conn_state="SF"`, `history="ShADadFf"`.
     5. `hajime_ddos` (**10 flows**): SYN flood dồn dập (`orig_pkts=120`, `orig_bytes=0`, `orig_ip_bytes=4800`, `conn_state="S0"`, `history="S"`).
   - Bảo vệ SSRF bằng [ssrf_guard.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/live_demo/ssrf_guard.py): chỉ chấp nhận `http`/`https` tới `localhost` hoặc IP LAN private (resolve DNS cho host cấu hình), chặn userinfo/unspecified/reserved/multicast/link-local và HTTP redirect.
-- **[victim_iot_server.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/live_demo/victim_iot_server.py) (HTTP `8088` + Telnet Honeypot `2323`):**
-  - Mở Telnet honeypot đa luồng (mỗi kết nối một thread) tại cổng `2323`, đọc riêng từng dòng username và password để ghi nhận thông tin đăng nhập thử từ Botnet.
-  - Mọi `GET /` và `POST /api/user_action` (chấp nhận `act` thuộc `{sync_ntp, send_mqtt, toggle_lock}`, từ chối action lạ bằng `400` và luôn đọc hết/giới hạn body `1 MB`) gọi `forward_flow_to_guardian()` qua `ssrf_guard` **trước khi** phục vụ UI hay đổi `device_state`: Guardian chặn -> HTTP `403`, Guardian chết/timeout -> HTTP `503` (`DEGRADED_ALERT`), sai endpoint POST -> HTTP `404`.
+- **[blue_team/iot_network_sensor.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/blue_team/iot_network_sensor.py) & [live_demo/victim_iot_server.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/live_demo/victim_iot_server.py) (HTTP `8088` + Telnet `2323` + Decoy/UDP `1230`):**
+  - `iot_network_sensor.py` (sử dụng hàm `render_iot_portal_html()` dùng chung từ `victim_iot_server.py`) lắng nghe socket TCP/UDP thật đa luồng (giới hạn `Semaphore(64)`), đọc đăng nhập Telnet với deadline `5.0s`, tự đo đặc trưng luồng gửi về Guardian `:5000` và cắt `TCP RST` ngay lập tức trước khi ghi log đối với IP đã nằm trong Blacklist.
+  - Mọi `GET /`, `/index.html` và `POST /api/user_action` (`{sync_ntp, send_mqtt, toggle_lock}`) đều kiểm tra với Guardian theo chế độ Fail-Closed (`403` khi bị chặn, `503` khi mất kết nối NIDS); các đường dẫn GET lạ trả `404`.
+- **[red_team/blackbox_attacker.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/red_team/blackbox_attacker.py) (cổng `9091` — 100% Standalone Black-Box):**
+  - Module tách độc lập chỉ dùng thư viện chuẩn Python (zero dependency, không gọi `:5000`), phát động 6 kịch bản probe TCP/HTTP thật; `/api/launch` yêu cầu biến môi trường `RED_CONSOLE_TOKEN` (`X-Red-Console-Token`).
 - **[live_pcap_bridge.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/live_demo/live_pcap_bridge.py):**
   - Bộ parse `conn.log` Zeek theo thời gian thực (mặc định `seek-to-end`, hỗ trợ `--from-start` và tự mở lại khi đổi inode/truncate), chỉ cho phép đích `localhost`/IP literal qua `ssrf_guard`, tự cập nhật schema theo dòng `#fields`, chuyển đổi trường số khuyết `"-"`/`"(empty)"` bằng `_clean_num()`. Hỗ trợ `--dry-run`.
 
@@ -313,11 +315,11 @@ Chạy tự động qua [run_demo_and_capture.py](file:///c:/Study/HocKy6/IoT_NI
 - [generate_fig4.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/generate_fig4.py), [generate_fig6.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/generate_fig6.py): Đọc trực tiếp `iot_nids_bundle.joblib` và `test_set.csv` để vẽ `fig4_feature_importance.png` (LightGBM gain/split) và `fig6_confusion_matrix.png` (1,139,259 luồng Test).
 - [generate_benchmark_figures.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/generate_benchmark_figures.py), [generate_slide_figures_task2.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/generate_slide_figures_task2.py): Vẽ `fig5_model_benchmark.png`, `fig16_time_comparison.png`, `per_family_recall.png`, `ablation.png` (300 DPI) từ các file CSV kết quả.
 - [run_demo_and_capture.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/run_demo_and_capture.py): Tự động khởi chạy 3 server, reset sạch blacklist giữa từng vòng đo, đo HTTP E2E latency, chụp ảnh màn hình Dashboard/Attacker/Victim bằng Edge Selenium, vẽ `demo_scenarios.png` và ghi `demo_results_summary.json`.
-- [build_full_docx_report.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_docx_report.py) & [build_full_pptx_slides.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_pptx_slides.py): Dựng [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) (50 trang PDF) và [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) (14 slide).
+- [build_full_docx_report.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_docx_report.py) & [build_full_pptx_slides.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_pptx_slides.py): Dựng [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) (55 trang PDF) và [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) (14 slide).
 
 ### 8.2. Ba tuyến Kiểm thử & Xác minh Tự động
 
-1. **[tests/test_nids_full_suite.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/tests/test_nids_full_suite.py) — 25/25 PyTest PASSED:**
+1. **[tests/test_nids_full_suite.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/tests/test_nids_full_suite.py) + [tests/test_blue_red_separation.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/tests/test_blue_red_separation.py) — 36/36 PyTest PASSED (29 full-suite + 7 tách Blue/Red):**
    - *Latency (2 test):* Đo suy luận đơn luồng LightGBM `< 0.5 ms` và toàn trình `inspect_single_flow`.
    - *Anti-Leakage & Bundle (3 test):* Cấu trúc 12 đặc trưng trong bundle, `scaler.mean_.shape == (9,)` vô điều kiện, ánh xạ lớp đã biết trên `OrdinalEncoder`.
    - *Live Demo, Bảo mật & Regression (20 test):* Chống bypass blacklist, chống double-count, xác thực `X-SOC-Token` & bắt buộc biến môi trường `SOC_ADMIN_TOKEN`, Hybrid-L2 (`l2_triggered_count == 1`, 4 luồng đầu sliding-window `False`), Victim Fail-Closed & `act` whitelist/body drain & Telnet honeypot đa luồng, Attacker `/api/launch`/resilience/`ssrf_guard`, Guardian `1e999`/`400`/`413`/normalized IP/`MAX_PORTS_PER_IP`, cầu nối `live_pcap_bridge`, `binary_label` & temporal split.
@@ -358,8 +360,8 @@ python scripts/evaluate_ood.py
 ```powershell
 cd c:\Study\HocKy6\IoT_NIDS_Pipeline
 
-# 1. Chạy toàn bộ 25 bài kiểm thử PyTest (latency, HTTP auth, XSS, SSRF, Fail-Closed, Zeek, memory bounds, helpers)
-python -m pytest tests/test_nids_full_suite.py -v --junitxml=tests/pytest_results.xml
+# 1. Chạy toàn bộ 36 bài kiểm thử PyTest (29 full-suite + 7 tách Blue/Red & an toàn batch cmd.exe)
+python -m pytest tests/test_nids_full_suite.py tests/test_blue_red_separation.py -v --junitxml=tests/pytest_results.xml
 
 # 2. Chạy kiểm toán nhanh trên 5,000 mẫu mù có sẵn trong repo
 python test_quick_audit.py
@@ -371,8 +373,9 @@ python scripts/verify_report_numbers.py --check-git-clean
 python live_demo/live_pcap_bridge.py --dry-run
 python scripts/build_combined_dataset.py --dry-run
 
-# 5. Khởi chạy Live Demo 3 bên (Attacker :9090 | Guardian SOC :5000 | Victim IoT :8088)
-.\start_demo_3_ben.bat
+# 5. Khởi chạy Live Demo Blue Team (:5000/:8088/:2323) & Red Team Black-Box (:9091)
+$env:SOC_ADMIN_TOKEN = "nhom4-soc-2026"; .\blue_team\start_blue_team.bat
+$env:RED_CONSOLE_TOKEN = "red-token-2026"; .\red_team\start_red_team.bat
 ```
 
 > **Lưu ý khi chạy Demo qua mạng hoặc máy có Proxy:** Nếu biến môi trường `HTTP_PROXY`/`HTTPS_PROXY` đang bật, hãy thêm `NO_PROXY=127.0.0.1,localhost` để lưu lượng kiểm tra cục bộ giữa 3 server không đi qua proxy.

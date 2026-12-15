@@ -115,7 +115,7 @@
 - **Lời thoại:**
   > **[Chỉ vào 2 ảnh bên trái]** Nhóm hiện thực hóa kiến trúc trên thành môi trường diễn tập gồm 3 tiến trình độc lập: bảng điều khiển **Red Team** giả lập 5 kịch bản bắn traffic TCP/HTTP thật (`4` luồng sạch và `28` luồng tấn công từ quét cổng, brute-force Telnet `:2323`, kết nối C&C tới DDoS); **Thiết bị SmartCam IoT** ở cổng `:8088` và **Trạm gác AI SOC** ở cổng `:5000`, kèm cầu nối đọc trực tiếp log mạng **Zeek thật**.
   >
-  > **[Chỉ Thẻ 02 bên phải]** Toàn bộ hệ thống demo đã được kiểm thử tự động (**25/25 PyTest** ở mốc benchmark báo cáo) với 6 lớp bảo vệ: kiểm tra `IP-Blacklist` trước khi xét gói để chống lách tường lửa, lọc mã độc XSS, xác thực API quản trị bằng token bí mật, chặn chuyển hướng nội bộ SSRF, giới hạn RAM 10.000 IP, và bảo đảm thiết bị luôn đóng an toàn khi mất kết nối bộ AI.
+  > **[Chỉ Thẻ 02 bên phải]** Toàn bộ hệ thống demo đã được kiểm thử tự động (**36/36 PyTest** gồm 29 bài kiểm thử toàn diện và 7 bài kiểm thử tách độc lập Blue/Red) với 6 lớp bảo vệ: kiểm tra `IP-Blacklist` trước khi xét gói để chống lách tường lửa, lọc mã độc XSS, xác thực API quản trị bằng token bí mật, chặn chuyển hướng nội bộ SSRF, giới hạn RAM 10.000 IP, và bảo đảm thiết bị luôn đóng an toàn khi mất kết nối bộ AI.
 
 ### Slide 12 — Giao Diện SOC Dashboard & Độ Trễ Thực Tế (`~30s`)
 - **Mục tiêu:** Chứng minh hệ thống hoạt động mượt mà với độ trễ đạt chuẩn thời gian thực trên ảnh chạy thật.

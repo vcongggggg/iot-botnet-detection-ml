@@ -30,39 +30,48 @@ Hệ thống được thiết kế theo mô hình **Simulation Testbed** linh ho
 | :--- | :--- | :--- | :--- |
 | **Bên 1: Trạm Kẻ tấn công (Red Team Attacker Console)** | `live_demo/attacker_botnet_console.py` | Web UI: `9090` | Giao diện điều khiển chiến dịch Botnet (`http://127.0.0.1:9090`) cho phép phát động 5 kịch bản (Benign SmartHome, Mirai Port Scan, Telnet Brute-Force, Torii C&C, Hajime DDoS Flood) hoặc chạy tự động bằng lệnh `--auto-demo`. |
 | **Bên 2: Trạm Phòng vệ AI NIDS/IPS (Admin SOC Guardian)** | `live_demo/ai_nids_guardian_server.py` | SOC Dashboard: `5000` | Đóng vai trò Inline Gateway & Admin SOC (`http://127.0.0.1:5000`). Nạp cả Binary (`iot_nids_bundle.joblib`) và Multiclass 6 lớp (`iot_nids_multiclass_bundle.joblib`), suy luận qua C++ Booster (Guardian AI EMA `0.56–0.63 ms`), hỗ trợ **IPS Auto-Block**, **Hybrid-L2** (giám sát C&C port `4444/6667/8443` + Sliding Window `>= 5` port/60s) và xác thực quản trị qua header `X-SOC-Token`. |
-| **Bên 3: Thiết bị IoT Nạn nhân (Victim IoT Device)** | `live_demo/victim_iot_server.py` | Web Portal: `8088`<br>Telnet Daemon: `2323` | Giả lập Camera thông minh `DUT-SmartCam-Pro-X1` có giao diện xem cảm biến (`http://127.0.0.1:8088`, ảnh chụp `figures_slide/victim_portal.png`), mở cổng Telnet `2323`, định kỳ gửi lưu lượng sạch (Benign Telemetry) qua Gateway và thực thi cơ chế **Fail-Closed** (trả HTTP 403/503 khi Gateway quyết định `BLOCK`). |
+| **Bên 3: Cảm biến & Thiết bị IoT Nạn nhân (Inline Sensor / Victim)** | `blue_team/iot_network_sensor.py`<br>*(HTML: `live_demo/victim_iot_server.py`)* | Web Portal: `8088`<br>Telnet: `2323`<br>Decoy/UDP: `1230` | Giả lập Camera thông minh `DUT-SmartCam-Pro-X1` (`http://127.0.0.1:8088`, ảnh chụp `figures_slide/victim_portal.png`), đo luồng TCP/UDP thật trên socket, thực thi **Fail-Closed** (`403`/`503`) và ngắt `TCP RST` ngay khi IP bị khóa. |
 | **Cầu nối Zeek Log (`conn.log` Parser)** | `live_demo/live_pcap_bridge.py` | Đọc `conn.log` | Bộ parse `conn.log` theo dòng từ Zeek (`tail -f`, `--from-start` hoặc `--dry-run`) chuyển đổi trường số/phân loại và đẩy sang endpoint `/api/inspect_flow` của Guardian Server (chỉ cho phép localhost/IP literal). |
 
 ### Bảo mật Endpoint Quản trị (`X-SOC-Token`)
 - Mọi endpoint quản trị (`/api/admin/toggle_autoblock`, `/api/admin/toggle_l2`, `/api/admin/block_ip`, `/api/admin/unblock_ip`, `/api/admin/clear_logs`, `/api/admin/export_csv`) đều yêu cầu HTTP Header **`X-SOC-Token`** được đối chiếu an toàn bằng `hmac.compare_digest` (tuyệt đối **không** truyền token qua URL query parameter).
-- Khi khởi chạy `ai_nids_guardian_server.py`, biến môi trường `SOC_ADMIN_TOKEN` **bắt buộc** phải được thiết lập trước (nếu chạy bằng `start_demo_3_ben.bat`, script tự sinh token ngẫu nhiên trong phiên nếu chưa đặt) và không bao giờ in giá trị token đầy đủ ra console hoặc nhúng vào HTML. Quản trị viên nhập token vào ô `X-SOC-Token` trên Dashboard Web (`sessionStorage`).
+- Khi khởi chạy `ai_nids_guardian_server.py`, biến môi trường `SOC_ADMIN_TOKEN` **bắt buộc** phải được thiết lập trước (khi chạy `blue_team\start_blue_team.bat`, nhấn `Enter` sẽ tự sinh token lưu vào `%TEMP%\iot_nids_soc_token.txt`) và không bao giờ in giá trị token đầy đủ ra console hoặc nhúng vào HTML. Quản trị viên nhập token vào ô `X-SOC-Token` trên Dashboard Web (`sessionStorage`).
+- Với Red Team Black-Box (`red_team/blackbox_attacker.py` trên cổng `9091`), endpoint `/api/launch` yêu cầu biến môi trường `RED_CONSOLE_TOKEN` và header `X-Red-Console-Token` (tách biệt hoàn toàn khỏi `SOC_ADMIN_TOKEN`).
 
 ---
 
 ## PHẦN 3: HƯỚNG DẪN KHỞI CHẠY NHANH TRƯỚC KHI LÊN BỤC BẢO VỆ
 
-### Cách 1: Chạy toàn bộ 3 bên trên 1 Laptop (Khuyên dùng khi thuyết trình nhanh, ổn định 100%)
-1. Nhấp đúp trực tiếp vào file:
-   ```bat
-   c:\Study\HocKy6\IoT_NIDS_Pipeline\start_demo_3_ben.bat
+### Cách 1: Chạy toàn bộ Blue Team & Red Team trên 1 Laptop (Khuyên dùng khi thuyết trình nhanh, ổn định 100%)
+1. Mở **PowerShell #1** (Blue Team):
+   ```powershell
+   cd c:\Study\HocKy6\IoT_NIDS_Pipeline
+   $env:SOC_ADMIN_TOKEN = "nhom4-soc-2026"
+   .\blue_team\start_blue_team.bat
    ```
-2. Script sẽ tự động bật 3 cửa sổ dịch vụ và mở sẵn 3 tab trình duyệt:
-   - **Tab 1 (Admin SOC — Cổng 5000):** `http://127.0.0.1:5000`
-   - **Tab 2 (Giao diện Người dùng Thiết bị IoT — Cổng 8088):** `http://127.0.0.1:8088`
-   - **Tab 3 (Bảng điều khiển Kẻ tấn công Red Team — Cổng 9090):** `http://127.0.0.1:9090`
+2. Mở **PowerShell #2** (Red Team Black-Box — nhấn `Enter` để dùng mục tiêu mặc định `127.0.0.1`):
+   ```powershell
+   cd c:\Study\HocKy6\IoT_NIDS_Pipeline
+   $env:RED_CONSOLE_TOKEN = "red-token-2026"
+   .\red_team\start_red_team.bat
+   ```
+3. Trình duyệt sẽ mở 3 tab tương ứng:
+   - **Tab 1 (Admin SOC — Cổng 5000):** `http://127.0.0.1:5000` (nhập `nhom4-soc-2026` vào ô `X-SOC-Token`)
+   - **Tab 2 (Thiết bị IoT Nạn nhân — Cổng 8088):** `http://127.0.0.1:8088`
+   - **Tab 3 (Red Team Black-Box Console — Cổng 9091):** `http://127.0.0.1:9091` (nhập `red-token-2026` vào ô `Console Token`)
 
-### Cách 2: Chạy phân tán trên 2 Laptop của 2 thành viên Nhóm 4 (Qua Wi-Fi/LAN)
-Giả sử **Laptop 1 (Nguyễn Công Minh - Blue Team & IoT)** có địa chỉ IP Wi-Fi là `192.168.1.10` và **Laptop 2 (Ngô Văn Công - Red Team Attacker)** có địa chỉ IP Wi-Fi là `192.168.1.25`:
+### Cách 2: Chạy chế độ Canonical 3 Bên trên 2 Laptop qua Wi-Fi/LAN (Đo chuẩn số liệu `21/28 -> 28/28`)
+Giả sử **Laptop 1 (Blue Team & IoT)** có địa chỉ IP Wi-Fi là `192.168.1.10` và **Laptop 2 (Red Team Attacker)** có địa chỉ IP Wi-Fi là `192.168.1.25`:
 
-- **Trên Laptop 1 (Khởi chạy Trạm Gác AI NIDS + Thiết bị IoT Nạn nhân):**
+- **Trên Laptop 1 (Khởi chạy Trạm Gác AI NIDS + Cảm biến IoT Nạn nhân):**
   Mở 2 cửa sổ PowerShell tại thư mục `c:\Study\HocKy6\IoT_NIDS_Pipeline`:
   ```powershell
-  # Cửa sổ 1: Thiết lập token quản trị và khởi chạy AI NIDS Guardian lắng nghe trên LAN
+  # Cửa sổ 1: Thiết lập token quản trị và khởi chạy AI NIDS Guardian lắng nghe trên LAN (cần cờ --allow-lan)
   $env:SOC_ADMIN_TOKEN = "nhom4-soc-2026"
-  python live_demo/ai_nids_guardian_server.py --host 0.0.0.0 --port 5000
+  python live_demo/ai_nids_guardian_server.py --host 0.0.0.0 --allow-lan --port 5000
 
-  # Cửa sổ 2: Khởi chạy Thiết bị IoT Nạn nhân
-  python live_demo/victim_iot_server.py --host 0.0.0.0 --http-port 8088 --telnet-port 2323 --guardian-url http://127.0.0.1:5000
+  # Cửa sổ 2: Khởi chạy Cảm biến & Thiết bị IoT Nạn nhân
+  python blue_team/iot_network_sensor.py --host 0.0.0.0 --http-port 8088 --telnet-port 2323 --guardian-url http://127.0.0.1:5000
   ```
 
 - **Trên Laptop 2 (Khởi chạy Bảng điều khiển Kẻ tấn công Red Team):**
@@ -84,11 +93,12 @@ Khắc phục giới hạn Gray-Box của `live_demo/` khi giảng viên yêu c�
 
 2. **Trên Máy 2 (Red Team — 100% Standalone Strict Black-Box):**
    - Chỉ cần copy duy nhất thư mục `red_team/` sang Máy 2 (chạy thuần Python 3 chuẩn, không phụ thuộc `joblib` hay bất kỳ file nào của Blue Team).
-   - Nhấp đúp `red_team\start_red_team.bat` (nhập IP LAN của Máy 1), hoặc chạy:
+   - Thiết lập `$env:RED_CONSOLE_TOKEN = "red-token-2026"` rồi chạy `red_team\start_red_team.bat` (nhập IP LAN của Máy 1), hoặc chạy:
      ```powershell
-     python red_team/blackbox_attacker.py --host 127.0.0.1 --port 9090 --target-ip 192.168.1.10
+     $env:RED_CONSOLE_TOKEN = "red-token-2026"
+     python red_team/blackbox_attacker.py --host 127.0.0.1 --port 9091 --target-ip 192.168.1.10
      ```
-   - Mở `http://127.0.0.1:9090` trên Máy 2 để kiểm chứng cô lập cổng `:5000` (`Probe Internal Port :5000` -> `ISOLATED`), gửi lưu lượng Benign (`200 OK`), phát động tấn công Telnet Brute-Force / Port Scan / C&C / TCP Flood và quan sát trực tiếp phản ứng chặn HTTP `403` & TCP `RST` hoàn toàn theo góc nhìn Black-Box.
+   - Mở `http://127.0.0.1:9091` trên Máy 2 (nhập `red-token-2026` vào ô `Console Token`) để kiểm chứng cô lập cổng `:5000` (`Probe Internal Port :5000` -> `ISOLATED`), gửi lưu lượng Benign (`200 OK`), phát động tấn công Telnet Brute-Force / Port Scan / C&C / TCP Flood và quan sát trực tiếp phản ứng chặn HTTP `403` & TCP `RST` hoàn toàn theo góc nhìn Black-Box.
 
 ### LƯU Ý VỀ TÍNH CHẤT DEMO (SIMULATION TESTBED vs. ZEEK LIVE BRIDGE)
 - Hệ thống demo được xây dựng theo mô hình **Simulation Testbed**: Module Attacker (`attacker_botnet_console.py`) mô phỏng luồng metadata chuẩn của các kịch bản Botnet Kill-Chain dưới dạng JSON và gửi qua REST API `/api/inspect_flow` của Trạm gác AI NIDS (Guardian AI EMA `0.56–0.63 ms`; độ trễ HTTP End-to-End `/api/inspect_flow` trung bình `9.72 ms`, `P95 = 26.67 ms`).

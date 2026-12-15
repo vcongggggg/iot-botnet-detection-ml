@@ -62,21 +62,25 @@ Hệ thống chạy linh hoạt trên 1 Laptop hoặc phân tán qua Wi-Fi/LAN:
 
 ## 3. LỆNH KIỂM CHỨNG TRỰC TIẾP HỆ THỐNG DEMO 3 BÊN
 
-```bash
-# Cách 1: Bật toàn bộ 3 bên trong 1 click trên Windows:
-start_demo_3_ben.bat
+```powershell
+# Cách 1: Chạy Blue Team (:5000/:8088/:2323) & Red Team Black-Box (:9091) trên Windows:
+$env:SOC_ADMIN_TOKEN = "nhom4-soc-2026"; .\blue_team\start_blue_team.bat
+$env:RED_CONSOLE_TOKEN = "red-token-2026"; .\red_team\start_red_team.bat
 
-# Cách 2: Chạy kiểm thử từng service:
-# Terminal 1 - AI NIDS Guardian:
-python live_demo/ai_nids_guardian_server.py --port 5000
+# Cách 2: Chạy kiểm thử từng service thủ công:
+# Terminal 1 - AI NIDS Guardian (bắt buộc SOC_ADMIN_TOKEN):
+$env:SOC_ADMIN_TOKEN = "nhom4-soc-2026"
+python blue_team/guardian_soc.py --host 127.0.0.1 --port 5000
 
-# Terminal 2 - Victim IoT Server:
-python live_demo/victim_iot_server.py --http-port 8088 --telnet-port 2323
+# Terminal 2 - Inline IoT Network Sensor & Victim Portal:
+python blue_team/iot_network_sensor.py --host 0.0.0.0 --http-port 8088 --telnet-port 2323 --guardian-url http://127.0.0.1:5000
 
-# Terminal 3 - Red Team Attacker CLI Auto-Demo:
+# Terminal 3 - Red Team Attacker Canonical Auto-Demo (:9090) hoặc Black-Box CLI:
 python live_demo/attacker_botnet_console.py --auto-demo
+python red_team/blackbox_attacker.py --target-ip 127.0.0.1 --auto-campaign
 
-# Kiểm tra Zeek Log Bridge & Tái lập Dataset:
+# Chạy toàn bộ 36/36 PyTest & kiểm tra Zeek Bridge / Dataset:
+python -m pytest tests/test_nids_full_suite.py tests/test_blue_red_separation.py -v
 python live_demo/live_pcap_bridge.py --dry-run
 python scripts/build_combined_dataset.py --dry-run
 ```

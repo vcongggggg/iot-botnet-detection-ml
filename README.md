@@ -88,23 +88,29 @@ Số liệu chuẩn từ `benchmark_results.csv` và `roc_auc_results.csv` (hu�
 ```bash
 python test_quick_audit.py
 ```
-Lệnh này kiểm tra toàn bộ artifact, metadata nguồn gốc huấn luyện (`scaler.mean_.shape == (9,)`), single-flow latency (`< 0.5 ms` trên C++ Booster), và kiểm thử mù trên `sample_test_data/sample_test_flows_5000.csv`. Có thể chạy thêm `pytest tests/test_nids_full_suite.py` để kiểm tra bảo mật HTTP `X-SOC-Token`, chống XSS và kiến trúc demo.
+Lệnh này kiểm tra toàn bộ artifact, metadata nguồn gốc huấn luyện (`scaler.mean_.shape == (9,)`), single-flow latency (`< 0.5 ms` trên C++ Booster), và kiểm thử mù trên `sample_test_data/sample_test_flows_5000.csv`. Chạy đầy đủ bộ kiểm thử tự động **36/36 PyTest** (`29` full-suite + `7` tách Blue/Red) bằng: `python -m pytest tests/test_nids_full_suite.py tests/test_blue_red_separation.py -v`.
 
-### 4.2. Khởi chạy Hệ thống Demo 3 Bên (1-Click trên Windows):
-Nhấp đúp chuột vào file:
-```bat
-start_demo_3_ben.bat
+### 4.2. Khởi chạy Hệ thống Demo Blue Team & Red Team (1 Máy hoặc 2 Máy Windows):
+Mở 2 cửa sổ PowerShell tại thư mục gốc dự án:
+```powershell
+# Cửa sổ 1 — Blue Team (Admin SOC :5000 Loopback + Inline IoT Sensor :8088 / Telnet :2323):
+$env:SOC_ADMIN_TOKEN = "nhom4-soc-2026"
+.\blue_team\start_blue_team.bat
+
+# Cửa sổ 2 — Red Team Black-Box Console (:9091, bảo vệ /api/launch bằng RED_CONSOLE_TOKEN):
+$env:RED_CONSOLE_TOKEN = "red-token-2026"
+.\red_team\start_red_team.bat
 ```
-Hệ thống tự động bật 3 dịch vụ và mở 3 tab trình duyệt:
-1. **Bên 1: Red Team Attacker Console (`:9090`):** `http://127.0.0.1:9090`
-2. **Bên 2: Admin SOC Dashboard (`:5000`):** `http://127.0.0.1:5000`
-3. **Bên 3: Victim IoT Device (`:8088` & Telnet `:2323`):** `http://127.0.0.1:8088`
+Hệ thống tự động bật các dịch vụ và mở 3 tab trình duyệt:
+1. **Admin SOC Dashboard (`:5000`, loopback-only):** `http://127.0.0.1:5000`
+2. **Inline IoT Sensor & Victim Portal (`:8088` & Telnet `:2323`):** `http://127.0.0.1:8088`
+3. **Red Team Black-Box Console (`:9091`):** `http://127.0.0.1:9091` *(console canonical đo số liệu `21/28 -> 28/28` là `live_demo/attacker_botnet_console.py` trên cổng `:9090`)*
 
 Xem chi tiết kịch bản 4 bước bảo vệ, cách chạy 2 laptop qua LAN/Wi-Fi, và **chế độ tách 2 module độc lập Strict Black-Box (`blue_team/` vs `red_team/`)** tại: [HUONG_DAN_DEMO_VA_BAO_VE.md](HUONG_DAN_DEMO_VA_BAO_VE.md).
 
 ### 4.3. Chế độ Tách 2 Module Độc Lập (2 Máy Strict Black-Box):
 - **Máy 1 (`blue_team/`):** `blue_team/start_blue_team.bat` chạy Guardian SOC cô lập trên `127.0.0.1:5000` và Inline TCP/UDP Sensor trên `0.0.0.0` (HTTP `:8088`, Telnet `:2323`, cảm biến `:2222/:5555/:7547/:8080/:37215/:4444/:6667/:8443` & UDP `:1230`).
-- **Máy 2 (`red_team/`):** Copy độc lập thư mục `red_team/` (100% Python stdlib, zero dependency) và chạy `red_team/start_red_team.bat` để tấn công TCP/HTTP thật kiểu Black-Box vào IP Máy 1.
+- **Máy 2 (`red_team/`):** Copy độc lập thư mục `red_team/` (100% Python stdlib, zero dependency), thiết lập `$env:RED_CONSOLE_TOKEN` và chạy `red_team/start_red_team.bat` (cổng `:9091`) để tấn công TCP/HTTP thật kiểu Black-Box vào IP Máy 1.
 
 ---
 
@@ -130,7 +136,7 @@ Xem chi tiết kịch bản 4 bước bảo vệ, cách chạy 2 laptop qua LAN/
 ├── demo_results_summary.json                    # Số liệu đo đạc Live Demo 3 bên (ML-Only vs Hybrid-L2 & E2E latency)
 ├── iot_nids_bundle.joblib                       # Model LightGBM Binary đóng gói kèm Encoders/Scaler(9,)
 ├── iot_nids_multiclass_bundle.joblib            # Model LightGBM Multiclass 6 lớp hành vi
-├── start_demo_3_ben.bat                         # Script 1-Click khởi chạy toàn bộ 3 phân hệ
+├── KICH_BAN_THUYET_TRINH_IOT_NIDS.md            # Kịch bản thuyết trình từng slide (Slide 1 -> 14) & Q&A
 ├── scripts/                                     # Các script tái lập dữ liệu, đánh giá nâng cao & vẽ biểu đồ 300 DPI
 │   ├── build_combined_dataset.py                # Tái lập IoT23_Diverse_Combined_1GB.csv từ 11 file .labeled gốc
 │   ├── split_iot23.py                           # Phân chia Temporal / Stratified 80/20 từ dữ liệu gốc
@@ -148,7 +154,7 @@ Xem chi tiết kịch bản 4 bước bảo vệ, cách chạy 2 laptop qua LAN/
 │   ├── generate_advanced_eda.py                 # Sinh 6 biểu đồ EDA nâng cao (fig17..fig22)
 │   ├── generate_slide_figures_task2.py          # Đồng bộ biểu đồ trình chiếu figures_slide/
 │   ├── run_demo_and_capture.py                  # Tự động chạy Live Demo 2 chế độ & chụp ảnh UI thật
-│   ├── build_full_docx_report.py                # Sinh báo cáo Word (--export-pdf để xuất PDF 50 trang qua Word COM)
+│   ├── build_full_docx_report.py                # Sinh báo cáo Word (--export-pdf để xuất PDF 55 trang qua Word COM)
 │   ├── build_full_pptx_slides.py                # Sinh Slide PowerPoint 14 trang (xuất PDF qua PowerPoint COM)
 │   └── verify_report_numbers.py                 # Kiểm tra tính nhất quán số liệu toàn dự án
 ├── docs/                                        # Tài liệu học phần: Đề cương & Bảng đăng ký
@@ -159,7 +165,7 @@ Xem chi tiết kịch bản 4 bước bảo vệ, cách chạy 2 laptop qua LAN/
     ├── ssrf_guard.py                            # Bộ kiểm tra SSRF dùng chung & chặn HTTP redirect
     ├── attacker_botnet_console.py               # Bên 1: Kẻ tấn công Red Team Console (:9090)
     ├── ai_nids_guardian_server.py               # Bên 2: Trạm gác AI NIDS / Admin SOC (:5000)
-    ├── victim_iot_server.py                     # Bên 3: Thiết bị IoT Nạn nhân (:8088 / :2323)
+    ├── victim_iot_server.py                     # Helper render_iot_portal_html() dùng chung cho blue_team/iot_network_sensor.py
     └── live_pcap_bridge.py                      # Cầu nối đọc Zeek conn.log thời gian thực
 ├── blue_team/                                   # Module Máy 1: Guardian Loopback + Real TCP/UDP Sensor
 │   ├── guardian_soc.py                          # Cô lập Admin SOC trên 127.0.0.1:5000
