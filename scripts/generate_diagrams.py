@@ -470,7 +470,7 @@ def generate_fig1_2_ml_pipeline(out_path: str) -> None:
     <div class="card-head" style="background:#e0f2fe; border-color:#bae6fd;">
       <span class="badge" style="background:#0284c7;">01</span>
       <div>
-        <div class="head-title" style="color:#075985;">Thu thập 23/23 Kịch bản (Kịch bản B)</div>
+        <div class="head-title" style="color:#075985;">Thu thập 23/23 Kịch bản (Streaming)</div>
         <div class="head-sub" style="color:#0369a1;">scripts/build_23scenarios_dataset.py</div>
       </div>
     </div>
@@ -572,7 +572,7 @@ def generate_fig1_2_ml_pipeline(out_path: str) -> None:
     <div class="card-body">
       <ul>
         <li><b>Khoa học:</b> TreeSHAP, Ablation (bỏ cả 2 cổng F1 chỉ giảm <b>-0,32%</b>), <b>5-LOSO OOD</b>.</li>
-        <li><b>Đối kiểm chéo:</b> Legacy 1,14M (<b>99,9925%</b> F1), 3 Honeypot sạch (<b>99,23%</b> TNR).</li>
+        <li><b>Đối kiểm chéo:</b> 3 Honeypot sạch (<b>99,23%</b> TNR) &amp; <b>0/50</b> lỗi cổng <span class="mono">:8088</span>.</li>
       </ul>
       <span class="kpi-chip" style="background:#dcfce7; color:#14532d;">Sẵn sàng nạp vào Guardian (:5000)</span>
     </div>

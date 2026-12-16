@@ -804,7 +804,7 @@ def build_presentation() -> None:
         title="4 phép kiểm chứng độ tin cậy", title_size=15.5,
     )
     add_bullets(s6, tx6b, ty6b + 0.06, tw6b, 1.98, [
-        ("Đo phân tách tổng thể", "Tính ROC/PR-AUC trên 635.736 luồng 23s & chéo 1,14M tập cũ."),
+        ("Đo phân tách tổng thể", "Tính ROC/PR-AUC trên toàn bộ 635.736 luồng Clean Test 23 kịch bản."),
         ("Giải thích & Thử bỏ cột", "Đo đóng góp từng cột (SHAP 10k mẫu) & học lại khi bỏ cột cổng."),
         ("Thử 5 mã độc chưa từng học", "Giấu từng họ khỏi Train (LOSO gồm Okiru), thử cùng ~26,6k gói sạch."),
     ], font_size=13.5, space_after=6)
@@ -848,7 +848,7 @@ def build_presentation() -> None:
     )
     add_bullets(s7, tx7r, ty7r + 0.04, tw7r, 2.52, [
         ("Phân tách cao nhất", "ROC-AUC 0,999998 & PR-AUC 1,000000 dẫn đầu tuyệt đối."),
-        ("Chính xác trên cả 2 bộ", "Đạt 99,991% (23s) & 99,986% (1,14M cũ); FPR chỉ 0,14%."),
+        ("Chính xác và ổn định", "Đạt Acc 99,991% (F1 99,9954%) và TNR 99,23% trên 3 Honeypot; FPR 0,14%."),
         ("Đủ nhanh chặn tức thì", "Trễ 0,18 ms/luồng C++ Booster (< 0,5 ms chuẩn IPS)."),
         ("0/50 hạt giống cổng 8088", "Triệt tiêu hoàn toàn báo động giả cổng dịch vụ nhờ col=0,7, L2=5."),
     ], font_size=13.5, space_after=4)
@@ -857,7 +857,7 @@ def build_presentation() -> None:
         "Bảng kết quả đối sánh trên 635.736 luồng kiểm thử sạch (23 kịch bản) cho thấy LightGBM vượt trội toàn diện so với "
         "XGBoost, Random Forest, Decision Tree và Logistic Regression: đạt Accuracy 99,9912%, F1-Score 99,9954%, "
         "ROC-AUC 0,999998 và PR-AUC tiệm cận 1,000000; FPR giảm còn 0,14% (chỉ 41 FP trên 29.620 luồng sạch, thấp gấp 3,5 lần XGBoost với 144 FP). "
-        "Độ trễ đơn luồng C++ Booster đạt 0,1819 ms/flow (P95 0,1874 ms), đồng thời kiểm định chéo trên tập cũ 1,14M vẫn giữ 99,9863% Accuracy."
+        "Độ trễ đơn luồng C++ Booster đạt 0,1819 ms/flow (P95 0,1874 ms), đồng thời kiểm định trên 3 bộ Honeypot sạch đạt TNR 99,23%."
     ))
 
     # =========================================================================
@@ -888,7 +888,7 @@ def build_presentation() -> None:
     set_notes(s8, (
         "Hai ma trận nhầm lẫn trên toàn bộ 635.736 luồng kiểm thử sạch của 23 kịch bản. Bên trái là mô hình Nhị phân: "
         "trong hơn 606 nghìn luồng tấn công chỉ bỏ sót 15 luồng (Recall 99,9975%), còn trong 29.620 luồng sạch chỉ báo nhầm 41 luồng (FPR 0,14%). "
-        "Bên phải là mô hình Đa lớp 7 hành vi (bổ sung lớp Okiru từ các kịch bản mới): Accuracy tổng thể đạt 99,98% và Macro F1 tăng lên 98,59%; "
+        "Bên phải là mô hình Đa lớp 7 hành vi (gồm lớp Okiru): Accuracy tổng thể đạt 99,98% và Macro F1 đạt 98,59%; "
         "Okiru và DDoS đạt F1 100,00%, còn Torii đạt 6/6 Recall (F1 92,31%) nhờ trọng số cân bằng lớp hiếm."
     ))
 
@@ -957,9 +957,8 @@ def build_presentation() -> None:
         add_bullets(s10, tx, ty + 0.02, tw, ch - 0.62, opts, font_size=13.5, space_after=4)
 
     set_notes(s10, (
-        "Ở phép thử 5-Scenario Leave-One-Scenario-Out trên 23 kịch bản, nhóm rút hoàn toàn từng họ (kể cả Okiru mới thêm) khỏi Train. "
-        "Nhờ học thêm nhiều mẫu tấn công đa dạng hơn cùng LightGBM điều chuẩn, LOSO_Mirai-Var tăng vọt lên F1 = 81,75% và LOSO_Hakai lên F1 = 35,37%; "
-        "Muhstik đạt F1 = 90,51% và Okiru đạt F1 = 66,48% (ROC 0,9983). Riêng dòng C&C ẩn danh Torii dù có ROC-AUC 0,9665 đến 0,9998 vẫn rơi về 0/30 tại ngưỡng 0,5 — "
+        "Ở phép thử 5-Scenario Leave-One-Scenario-Out trên 23 kịch bản, nhóm rút hoàn toàn từng họ (bao gồm Okiru) khỏi Train. "
+        "Nhờ học trên dữ liệu đa dạng 23 kịch bản cùng LightGBM điều chuẩn, LOSO_Muhstik đạt F1 = 90,51%, LOSO_Mirai-Var đạt F1 = 81,75%, LOSO_Okiru đạt F1 = 66,48% (ROC 0,9983) và LOSO_Hakai đạt F1 = 35,37%. Riêng dòng C&C ẩn danh Torii dù có ROC-AUC 0,9665 đến 0,9998 vẫn rơi về 0/30 tại ngưỡng 0,5 — "
         "chứng minh vẫn cần phòng tuyến Hybrid-L2 bọc lót."
     ))
 
@@ -1097,7 +1096,7 @@ def build_presentation() -> None:
 
     set_notes(s13, (
         "Biểu đồ chứng minh định lượng cho kiến trúc phòng thủ hai tầng sau khi reset sạch IP-Blacklist trước mỗi vòng. "
-        "Nhờ LightGBM điều chuẩn mới, ML trực tiếp nâng từ 21/28 lên 23/28 (82,1%, Mirai Scan 6/8) với 0/4 Benign FP. "
+        "Nhờ LightGBM điều chuẩn, ML trực tiếp tự bắt 23/28 luồng (82,1%, Mirai Scan 6/8, BruteForce 6/6, Hajime 10/10, Torii 1/4) với 0/4 Benign FP. "
         "Khi bật IP-Blacklist ở chế độ ML-Only, hệ thống đạt 27/28 (96,4%), chỉ lọt gói Torii C&C đầu tiên. "
         "Khi kích hoạt Hybrid-L2, tầng L2 bắt nốt gói Torii đầu tiên đó, đạt 28/28 (100%) với 0/4 báo động giả."
     ))
@@ -1156,7 +1155,7 @@ def build_presentation() -> None:
     )
 
     set_notes(s14, (
-        "Tóm lại, đồ án đã nâng cấp thành công lên trọn bộ 23 kịch bản Stratosphere IoT-23 (3,18 triệu luồng sạch sau Data Hygiene "
+        "Tóm lại, đồ án đã khai thác thành công trọn bộ 23 kịch bản Stratosphere IoT-23 (3,18 triệu luồng sạch sau Data Hygiene "
         "từ 325 triệu luồng thô), lựa chọn LightGBM điều chuẩn đạt Accuracy 99,99%, F1 99,9954%, ROC-AUC 0,999998 và độ trễ 0,1819 ms; "
         "đồng thời kiểm chứng đa lớp 7 họ (gồm Okiru) và hệ thống Live Demo 3 bên đạt 28/28 (100%, 0/4 Benign FP). "
         "Nhóm xin cảm ơn thầy cô và sẵn sàng demo trực tiếp cũng như giải đáp câu hỏi phản biện."

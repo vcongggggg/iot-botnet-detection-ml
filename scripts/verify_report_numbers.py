@@ -565,8 +565,14 @@ def verify_docx(base_dir: str) -> List[str]:
         "1.598",
         "Zero-out",
         "LabelEncoder",
+        "Legacy",
+        "tập cũ",
+        "11 kịch bản",
+        "21/28",
+        "V1",
+        "V2",
     ]
-    for hit in _find_banned_tokens(full_text, banned_docx):
+    for hit in _find_banned_tokens(full_text, banned_docx, [("bản cũ", r"\bbản cũ\b")]):
         errors.append(f"[Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx] {hit}")
 
     return errors
@@ -636,8 +642,14 @@ def verify_pptx(base_dir: str) -> List[str]:
         "90,87%",
         "0,08%",
         "20,30",
+        "Legacy",
+        "tập cũ",
+        "11 kịch bản",
+        "21/28",
+        "V1",
+        "V2",
     ]
-    regex_banned_pptx = [("756", r"(?<!\d)756(?!\d)")]
+    regex_banned_pptx = [("756", r"(?<!\d)756(?!\d)"), ("bản cũ", r"\bbản cũ\b")]
     for hit in _find_banned_tokens(pptx_text, banned_pptx, regex_banned_pptx):
         errors.append(f"[Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx] {hit}")
 
