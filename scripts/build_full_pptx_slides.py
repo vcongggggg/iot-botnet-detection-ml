@@ -504,7 +504,7 @@ def build_presentation() -> None:
         s1, 0.70, 1.32, 9.35, 2.50,
         [
             ("Phát Hiện và Phân Loại Hành Vi Mã Độc Botnet Trên Thiết Bị IoT Sử Dụng Machine Learning", {"font": FONT_HEAD, "size": 31.0, "bold": True, "color": WHITE, "space_after": 12, "line_spacing": 1.15}),
-            ("Bộ Dữ Liệu Stratosphere IoT-23 (5.696.295 Luồng Zeek) — Phòng Thủ Lai 2 Tầng & Diễn Tập 3 Bên", {"font": FONT_BODY, "size": 15.0, "italic": True, "color": ICE_BLUE, "space_after": 0}),
+            ("Stratosphere IoT-23 (Đủ 23 Kịch Bản: 3,18M Luồng Sạch Từ 325M Gốc) — Hybrid-L2 & 7 Hành Vi", {"font": FONT_BODY, "size": 14.5, "italic": True, "color": ICE_BLUE, "space_after": 0}),
         ],
         anchor=MSO_ANCHOR.TOP, margin=(0.0, 0.0, 0.0, 0.0),
     )
@@ -536,7 +536,7 @@ def build_presentation() -> None:
         s1, 0.70, 6.56, 11.93, 0.82,
         [
             ("Đà Nẵng, Tháng 12/2026   |   Báo Cáo Đồ Án Cuối Kỳ — Kiểm Thử Xâm Nhập", {"font": FONT_HEAD, "size": 16.0, "bold": True, "color": WHITE, "align": PP_ALIGN.CENTER, "space_after": 2}),
-            ("Phát Hiện Nhị Phân & 6 Nhóm Hành Vi  •  Tầng Chặn Bổ Trợ Hybrid-L2  •  Diễn Tập Tấn Công & Phòng Thủ Trực Tiếp", {"font": FONT_BODY, "size": 14.0, "color": ICE_BLUE, "align": PP_ALIGN.CENTER, "space_after": 0}),
+            ("Phát Hiện Nhị Phân & 7 Nhóm Hành Vi (gồm Okiru)  •  Tầng Chặn Bổ Trợ Hybrid-L2  •  Diễn Tập 3 Bên", {"font": FONT_BODY, "size": 14.0, "color": ICE_BLUE, "align": PP_ALIGN.CENTER, "space_after": 0}),
         ],
         anchor=MSO_ANCHOR.MIDDLE,
     )
@@ -544,9 +544,9 @@ def build_presentation() -> None:
     set_notes(s1, (
         "Kính chào ThS. Nguyễn Thế Xuân Ly cùng các bạn. Hôm nay Nhóm 4 gồm Nguyễn Công Minh và Ngô Văn Công "
         "xin trình bày đồ án cuối kỳ học phần Kiểm thử Xâm nhập với đề tài Phát hiện và Phân loại Hành vi Mã độc Botnet IoT "
-        "sử dụng Machine Learning trên bộ dữ liệu chuẩn Stratosphere IoT-23 quy mô gần 5,7 triệu luồng mạng Zeek. "
-        "Bài trình bày đi qua bốn phần chính: bối cảnh bài toán và quy trình chuẩn hóa chống rò rỉ dữ liệu, "
-        "kiến trúc phát hiện lai 2 tầng, kết quả thực nghiệm cùng phân tích điểm mù zero-day ngoài miền, và hệ thống Live Demo 3 bên."
+        "sử dụng Machine Learning trên toàn bộ 23 kịch bản Stratosphere IoT-23 (lấy mẫu luồng chuẩn hóa 3,18 triệu luồng sạch từ hơn 325 triệu luồng thô). "
+        "Bài trình bày đi qua bốn phần chính: bối cảnh bài toán và quy trình làm sạch chống rò rỉ dữ liệu, "
+        "kiến trúc phát hiện lai 2 tầng, kết quả thực nghiệm đa mô hình cùng 5 phép thử zero-day ngoài miền, và hệ thống Live Demo 3 bên."
     ))
 
     # =========================================================================
@@ -558,7 +558,7 @@ def build_presentation() -> None:
     cards_s2 = [
         (0.55, 1.26, "01", TEAL, TINT_BLUE, BORDER_BLUE, "Thiết bị IoT dễ bị biến thành Botnet", [
             ("Lỗ hổng phổ biến", "Camera IP, router gia đình hay giữ mật khẩu điều khiển từ xa (Telnet) mặc định."),
-            ("Cách tấn công đa dạng", "Mirai, Hajime quét cổng hàng loạt; Torii liên lạc bí mật về máy chủ điều khiển (C&C)."),
+            ("Cách tấn công đa dạng", "Mirai, Hajime, Okiru quét cổng ồ ạt; Torii liên lạc bí mật về máy chủ điều khiển (C&C)."),
         ]),
         (6.81, 1.26, "02", TEXT_RED, TINT_RED, BORDER_RED, "Hạn chế của tường lửa mẫu chữ ký cũ", [
             ("Bỏ sót biến thể mới", "Luật tĩnh viết sẵn (như Snort/Suricata) chỉ bắt mẫu cũ, đổi cổng là bị lọt."),
@@ -569,8 +569,8 @@ def build_presentation() -> None:
             ("Ít báo động giả", "Không chặn nhầm gói tin bình thường như đồng bộ giờ (NTP) hay cảm biến (MQTT)."),
         ]),
         (6.81, 4.14, "04", TEXT_TEAL, TINT_TEAL, BORDER_TEAL, "Mục tiêu 3 phần của đồ án", [
-            ("AI dùng 12 đặc trưng", "Bỏ địa chỉ IP phòng lab; vừa lọc sạch/độc vừa phân biệt 6 nhóm hành vi."),
-            ("Kiểm chứng & Diễn tập", "Giải thích quyết định AI, thử mã độc chưa từng học và demo 3 bên thực tế."),
+            ("AI dùng 12 đặc trưng", "Bỏ địa chỉ IP phòng lab; vừa lọc sạch/độc vừa phân biệt 7 nhóm hành vi."),
+            ("Kiểm chứng & Diễn tập", "Giải thích quyết định AI, thử 5 họ chưa từng học và demo 3 bên thực tế."),
         ]),
     ]
     for cx, cy, badge, bcol, cfill, cborder, ctitle, items in cards_s2:
@@ -650,30 +650,29 @@ def build_presentation() -> None:
 
     add_kpi_card(
         s3, 0.55, 4.78, 2.85, 2.04,
-        value="5.696.295", label="Tổng luồng mạng IoT-23", sub="Gộp 9 tệp mã độc + 2 tệp sạch",
+        value="3.178.692", label="Luồng sạch từ 23 kịch bản", sub="3,45M thô -> lọc 274.073 nhiễu",
         fill=TINT_BLUE, border=BORDER_BLUE, val_color=NAVY, val_size=26.0,
     )
     add_kpi_card(
         s3, 3.60, 4.78, 2.85, 2.04,
-        value="80 / 20", label="Chia tập chống rò rỉ", sub="4.557.036 Train / 1.139.259 Test",
+        value="80 / 20", label="Chia tập chống rò rỉ", sub="2.542.956 Train / 635.736 Test",
         fill=TINT_TEAL, border=BORDER_TEAL, val_color=TEAL_DARK, val_size=26.0,
     )
     tx3r, ty3r, tw3r = add_card_shell(
         s3, 6.65, 4.78, 6.13, 2.04, fill=WHITE, border=BORDER_SLATE,
         badge_text="02", badge_color=TEAL,
-        title="Vì sao gộp chung 11 kịch bản trước khi chia", title_size=15.5,
+        title="Lấy mẫu Kịch bản B & Data Hygiene", title_size=15.5,
     )
     add_bullets(s3, tx3r, ty3r + 0.04, tw3r, 1.32, [
-        ("Đủ cả sạch và độc", "Tránh việc tách theo từng tệp khiến tập Train thiếu luồng sạch."),
-        ("Lệch lớp 91,26% : 8,74%", "Lưu lượng tấn công áp đảo; cần xử lý cân bằng cho lớp hiếm."),
-    ], font_size=14.0, space_after=6)
+        ("Streaming 250k/kịch bản", "Phủ đủ 20 mã độc + 3 honeypot sạch từ 325M dòng thô 8,94 GB."),
+        ("Lệch 20,5:1 & Data Hygiene", "Lọc 274k nhãn nhiễu Capture-35/43; tối ưu ngưỡng tự nhiên 95,3%:4,7%."),
+    ], font_size=13.5, space_after=6)
 
     set_notes(s3, (
-        "Slide này minh họa 4 dòng log Zeek thực tế trích từ tập IoT-23. Khi quan sát trực tiếp hai dòng Malicious "
-        "và hai dòng Benign, ta thấy địa chỉ IP nguồn 192.168.100.103 hay cột service đều là dấu gạch ngang. Nếu giữ "
-        "cột định danh IP phòng lab hay timestamp và uid, mô hình sẽ học vẹt địa chỉ máy thay vì hành vi kết nối. "
-        "Vì vậy nhóm hợp nhất 11 kịch bản gồm 9 họ mã độc và 2 honeypot sạch thành 5.696.295 luồng, chia phân tầng "
-        "80/20 thành 4.557.036 dòng huấn luyện và 1.139.259 dòng kiểm thử độc lập, đồng thời chỉ giữ đúng 12 đặc trưng hành vi."
+        "Slide này minh họa 4 dòng log Zeek thực tế trích từ tập IoT-23. Nếu giữ cột định danh IP phòng lab hay timestamp và uid, "
+        "mô hình sẽ học vẹt địa chỉ máy thay vì hành vi kết nối. Vì vậy nhóm dùng chiến lược lấy mẫu giới hạn 250 nghìn luồng mỗi kịch bản "
+        "trên đủ 23 tệp gốc (gần 325 triệu luồng thô), kết hợp bước Data Hygiene lọc bỏ 274.073 luồng nhiễu chéo nhãn ở Capture-35-1 và Capture-43-1, "
+        "rồi chia phân tầng 80/20 thành 2.542.956 dòng Train và 635.736 dòng Clean Test độc lập (tỷ lệ lệch lớp 95,34% Malicious : 4,66% Benign, xấp xỉ 20,5:1)."
     ))
 
     # =========================================================================
@@ -689,7 +688,7 @@ def build_presentation() -> None:
     add_fitted_picture(s4, "fig18_port_connstate_heatmap.png", tx4, ty4 + 0.04, tw4, 4.42)
     add_textbox(
         s4, tx4, 6.34, tw4, 0.38,
-        [("Ghi chú: 90,87% lưu lượng Benign mang trạng thái S0 (chủ yếu UDP cổng 53/123).", {"font": FONT_BODY, "size": 12.0, "bold": True, "color": TEXT_MUTED, "space_after": 0})],
+        [("Ghi chú: 84,21% lưu lượng Benign trên Test mang trạng thái S0 (chủ yếu UDP cổng 53/123).", {"font": FONT_BODY, "size": 12.0, "bold": True, "color": TEXT_MUTED, "space_after": 0})],
         anchor=MSO_ANCHOR.MIDDLE, margin=(0.0, 0.0, 0.0, 0.0),
     )
 
@@ -699,7 +698,7 @@ def build_presentation() -> None:
             ("3 cột chữ (giao thức, cờ)", "Gom các giá trị trống về chung một nhãn 'UNKNOWN'."),
         ]),
         (3.16, "02", TEAL, TINT_TEAL, BORDER_TEAL, "Đổi chữ sang số — không lộ tập Kiểm thử", [
-            ("Học từ điển chỉ trên Train", "OrdinalEncoder lập bảng (3 giao thức, 13 trạng thái, 230 chuỗi cờ)."),
+            ("Học từ điển chỉ trên Train", "OrdinalEncoder lập bảng (3 giao thức, 13 trạng thái, 185 chuỗi cờ)."),
             ("An toàn khi gặp giá trị lạ", "Chuỗi mới chưa từng thấy lúc học tự gán mã -1 thay vì lỗi."),
         ]),
         (5.08, "03", TEXT_GREEN, TINT_SLATE, BORDER_SLATE, "Chuẩn hóa thang đo & Dùng chung 1 quy trình", [
@@ -715,13 +714,11 @@ def build_presentation() -> None:
         add_bullets(s4, tx, ty + 0.02, tw, 1.12, spts, font_size=14.0, space_after=4)
 
     set_notes(s4, (
-        "Biểu đồ heatmap bên trái chỉ ra lý do không thể dùng luật tĩnh đơn giản: tới 90,87 phần trăm lưu lượng "
-        "sạch cũng mang trạng thái S0 (chủ yếu qua cổng DNS 53 và đồng bộ giờ 123 bằng UDP). Vì vậy cần mô hình AI học "
-        "đồng thời nhiều đặc trưng. Ở cột bên phải là quy trình xử lý 12 cột để AI học đúng và không gian lận dữ liệu: "
-        "bước 1 chuyển dấu gạch ngang ở 9 cột số về 0 và giá trị thiếu ở 3 cột chữ về UNKNOWN; bước 2 dùng OrdinalEncoder "
-        "đổi chữ sang số nhưng chỉ học bảng từ điển trên tập Train, gặp nhãn mới sẽ trả về -1 để không bị treo khi chạy thật; "
-        "bước 3 chuẩn hóa thang đo 9 cột số cho mô hình tuyến tính Logistic Regression, còn các mô hình cây giữ nguyên giá trị "
-        "cổng và byte gốc qua cùng một hàm chuẩn hóa dùng chung từ lúc huấn luyện tới lúc demo."
+        "Biểu đồ heatmap bên trái chỉ ra lý do không thể dùng luật tĩnh đơn giản: tới 84,21 phần trăm lưu lượng "
+        "sạch trên tập Test 23 kịch bản cũng mang trạng thái S0 (chủ yếu qua cổng DNS 53 và đồng bộ giờ 123 bằng UDP). Vì vậy cần mô hình AI học "
+        "đồng thời nhiều đặc trưng. Ở cột bên phải là quy trình xử lý 12 cột: bước 1 đưa khuyết thiếu về 0/UNKNOWN; "
+        "bước 2 dùng OrdinalEncoder học từ điển chỉ trên Train (3 proto, 13 conn_state, 185 history, nhãn mới -> -1); "
+        "bước 3 chuẩn hóa thang đo 9 cột số cho Logistic Regression còn mô hình cây giữ nguyên giá trị gốc."
     ))
 
     # =========================================================================
@@ -736,7 +733,7 @@ def build_presentation() -> None:
     pillars_s5 = [
         (0.55, "L1", NAVY, TINT_BLUE, BORDER_BLUE, "Tầng L1: Phân loại bằng AI", [
             ("Chặn nhanh nhị phân", "Phân biệt gói sạch hay độc dưới 0,5 ms/luồng."),
-            ("Nhận diện 6 hành vi", "Gắn nhãn cụ thể (PortScan, DDoS, BruteForce, C&C...)."),
+            ("Nhận diện 7 hành vi", "Gắn nhãn PortScan, Okiru, DDoS, BruteForce, C&C, Torii."),
         ]),
         (4.70, "L2", TEAL, TINT_TEAL, BORDER_TEAL, "Tầng L2: Khóa IP & Luật bổ trợ", [
             ("Khóa cứng IP-Blacklist", "IP đã vi phạm bị chặn mọi gói sau, không cho lách."),
@@ -757,10 +754,9 @@ def build_presentation() -> None:
     set_notes(s5, (
         "Sơ đồ kiến trúc tổng thể của hệ thống gồm ba trụ cột phối hợp khép kín. Ở tầng đầu tiên, bộ suy luận "
         "nhị phân phân tách lưu lượng sạch và độc hại theo thời gian thực; khi phát hiện bất thường, mô hình đa lớp "
-        "6 hành vi sẽ gắn nhãn chi tiết nhóm tấn công. Ở tầng bảo vệ thứ hai, cổng IP-Blacklist luôn kiểm tra địa chỉ "
-        "nguồn trước để triệt tiêu hành vi gửi gói sạch giả danh nhằm lách tường lửa, đồng thời lớp Hybrid-L2 kích hoạt "
-        "các luật cổng C&C và cửa sổ trượt 60 giây. Cuối cùng, thiết bị IoT nạn nhân vận hành theo nguyên tắc "
-        "Fail-Closed: mọi truy cập đều phải qua trạm gác xác thực trước khi được phép thay đổi trạng thái thiết bị."
+        "7 hành vi (gồm thêm Okiru) sẽ gắn nhãn chi tiết nhóm tấn công. Ở tầng bảo vệ thứ hai, cổng IP-Blacklist kiểm tra địa chỉ "
+        "nguồn trước để triệt tiêu hành vi lách tường lửa, đồng thời lớp Hybrid-L2 kích hoạt luật cổng C&C và cửa sổ trượt 60 giây. "
+        "Thiết bị IoT nạn nhân vận hành Fail-Closed trả 403/503."
     ))
 
     # =========================================================================
@@ -772,7 +768,7 @@ def build_presentation() -> None:
     tx6, ty6, tw6 = add_card_shell(
         s6, 0.55, 1.24, 7.35, 5.58, fill=WHITE, border=BORDER_SLATE,
         badge_text="01", badge_color=NAVY,
-        title="5 Mô hình Nhị phân huấn luyện trên 4.557.036 luồng", title_size=15.5,
+        title="5 Mô hình Nhị phân huấn luyện trên 2.542.956 luồng", title_size=15.5,
     )
     add_styled_table(
         s6, tx6, ty6 + 0.06, tw6, 3.86,
@@ -782,10 +778,10 @@ def build_presentation() -> None:
             ["Decision Tree", "9 số gốc + 3 mã chữ", "1 cây quyết định, sâu tối đa 12"],
             ["Random Forest", "9 số gốc + 3 mã chữ", "25 cây song song, sâu tối đa 12"],
             ["XGBoost", "9 số gốc + 3 mã chữ", "100 cây tăng cường (hist), sâu 6, lr=0,1"],
-            ["LightGBM", "9 số gốc + 3 mã chữ", "100 cây LightGBM, sâu 6, lr=0,1"],
+            ["LightGBM (Điều chuẩn)", "9 số gốc + 3 mã chữ", "250 cây, sâu 7, 31 lá, lr=0,08, col=0,7, L2=5"],
         ],
-        [1.95, 2.15, 2.89],
-        font_size=11.5, header_size=12.0,
+        [1.95, 2.05, 2.99],
+        font_size=11.0, header_size=12.0,
         highlight_rows={4: TINT_TEAL}, center_cols={1},
     )
     add_bullets(s6, tx6, 5.90, tw6, 0.78, [
@@ -795,12 +791,12 @@ def build_presentation() -> None:
     tx6a, ty6a, tw6a = add_card_shell(
         s6, 8.12, 1.24, 4.66, 2.64, fill=TINT_AMBER, border=BORDER_AMBER,
         badge_text="02", badge_color=TEXT_AMBER,
-        title="Cân bằng 6 nhóm hành vi khi học", title_size=15.5,
+        title="Xử lý lệch lớp (Nhị phân vs 7 lớp)", title_size=15.0,
     )
     add_bullets(s6, tx6a, ty6a + 0.06, tw6a, 1.88, [
-        ("Lệch mẫu cực lớn", "Nhóm quét cổng chiếm đa số; nhóm Torii chỉ có 28 luồng Train."),
-        ("Tăng trọng số lớp hiếm", "Phạt nặng hơn theo tỷ lệ nghịch số mẫu: Tổng / (6 x số mẫu lớp)."),
-    ], font_size=14.0, space_after=8)
+        ("Nhị phân 20,5 : 1", "Giữ phân bố tự nhiên tốt hơn balanced weight (tránh tụt Demo 23/28->9/28)."),
+        ("Đa lớp 7 hành vi (thêm Okiru)", "Phạt nghịch đảo tần suất cho lớp hiếm Torii (24 mẫu): Tổng / (7 x số mẫu)."),
+    ], font_size=13.5, space_after=7)
 
     tx6b, ty6b, tw6b = add_card_shell(
         s6, 8.12, 4.10, 4.66, 2.72, fill=TINT_BLUE, border=BORDER_BLUE,
@@ -808,35 +804,33 @@ def build_presentation() -> None:
         title="4 phép kiểm chứng độ tin cậy", title_size=15.5,
     )
     add_bullets(s6, tx6b, ty6b + 0.06, tw6b, 1.98, [
-        ("Đo phân tách tổng thể", "Tính ROC-AUC & PR-AUC trên toàn bộ 1.139.259 luồng Kiểm thử."),
+        ("Đo phân tách tổng thể", "Tính ROC/PR-AUC trên 635.736 luồng 23s & chéo 1,14M tập cũ."),
         ("Giải thích & Thử bỏ cột", "Đo đóng góp từng cột (SHAP 10k mẫu) & học lại khi bỏ cột cổng."),
-        ("Thử mã độc chưa từng học", "Giấu từng họ khỏi Train (LOSO), thử cùng 50.000 gói sạch tách riêng."),
-    ], font_size=14.0, space_after=6)
+        ("Thử 5 mã độc chưa từng học", "Giấu từng họ khỏi Train (LOSO gồm Okiru), thử cùng ~26,6k gói sạch."),
+    ], font_size=13.5, space_after=6)
 
     set_notes(s6, (
-        "Trong thiết kế thực nghiệm, nhóm giữ cố định siêu tham số công bằng giữa các mô hình cây với độ sâu "
-        "tối đa 6 đến 12 và 100 cây tăng cường độ dốc cho XGBoost và LightGBM. Mô hình tuyến tính Logistic Regression "
-        "nhận đầu vào đã chuẩn hóa bằng StandardScaler, còn các mô hình cây giữ nguyên thang đo thô để cắt ngưỡng "
-        "tự nhiên. Với mô hình đa lớp 6 hành vi, do lớp Torii chỉ có 28 mẫu huấn luyện, nhóm áp dụng trọng số mẫu "
-        "tỷ lệ nghịch với tần suất lớp. Toàn bộ kết quả sau đó được kiểm chứng qua bốn tuyến định lượng gồm ROC và "
-        "PR-AUC, Native TreeSHAP, True Retrain Ablation và kiểm thử OOD kiểu Leave-One-Scenario-Out."
+        "Trong thiết kế thực nghiệm trên 23 kịch bản (2.542.956 dòng Train sạch), LightGBM được tinh chỉnh điều chuẩn "
+        "(250 cây, sâu 7, 31 lá, learning_rate=0.08, colsample_bytree=0.7, reg_lambda=5.0) giúp triệt tiêu báo động giả ở cổng dịch vụ 8088. "
+        "Về xử lý lệch lớp 20,5:1 ở bài toán nhị phân, thực nghiệm đối chứng chứng minh giữ phân bố tự nhiên kết hợp chỉnh ngưỡng vượt trội hơn class_weight='balanced'. "
+        "Với bài toán đa lớp 7 hành vi (gồm thêm Okiru), nhóm áp dụng trọng số mẫu nghịch đảo cho lớp hiếm Torii (24 dòng Train)."
     ))
 
     # =========================================================================
     # SLIDE 7: 05 / KẾT QUẢ THỰC NGHIỆM (1/4) — BẢNG 5 MÔ HÌNH + ROC/PR-AUC
     # =========================================================================
     s7 = prs.slides.add_slide(blank)
-    add_content_chrome(s7, "05 / KẾT QUẢ THỰC NGHIỆM (1/4)", "Đối Sánh 5 Thuật Toán & Đường Cong ROC / PR-AUC (1,14M Test)", 7)
+    add_content_chrome(s7, "05 / KẾT QUẢ THỰC NGHIỆM (1/4)", "Đối Sánh 5 Thuật Toán & Đường Cong ROC / PR-AUC (635,7k Test 23s)", 7)
 
     add_styled_table(
         s7, 0.55, 1.20, 12.23, 2.24,
-        ["Mô hình (Test 1.139.259)", "Accuracy", "Precision", "Recall", "F1-Score", "ROC-AUC", "PR-AUC", "Train (s)"],
+        ["Mô hình (Test 635.736)", "Accuracy", "Precision", "Recall", "F1-Score", "ROC-AUC", "PR-AUC", "Train (s)"],
         [
-            ["Logistic Regression", "98,85%", "99,30%", "99,44%", "99,37%", "0,992799", "0,998782", "77,98"],
-            ["Decision Tree", "99,99%", "99,99%", "100,00%", "99,9959%", "0,999772", "0,999956", "55,93"],
-            ["Random Forest", "99,89%", "99,89%", "99,99%", "99,94%", "0,999969", "0,999997", "70,61"],
-            ["XGBoost", "99,98%", "99,98%", "99,999%", "99,99%", "0,999949", "0,999995", "27,58"],
-            ["LightGBM (Đề xuất)", "99,99%", "99,99%", "99,999%", "99,9955%", "0,999992", "0,999999", "20,30"],
+            ["Logistic Regression", "99,25%", "99,37%", "99,85%", "99,61%", "0,962827", "0,997111", "23,78"],
+            ["Decision Tree", "99,84%", "99,84%", "99,99%", "99,92%", "0,999592", "0,999967", "17,81"],
+            ["Random Forest", "99,75%", "99,74%", "99,998%", "99,87%", "0,999920", "0,999996", "51,45"],
+            ["XGBoost", "99,97%", "99,98%", "99,995%", "99,99%", "0,999955", "0,999998", "34,95"],
+            ["LightGBM (Đề xuất)", "99,99%", "99,99%", "99,998%", "99,9954%", "0,999998", "1,000000", "45,24"],
         ],
         [2.45, 1.32, 1.32, 1.32, 1.44, 1.50, 1.50, 1.38],
         font_size=11.0, header_size=11.5,
@@ -853,53 +847,49 @@ def build_presentation() -> None:
         title="Vì sao chọn LightGBM?", title_color=TEAL_DARK, title_size=16.0,
     )
     add_bullets(s7, tx7r, ty7r + 0.04, tw7r, 2.52, [
-        ("Phân tách cao nhất", "ROC-AUC 0,999992 & PR-AUC 0,999999 dẫn đầu bảng."),
-        ("Huấn luyện nhanh nhất", "Chỉ 20,30s trên 4,557M dòng (nhanh gấp 3,5x RF)."),
-        ("Đủ nhanh chặn tức thì", "Trễ 0,0906 ms/luồng (Notebook 02, chuẩn < 0,5 ms)."),
-        ("Ít báo động giả", "Chỉ nhầm 0,08% gói sạch (81/99.592 luồng Benign)."),
-    ], font_size=14.0, space_after=4)
+        ("Phân tách cao nhất", "ROC-AUC 0,999998 & PR-AUC 1,000000 dẫn đầu tuyệt đối."),
+        ("Chính xác trên cả 2 bộ", "Đạt 99,991% (23s) & 99,986% (1,14M cũ); FPR chỉ 0,14%."),
+        ("Đủ nhanh chặn tức thì", "Trễ 0,18 ms/luồng C++ Booster (< 0,5 ms chuẩn IPS)."),
+        ("0/50 hạt giống cổng 8088", "Triệt tiêu hoàn toàn báo động giả cổng dịch vụ nhờ col=0,7, L2=5."),
+    ], font_size=13.5, space_after=4)
 
     set_notes(s7, (
-        "Bảng kết quả đối sánh trên toàn bộ 1.139.259 luồng kiểm thử độc lập cho thấy cả 4 mô hình cây đều vượt "
-        "99,89 phần trăm Accuracy, bỏ xa Logistic Regression ở mức 98,85 phần trăm do bản chất phi tuyến của dữ liệu mạng. "
-        "LightGBM được lựa chọn triển khai vì đồng thời dẫn đầu chỉ số ROC-AUC đạt 0,999992 và PR-AUC đạt 0,999999, "
-        "thời gian huấn luyện nhanh nhất chỉ 20,30 giây và đạt F1-Score 99,9955 phần trăm. Khi kiểm thử suy luận đơn luồng "
-        "bằng C++ Booster trên Notebook 02 (trung bình 1.000 lần đo), độ trễ chỉ 0,0906 mili-giây mỗi luồng và tỷ lệ báo động giả trên "
-        "tập Benign giữ ở mức 0,08 phần trăm, tức chỉ 81 trên 99.592 luồng sạch bị nhầm."
+        "Bảng kết quả đối sánh trên 635.736 luồng kiểm thử sạch (23 kịch bản) cho thấy LightGBM vượt trội toàn diện so với "
+        "XGBoost, Random Forest, Decision Tree và Logistic Regression: đạt Accuracy 99,9912%, F1-Score 99,9954%, "
+        "ROC-AUC 0,999998 và PR-AUC tiệm cận 1,000000; FPR giảm còn 0,14% (chỉ 41 FP trên 29.620 luồng sạch, thấp gấp 3,5 lần XGBoost với 144 FP). "
+        "Độ trễ đơn luồng C++ Booster đạt 0,1819 ms/flow (P95 0,1874 ms), đồng thời kiểm định chéo trên tập cũ 1,14M vẫn giữ 99,9863% Accuracy."
     ))
 
     # =========================================================================
     # SLIDE 8: 05 / KẾT QUẢ THỰC NGHIỆM (2/4) — CONFUSION MATRIX
     # =========================================================================
     s8 = prs.slides.add_slide(blank)
-    add_content_chrome(s8, "05 / KẾT QUẢ THỰC NGHIỆM (2/4)", "Ma Trận Nhầm Lẫn Nhị Phân & Đa Lớp 6 Hành Vi", 8)
+    add_content_chrome(s8, "05 / KẾT QUẢ THỰC NGHIỆM (2/4)", "Ma Trận Nhầm Lẫn Nhị Phân & Đa Lớp 7 Hành Vi (gồm Okiru)", 8)
 
     tx8l, ty8l, tw8l = add_card_shell(
         s8, 0.55, 1.24, 5.95, 4.66, fill=WHITE, border=BORDER_SLATE,
         badge_text="01", badge_color=NAVY,
-        title="Nhị phân (Đúng sạch 99.511 | Nhầm 81 | Bỏ sót 13)", title_size=14.5,
+        title="Nhị phân (Đúng sạch 29.579 | Nhầm 41 | Bỏ sót 15)", title_size=14.5,
     )
     add_fitted_picture(s8, "fig6_confusion_matrix.png", tx8l, ty8l + 0.04, tw8l, 3.96)
 
     tx8r, ty8r, tw8r = add_card_shell(
         s8, 6.72, 1.24, 6.06, 4.66, fill=WHITE, border=BORDER_SLATE,
         badge_text="02", badge_color=TEAL,
-        title="Đa lớp 6 hành vi (Độ đúng 99,94% | Macro F1 97,95%)", title_size=14.5,
+        title="Đa lớp 7 hành vi (Độ đúng 99,98% | Macro F1 98,59%)", title_size=14.5,
     )
     add_fitted_picture(s8, "figure_multiclass_confusion_matrix.png", tx8r, ty8r + 0.04, tw8r, 3.96)
 
     add_rect(s8, 0.55, 6.04, 12.23, 0.84, fill=TINT_TEAL, line=BORDER_TEAL, line_pt=1.0, rounded=True, adjust=0.14)
     add_bullets(s8, 0.78, 6.14, 11.78, 0.66, [
-        ("Kết quả từng nhóm (F1)", "Sạch 99,96% | Quét cổng 99,97% | DDoS 99,98% | Dò mật khẩu 97,69% | C&C 90,09% | Torii: đa lớp bắt 2/2, nhị phân 0/2.")
-    ], font_size=14.0, space_after=0, bullet_char="★ ", kw_color=TEAL_DARK)
+        ("F1 từng lớp (7 nhóm)", "Sạch 99,85% | Quét cổng 99,99% | Okiru 100,00% | DDoS 100,00% | BruteForce 98,99% | C&C 98,99% | Torii 92,31% (6/6 đa lớp).")
+    ], font_size=13.5, space_after=0, bullet_char="★ ", kw_color=TEAL_DARK)
 
     set_notes(s8, (
-        "Hai ma trận nhầm lẫn trên toàn bộ 1.139.259 luồng kiểm thử xác nhận chất lượng phân tách trên từng nhóm hành vi. "
-        "Ở mô hình nhị phân bên trái, trong hơn một triệu luồng tấn công chỉ bỏ sót 13 luồng và trong gần 100 nghìn luồng "
-        "sạch chỉ báo nhầm 81 luồng tương đương 0,08 phần trăm. Ở mô hình đa lớp 6 hành vi bên phải, độ chính xác tổng thể "
-        "đạt 99,94 phần trăm và Macro F1 đạt 97,95 phần trăm; bốn lớp gồm Benign, PortScan, DDoS và Torii đều đạt F1 rất cao. "
-        "Tuy nhiên, lớp C&C Generic có Precision 84,33 phần trăm nên F1 đạt 90,09 phần trăm, và đáng chú ý trên 2 mẫu Torii "
-        "ở tập Test thì mô hình nhị phân ở ngưỡng 0,5 chỉ bắt được 0/2 trong khi đa lớp bắt đúng 2/2."
+        "Hai ma trận nhầm lẫn trên toàn bộ 635.736 luồng kiểm thử sạch của 23 kịch bản. Bên trái là mô hình Nhị phân: "
+        "trong hơn 606 nghìn luồng tấn công chỉ bỏ sót 15 luồng (Recall 99,9975%), còn trong 29.620 luồng sạch chỉ báo nhầm 41 luồng (FPR 0,14%). "
+        "Bên phải là mô hình Đa lớp 7 hành vi (bổ sung lớp Okiru từ các kịch bản mới): Accuracy tổng thể đạt 99,98% và Macro F1 tăng lên 98,59%; "
+        "Okiru và DDoS đạt F1 100,00%, còn Torii đạt 6/6 Recall (F1 92,31%) nhờ trọng số cân bằng lớp hiếm."
     ))
 
     # =========================================================================
@@ -918,47 +908,45 @@ def build_presentation() -> None:
     tx9r, ty9r, tw9r = add_card_shell(
         s9, 6.72, 1.24, 6.06, 4.66, fill=WHITE, border=BORDER_SLATE,
         badge_text="02", badge_color=TEAL,
-        title="Bỏ từng nhóm cột & Train lại thật (Ablation 4,557M)", title_size=14.5,
+        title="Bỏ từng nhóm cột & Train lại thật (Ablation 2,54M)", title_size=14.5,
     )
     add_fitted_picture(s9, "ablation.png", tx9r, ty9r + 0.04, tw9r, 3.96)
 
     add_rect(s9, 0.55, 6.04, 12.23, 0.84, fill=TINT_BLUE, line=BORDER_BLUE, line_pt=1.0, rounded=True, adjust=0.14)
     add_bullets(s9, 0.78, 6.14, 11.78, 0.66, [
-        ("Không lệ thuộc số cổng", "Cổng đích (1,81) & Giao thức (1,73) đóng góp lớn nhất, nhưng bỏ CẢ 2 CỘT CỔNG thì F1 chỉ giảm 0,44% xuống 99,56% nhờ byte & lịch sử cờ.")
+        ("Không lệ thuộc số cổng", "Cổng đích (1,39) & Cổng nguồn (0,94) đóng góp lớn nhất, nhưng bỏ CẢ 2 CỘT CỔNG thì F1 chỉ giảm 0,32% xuống 99,67%.")
     ], font_size=14.0, space_after=0, bullet_char="★ ", kw_color=NAVY)
 
     set_notes(s9, (
-        "Để trả lời câu hỏi liệu mô hình có đang học vẹt số hiệu cổng hay không, nhóm thực hiện hai kiểm chứng độc lập. "
-        "Biểu đồ bên trái dùng Native TreeSHAP trên 10.000 mẫu phân tầng cho thấy 4 đặc trưng có tác động mạnh nhất là "
-        "cổng đích id.resp_p, giao thức proto, kích thước byte IP chiều gửi orig_ip_bytes và chuỗi lịch sử cờ history. "
-        "Biểu đồ bên phải là kết quả huấn luyện lại mô hình thật trên toàn bộ tập Train khi lần lượt loại bỏ từng nhóm đặc trưng: "
-        "dù gỡ bỏ hoàn toàn cả hai cột cổng nguồn và cổng đích, F1-Score chỉ giảm 0,44 phần trăm từ 99,9955 xuống 99,5554 phần trăm, "
-        "chứng tỏ cây quyết định vẫn nhận diện vững vàng dựa trên cấu trúc gói tin."
+        "Để chứng minh mô hình không học vẹt số hiệu cổng, nhóm thực hiện hai kiểm chứng độc lập trên dữ liệu 23 kịch bản. "
+        "Bên trái, Native TreeSHAP (10k mẫu) cho thấy sự đóng góp cân bằng hơn nhờ điều chuẩn colsample=0,7: cổng đích id.resp_p (1,39), "
+        "cổng nguồn id.orig_p (0,94), giao thức proto (0,68), orig_ip_bytes (0,54), orig_pkts (0,43) và history (0,41). "
+        "Bên phải, True Retrain Ablation khi bỏ hoàn toàn cả hai cột cổng thì F1 chỉ giảm 0,32% (từ 99,9954% xuống 99,6718%)."
     ))
 
     # =========================================================================
     # SLIDE 10: 05 / KẾT QUẢ THỰC NGHIỆM (4/4) — LOSO & OOD
     # =========================================================================
     s10 = prs.slides.add_slide(blank)
-    add_content_chrome(s10, "05 / KẾT QUẢ THỰC NGHIỆM (4/4)", "Thử Nghiệm Mã Độc Chưa Từng Học (Zero-Day / LOSO)", 10)
+    add_content_chrome(s10, "05 / KẾT QUẢ THỰC NGHIỆM (4/4)", "Thử Nghiệm 5 Họ Mã Độc Chưa Từng Học (Zero-Day / LOSO)", 10)
 
     tx10l, ty10l, tw10l = add_card_shell(
         s10, 0.55, 1.24, 7.35, 5.58, fill=WHITE, border=BORDER_SLATE,
         badge_text="01", badge_color=NAVY,
-        title="Giấu hẳn 1 họ mã độc khi Train — kiểm cùng 50.000 mẫu sạch", title_size=15.0,
+        title="Giấu hẳn 1 họ khỏi Train — kiểm cùng ~26.600 mẫu sạch", title_size=15.0,
     )
     add_fitted_picture(s10, "fig23_loso_ood_matrix.png", tx10l, ty10l + 0.04, tw10l, 4.86)
 
     ood_cards = [
-        (1.24, 1.46, "✓", TEXT_GREEN, TINT_TEAL, BORDER_TEAL, "Bắt tốt họ có hành vi tương tự", [
-            ("Giấu Muhstik khi học", "Chưa từng gặp nhưng vẫn đạt F1 = 91,19% (ROC-AUC 0,9595)."),
+        (1.24, 1.62, "✓", TEXT_GREEN, TINT_TEAL, BORDER_TEAL, "Tổng quát tốt họ tương đồng", [
+            ("Muhstik & Mirai-Var", "Chưa từng gặp nhưng đạt F1 = 90,51% (PR 0,996) và 81,75%."),
         ]),
-        (2.86, 2.22, "!", TEXT_RED, TINT_RED, BORDER_RED, "Điểm mù ngưỡng cứng 0,5 với mã độc lạ", [
-            ("Torii (ẩn khi học)", "Xếp hạng tốt (ROC-AUC 0,9783–0,9998) nhưng ở ngưỡng 0,5 bắt 0/30."),
-            ("Mirai-Var & Hakai", "F1 tại ngưỡng 0,5 giảm còn 0,95% và 0% do khác hẳn cổng/hành vi."),
+        (3.00, 2.12, "!", TEXT_RED, TINT_RED, BORDER_RED, "Điểm mù ngưỡng 0,5 với C&C lạ", [
+            ("Torii (ẩn khi học)", "ROC-AUC 0,9665–0,9998 nhưng tại ngưỡng 0,5 bắt 0/30."),
+            ("Hakai & Okiru (OOD)", "F1 đạt 35,37% (Hakai) và 66,48% (Okiru) dù ROC > 0,997."),
         ]),
-        (5.24, 1.58, "→", TEAL, TINT_BLUE, BORDER_BLUE, "Kết luận thiết kế tường lửa", [
-            ("Ghép tầng luật Hybrid-L2", "Không tin hoàn toàn vào một ngưỡng 0,5 -> bổ sung luật tầng 2."),
+        (5.28, 1.54, "→", TEAL, TINT_BLUE, BORDER_BLUE, "Kết luận thiết kế tường lửa", [
+            ("Ghép tầng luật Hybrid-L2", "Không phó mặc 1 ngưỡng 0,5 -> bổ sung luật tầng 2."),
         ]),
     ]
     for cy, ch, badge, bcol, cfill, cborder, ot, opts in ood_cards:
@@ -966,15 +954,13 @@ def build_presentation() -> None:
             s10, 8.12, cy, 4.66, ch, fill=cfill, border=cborder,
             badge_text=badge, badge_color=bcol, title=ot, title_size=15.0,
         )
-        add_bullets(s10, tx, ty + 0.02, tw, ch - 0.62, opts, font_size=14.0, space_after=5)
+        add_bullets(s10, tx, ty + 0.02, tw, ch - 0.62, opts, font_size=13.5, space_after=4)
 
     set_notes(s10, (
-        "Ở bài kiểm thử khắt khe nhất là Leave-One-Scenario-Out, nhóm rút hẳn từng họ mã độc khỏi tập Train và đánh giá "
-        "cùng một tập 50.000 mẫu sạch trích từ tập Test để đảm bảo 0 phần trăm trùng lặp. Với họ Muhstik có hành vi gần tương đồng, "
-        "mô hình vẫn đạt F1 91,19 phần trăm. Ngược lại, khi gặp mã độc khác hẳn phân phối hoặc ẩn mình ít gói như Torii, "
-        "mô hình xếp hạng xác suất rất tốt với ROC-AUC từ 0,9783 tới 0,9998 nhưng xác suất thô vẫn thấp hơn ngưỡng cứng 0,5 "
-        "nên Recall rớt về 0/30 ở Strict OOD và chỉ đạt 11/30 trên bundle đang chạy. Đây chính là lý do trực tiếp nhóm thiết kế "
-        "thêm tầng Hybrid-L2 bù đắp cho ML thuần."
+        "Ở phép thử 5-Scenario Leave-One-Scenario-Out trên 23 kịch bản, nhóm rút hoàn toàn từng họ (kể cả Okiru mới thêm) khỏi Train. "
+        "Nhờ học thêm nhiều mẫu tấn công đa dạng hơn cùng LightGBM điều chuẩn, LOSO_Mirai-Var tăng vọt lên F1 = 81,75% và LOSO_Hakai lên F1 = 35,37%; "
+        "Muhstik đạt F1 = 90,51% và Okiru đạt F1 = 66,48% (ROC 0,9983). Riêng dòng C&C ẩn danh Torii dù có ROC-AUC 0,9665 đến 0,9998 vẫn rơi về 0/30 tại ngưỡng 0,5 — "
+        "chứng minh vẫn cần phòng tuyến Hybrid-L2 bọc lót."
     ))
 
     # =========================================================================
@@ -1042,30 +1028,28 @@ def build_presentation() -> None:
 
     add_kpi_card(
         s12, 8.95, 1.24, 3.83, 1.74,
-        value="7,04 ms", label="Độ trễ HTTP toàn trình TB",
-        sub="Đo 100 lượt kiểm tra thật (P95 = 12,37 ms)",
+        value="5,97 ms", label="Độ trễ HTTP toàn trình TB",
+        sub="Đo 100 lượt kiểm tra thật (P95 = 16,25 ms)",
         fill=TINT_TEAL, border=BORDER_TEAL, val_color=TEAL_DARK, val_size=28.0,
     )
     add_kpi_card(
         s12, 8.95, 3.16, 3.83, 1.74,
-        value="0,36 ms", label="Suy luận tại bộ giám sát AI",
-        sub="Chạy cả Nhị phân + 6 lớp + Hybrid-L2",
+        value="0,23 ms", label="Suy luận tại bộ giám sát AI",
+        sub="Chạy cả Nhị phân + 7 lớp + Hybrid-L2",
         fill=TINT_BLUE, border=BORDER_BLUE, val_color=NAVY, val_size=28.0,
     )
     add_kpi_card(
         s12, 8.95, 5.08, 3.83, 1.74,
         value="0 / 4", label="Báo động giả trên Benign",
-        sub="Thông suốt 100% gói NTP, MQTT, SmartHome",
+        sub="Thông suốt 100% gói NTP, MQTT, HTTP 8088",
         fill=WHITE, border=BORDER_SLATE, val_color=TEXT_GREEN, val_size=28.0,
     )
 
     set_notes(s12, (
         "Ảnh chụp màn hình SOC Dashboard ghi nhận ngay sau vòng diễn tập thứ ba của chế độ Hybrid-L2 với "
         "blacklist đã được reset sạch trước mỗi vòng. Giao diện hiển thị rõ trạng thái Auto-Block đang bật, "
-        "Hybrid-L2 đang bật, danh sách IP khóa cùng phân loại chi tiết từng họ tấn công từ mô hình đa lớp 6 lớp. "
-        "Về hiệu năng thực tế qua HTTP cục bộ khi đo 100 request nối tiếp, độ trễ toàn trình trung bình đạt 7,04 mili-giây "
-        "(P95 là 12,37 mili-giây), còn độ trễ xử lý trung bình trượt trên Guardian đạt 0,28 đến 0,36 mili-giây và không chặn nhầm "
-        "bất kỳ luồng Benign hợp lệ nào trong 4 kịch bản sạch."
+        "Hybrid-L2 đang bật, danh sách IP khóa cùng phân loại chi tiết từ mô hình đa lớp 7 hành vi. "
+        "Độ trễ HTTP toàn trình trung bình đạt 5,97 ms (P95 là 16,25 ms), AI Guardian EMA chỉ 0,23–0,26 ms và không chặn nhầm cổng 8088 hay gói Benign nào."
     ))
 
     # =========================================================================
@@ -1090,7 +1074,7 @@ def build_presentation() -> None:
         s13, tx13t, ty13t + 0.04, tw13t, 1.94,
         ["Lớp phòng vệ", "Chặn (Mal)", "Benign FP"],
         [
-            ["ML trực tiếp (L1)", "21/28 (75,0%)", "0/4 (0%)"],
+            ["ML trực tiếp (L1)", "23/28 (82,1%)", "0/4 (0%)"],
             ["ML + IP-Blacklist", "27/28 (96,4%)", "0/4 (0%)"],
             ["Hybrid-L2", "28/28 (100%)", "0/4 (0%)"],
         ],
@@ -1106,17 +1090,16 @@ def build_presentation() -> None:
         title="Phân tích đóng góp từng lớp", title_color=TEAL_DARK, title_size=15.5,
     )
     add_bullets(s13, tx13b, ty13b + 0.04, tw13b, 1.96, [
-        ("ML trực tiếp 21/28", "Bắt BruteForce 6/6, Hajime 10/10, 4/8 Mirai, 1/4 Torii."),
-        ("IP-Blacklist bù 6/28", "Khóa tức thì 4 Mirai & 2 Torii tiếp theo từ IP đã lộ."),
+        ("ML trực tiếp 23/28", "Bắt BruteForce 6/6, Hajime 10/10, Mirai 6/8, Torii 1/4."),
+        ("IP-Blacklist bù 4/28", "Khóa tức thì 2 Mirai & 2 Torii tiếp theo từ IP đã lộ."),
         ("Hybrid-L2 bù 1/28", "Bắt trọn gói Torii C&C đầu tiên cổng 4444/6667/8443."),
     ], font_size=14.0, space_after=5)
 
     set_notes(s13, (
-        "Đây là biểu đồ chứng minh định lượng cho kiến trúc phòng thủ hai tầng sau khi reset sạch hoàn toàn IP-Blacklist "
-        "trước mỗi vòng để tránh nhiễm chéo dữ liệu giữa các lượt chạy. Mô hình LightGBM trực tiếp phát hiện 21/28 luồng tấn công "
-        "tức 75 phần trăm. Khi bật khóa IP-Blacklist ở chế độ ML-Only, hệ thống chặn được 27/28 luồng nhờ khóa tiếp các luồng "
-        "sau từ cùng IP nguồn, nhưng vẫn để lọt đúng 1 luồng Torii C&C đầu tiên. Khi kích hoạt Hybrid-L2, luật L2 nhận diện ngay "
-        "luồng Torii C&C đầu tiên đó, nâng tổng tỷ lệ chặn lên 28/28 đạt 100 phần trăm trong khi vẫn giữ 0/4 báo động giả."
+        "Biểu đồ chứng minh định lượng cho kiến trúc phòng thủ hai tầng sau khi reset sạch IP-Blacklist trước mỗi vòng. "
+        "Nhờ LightGBM điều chuẩn mới, ML trực tiếp nâng từ 21/28 lên 23/28 (82,1%, Mirai Scan 6/8) với 0/4 Benign FP. "
+        "Khi bật IP-Blacklist ở chế độ ML-Only, hệ thống đạt 27/28 (96,4%), chỉ lọt gói Torii C&C đầu tiên. "
+        "Khi kích hoạt Hybrid-L2, tầng L2 bắt nốt gói Torii đầu tiên đó, đạt 28/28 (100%) với 0/4 báo động giả."
     ))
 
     # =========================================================================
@@ -1145,9 +1128,9 @@ def build_presentation() -> None:
         s14, 0.78, 1.54, 5.54, 4.22,
         [
             ("KẾT LUẬN CỐT LÕI ĐÃ ĐẠT ĐƯỢC", {"font": FONT_HEAD, "size": 17.0, "bold": True, "color": TEAL_BRIGHT, "space_after": 10}),
-            ("• Pipeline sạch, không rò rỉ: 4,557M Train / 1,139M Test, 12 đặc trưng hành vi với OrdinalEncoder.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 8}),
-            ("• Hiệu năng LightGBM: Độ đúng 99,99%, F1 99,9955%, ROC-AUC 0,999992, nhầm sạch 0,08%, trễ 0,0906 ms.", {"font": FONT_BODY, "size": 14.5, "color": ICE_BLUE, "space_after": 8}),
-            ("• Phòng thủ Hybrid-L2: Ghép AI + IP-Blacklist + luật tầng 2 chặn 28/28 (100%) khi diễn tập 3 bên.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 0}),
+            ("• Đủ 23 kịch bản & Data Hygiene: 2,54M Train / 635,7k Test từ 325M dòng thô, 12 đặc trưng chống rò rỉ.", {"font": FONT_BODY, "size": 14.0, "color": WHITE, "space_after": 8}),
+            ("• LightGBM điều chuẩn: Acc 99,99%, F1 99,9954%, ROC-AUC 0,999998, FPR 0,14%, trễ 0,18 ms; Đa lớp 7 họ 98,59%.", {"font": FONT_BODY, "size": 14.0, "color": ICE_BLUE, "space_after": 8}),
+            ("• Phòng thủ Hybrid-L2: ML 23/28 -> Hybrid-L2 chặn 28/28 (100%), 0/4 Benign FP trên diễn tập 3 bên.", {"font": FONT_BODY, "size": 14.0, "color": WHITE, "space_after": 0}),
         ],
     )
 
@@ -1156,9 +1139,9 @@ def build_presentation() -> None:
         s14, 7.01, 1.54, 5.54, 4.22,
         [
             ("HẠN CHẾ & HƯỚNG PHÁT TRIỂN TIẾP THEO", {"font": FONT_HEAD, "size": 17.0, "bold": True, "color": TEAL_BRIGHT, "space_after": 10}),
-            ("• Tự động chỉnh ngưỡng quyết định: Không giữ cứng ngưỡng 0,5 để bắt tốt mã độc gửi ít gói.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 8}),
-            ("• Thêm đặc trưng theo cửa sổ thời gian: Đếm số cổng quét theo giây đưa thẳng vào đầu vào AI.", {"font": FONT_BODY, "size": 14.5, "color": ICE_BLUE, "space_after": 8}),
-            ("• Phát hiện bất thường mới: Kết hợp học hành vi bình thường (Isolation Forest) bắt zero-day.", {"font": FONT_BODY, "size": 14.5, "color": WHITE, "space_after": 0}),
+            ("• Hiệu chỉnh ngưỡng hậu nghiệm: Giữ phân bố tự nhiên 20,5:1 + chỉnh ngưỡng thay vì ép cân bằng trọng số.", {"font": FONT_BODY, "size": 14.0, "color": WHITE, "space_after": 8}),
+            ("• Thêm đặc trưng theo cửa sổ thời gian: Đếm số cổng quét theo giây đưa thẳng vào đầu vào AI.", {"font": FONT_BODY, "size": 14.0, "color": ICE_BLUE, "space_after": 8}),
+            ("• Phát hiện bất thường mới: Kết hợp học hành vi bình thường (Isolation Forest) bắt zero-day C&C.", {"font": FONT_BODY, "size": 14.0, "color": WHITE, "space_after": 0}),
         ],
     )
 
@@ -1173,12 +1156,10 @@ def build_presentation() -> None:
     )
 
     set_notes(s14, (
-        "Tóm lại, đồ án đã xây dựng trọn vẹn từ khâu hợp nhất và làm sạch 5,69 triệu luồng IoT-23 theo quy trình "
-        "chống rò rỉ dữ liệu, lựa chọn LightGBM đạt Accuracy 99,99 phần trăm và suy luận đơn luồng 0,0906 mili-giây (Notebook 02), "
-        "cho tới hệ thống Live Demo 3 bên đạt 28/28 tức 100 phần trăm khi kết hợp Hybrid-L2. Nhóm cũng thẳng thắn nhìn nhận "
-        "hạn chế tại ngưỡng 0,5 đối với các họ zero-day như Hakai và đề xuất ba hướng phát triển tiếp theo: hiệu chỉnh "
-        "ngưỡng xác suất động, đưa đặc trưng cửa sổ thời gian vào thẳng mô hình ML và tích hợp bộ phát hiện bất thường "
-        "không giám sát. Nhóm xin cảm ơn thầy cô và sẵn sàng chạy demo trực tiếp hoặc giải đáp các câu hỏi phản biện."
+        "Tóm lại, đồ án đã nâng cấp thành công lên trọn bộ 23 kịch bản Stratosphere IoT-23 (3,18 triệu luồng sạch sau Data Hygiene "
+        "từ 325 triệu luồng thô), lựa chọn LightGBM điều chuẩn đạt Accuracy 99,99%, F1 99,9954%, ROC-AUC 0,999998 và độ trễ 0,1819 ms; "
+        "đồng thời kiểm chứng đa lớp 7 họ (gồm Okiru) và hệ thống Live Demo 3 bên đạt 28/28 (100%, 0/4 Benign FP). "
+        "Nhóm xin cảm ơn thầy cô và sẵn sàng demo trực tiếp cũng như giải đáp câu hỏi phản biện."
     ))
 
     prs.save(OUTPUT_PPTX)

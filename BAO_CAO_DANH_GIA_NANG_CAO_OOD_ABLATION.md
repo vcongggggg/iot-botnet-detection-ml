@@ -1,184 +1,156 @@
-# BÁO CÁO ĐÁNH GIÁ NÂNG CAO MÔ HÌNH IoT-NIDS
-## ĐA LỚP, TRUE RETRAIN ABLATION, KIỂM THỬ NGOÀI MIỀN (4-SCENARIO LOSO OOD), SHAP VÀ PR-AUC
+# BÁO CÁO ĐÁNH GIÁ NÂNG CAO MÔ HÌNH IoT-NIDS (23 SCENARIOS V2.2)
+## ĐA LỚP 7 HÀNH VI, TRUE RETRAIN ABLATION, KIỂM THỬ NGOÀI MIỀN (5-SCENARIO LOSO OOD), SHAP VÀ PR-AUC
 
-- **Dự án:** Hệ thống Phát hiện & Phân loại Mã độc Botnet IoT (IoT-NIDS) dựa trên Học máy
-- **Bộ dữ liệu chuẩn:** Stratosphere IoT-23 (Zeek / Bro Network Monitor — 5,696,295 luồng mạng)
-- **Tập kiểm thử:** 1,139,259 luồng mạng (`test_set.csv` độc lập) + Fixed 50,000 Benign Hold-out Pool + 6,495 luồng OOD Torii thô (Capture 20-1 & 21-1)
-- **Chuẩn huấn luyện:** Quy trình chống rò rỉ dữ liệu (`StandardScaler` fit chỉ trên 9 cột số học, `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` fit chỉ trên 3 cột phân loại của tập Train)
-- **Mã nguồn và script kiểm chứng:** `scripts/evaluate_multiclass.py`, `scripts/evaluate_ablation.py`, `scripts/evaluate_ood.py`, `scripts/evaluate_shap.py`
+- **Dự án:** Hệ thống Phát hiện & Phân loại Mã độc Botnet IoT (IoT-NIDS) dựa trên Học máy (Nhánh `feat/iot23-full-23-scenarios`)
+- **Bộ dữ liệu chuẩn:** Toàn bộ **23/23 kịch bản Stratosphere IoT-23** (`20` Malware + `3` Honeypots, `3,452,765` luồng thô -> Data Hygiene loại `274,073` dòng xung đột nhãn Port `23` `S0` Benign -> **`3,178,692` luồng sạch**: `2,542,956` Train / `635,736` Clean Test)
+- **Tập kiểm thử:** `635,736` luồng mạng sạch (`data_23s/test_23s.parquet`) + `690,553` luồng chưa lọc (`test_23s_raw_unfiltered.parquet`) + Fixed `26,599` Benign Hold-out Pool + `6,495` luồng OOD Torii thô (Capture 20-1 & 21-1) + Legacy `test_set.csv` (`1,139,259` luồng)
+- **Chuẩn huấn luyện:** Quy trình chống rò rỉ dữ liệu (`StandardScaler` fit chỉ trên 9 cột số học, `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` fit chỉ trên 3 cột phân loại của `train_23s`: `proto=3`, `conn_state=13`, `history=185`)
+- **Cấu hình LightGBM Binary & Regularization:** `LGBMClassifier(n_estimators=250, max_depth=7, num_leaves=31, learning_rate=0.08, colsample_bytree=0.7, reg_lambda=5.0, random_state=42, n_jobs=-1, verbose=-1)`
+- **Mã nguồn và script kiểm chứng:** `scripts/evaluate_23s_full.py`, `scripts/evaluate_multiclass.py`, `scripts/evaluate_ablation.py`, `scripts/evaluate_ood.py`, `scripts/evaluate_shap.py`
 
 ---
 
 ## 1. TỔNG QUAN VÀ ĐỘNG LỰC NGHIÊN CỨU
 
-Trong các nghiên cứu NIDS truyền thống, việc chia ngẫu nhiên dữ liệu (Random / Stratified Train/Test Split) thường tạo ra các chỉ số hiệu năng tổng thể rất cao (Accuracy > 99.99%) do:
-1. **Lớp đa số áp đảo:** Lưu lượng tấn công quét cổng (`PortScan`) chiếm hơn 90% toàn bộ mẫu độc hại (`1,032,157 / 1,039,667` mẫu độc hại trong tập Test), làm lu mờ các họ mã độc nguy hiểm nhưng có lưu lượng thấp như Botnet Torii hoặc kết nối điều khiển C&C.
-2. **Hiện tượng In-Distribution:** Cả tập Train và Test đều chứa các luồng phân tầng từ cùng các kịch bản thu thập, chưa trả lời được câu hỏi cốt lõi: *"Khi hệ thống gặp một biến thể họ mã độc hoàn toàn chưa từng xuất hiện trong tập huấn luyện (Leave-One-Scenario-Out / Out-of-Distribution), mô hình có nhận diện được không?"*
-3. **Ảo tưởng ROC-AUC & Hạn chế thay thế giá trị 0 lúc suy luận:** Khi tỷ lệ lớp mất cân bằng cực đoan, ROC-AUC vẫn có thể đạt > 0.97 dù tỷ lệ bỏ sót mã độc (False Negative Rate) là 100%. Đồng thời, phép đánh giá cắt bỏ đặc trưng chuẩn phải là **True Retrain Ablation** (loại bỏ nhóm cột và huấn luyện lại mô hình hoàn toàn từ đầu) kết hợp với **Stratified Permutation Importance** và **Native TreeSHAP**, thay vì điền 0 giả tạo lúc suy luận.
-
-Báo cáo này công bố các kết quả thực nghiệm khách quan, minh bạch 100% thu được từ việc chạy trực tiếp trên dữ liệu thật.
+Khi mở rộng từ 11 kịch bản (`5.69M` dòng) lên **toàn bộ 23/23 kịch bản** Stratosphere IoT-23 (`3.178M` dòng sạch theo chiến lược lấy mẫu cân bằng trần `250,000` luồng/kịch bản lớn), bài toán đánh giá khoa học đặt ra 4 thách thức lớn hơn:
+1. **Nhiễu xung đột nhãn (Label Conflict Noise):** Ở `Capture-35-1` và `Capture-43-1`, tồn tại `274,073` luồng quét cổng Telnet `23` (`proto=tcp`, `conn_state=S0`) bị gán nhãn `Benign`. Cần chứng minh tác động thật bằng số liệu trước và sau lọc nhiễu (`64.97%` FPR vs `0.14%` FPR).
+2. **Mất cân bằng lớp `20.5:1` (`95.34%` Malicious / `4.66%` Benign) & Độ đa dạng 7 họ hành vi:** Khi bổ sung các capture mới (`36-1`, `7-1`, `17-1`, `33-1`, `43-1`), họ botnet **`Okiru`** chiếm `130,920` luồng trong Clean Test, nâng tổng số lớp phân loại chi tiết lên **7 lớp** (trong khi `Torii` chỉ còn `6` luồng Test).
+3. **Chống quá khớp cổng Dịch vụ (`8088`):** Điều chuẩn bằng `colsample_bytree=0.7` và `reg_lambda=5.0` để triệt tiêu báo động giả trên HTTP cổng `8088` (`0/50` random seeds FP, xác suất Benign trong khoảng `0.1064–0.2882`).
+4. **Kiểm định Không Rò Rỉ & Ngoài Miền (5-Scenario LOSO OOD + True Retrain Ablation):** Bổ sung `LOSO_Okiru` vào ma trận LOSO và kiểm chứng xem dữ liệu 23 kịch bản cải thiện tới đâu trước các biến thể Zero-Day (`Hakai`, `Mirai-Var`, `Muhstik`, `Okiru`, `Torii`).
 
 ---
 
-## 2. MỤC 1: PHÂN LOẠI ĐA LỚP & RECALL CHI TIẾT THEO TỪNG HỌ MÃ ĐỘC
+## 2. MỤC 1: PHÂN LOẠI ĐA LỚP 7 HÀNH VI & RECALL TỪNG HỌ MÃ ĐỘC
 
-### 2.1. Đánh giá khả năng phát hiện của Mô hình Nhị phân Hiện hành trên từng dạng hành vi
-Khi áp dụng mô hình LightGBM nhị phân đã đóng gói (`iot_nids_bundle.joblib`) lên toàn bộ `1,139,259` luồng kiểm thử độc lập (`TN=99,511`, `FP=81`, `FN=13`, `TP=1,039,654`, `FPR=0.08%`, `Recall=99.9987%`, `Precision=99.9922%`, `F1=99.9955%`):
+### 2.1. Hiệu năng Mô hình Nhị phân Hiện hành theo từng họ trên Clean Test 23 Kịch bản (`635,736` luồng)
+Trên toàn bộ `635,736` luồng `test_23s.parquet` (`TN=29,579`, `FP=41`, `FN=15`, `TP=606,101`, `Accuracy=99.9912%`, `FPR=0.1384%` [`0.14%`], `Recall=99.9975%`, `Precision=99.9932%`, `F1=99.9954%`, `ROC-AUC=0.999998`, `PR-AUC=1.000000`):
 
-| Họ Mã Độc / Dạng Hành Vi | Số Mẫu Test | Dự Đoán Đúng | Tỷ Lệ Phát Hiện (Recall / TNR) | Bản Chất Kỹ Thuật |
+| Họ Mã Độc / Dạng Hành Vi | Số Mẫu Test | Dự Đoán Đúng | Binary Recall / TNR | Bản Chất Kỹ Thuật |
 |---|---|---|---|---|
-| **Benign (Lưu lượng sạch)** | 99,592 | 99,511 | **99.92%** (TNR) | Tỷ lệ báo động giả (FPR) chỉ `0.08%` (`81 / 99,592`) |
-| **PortScan (Quét cổng Mirai/Hajime)** | 1,032,157 | 1,032,154 | **100.00%** (`99.9997%`) | Nhận diện gần như tuyệt đối qua tổ hợp cổng đích và `history`/`proto` |
-| **DDoS (Tấn công từ chối dịch vụ)** | 2,961 | 2,960 | **99.97%** | Nhận diện chính xác qua lưu lượng gói tin bùng nổ |
-| **C&C (Generic Command & Control)** | 3,060 | 3,059 | **99.97%** | Phát hiện tốt các kết nối IRC / beaconing thông thường |
-| **Attack / BruteForce (Telnet/SSH)** | 1,487 | 1,481 | **99.60%** | Nhận diện lưu lượng dò mật khẩu cổng 23/2222 |
-| **Torii Botnet (C&C Reverse Shell)** | 2 | 0 | **0.00%** | **Bị bỏ sót ở mô hình nhị phân ML đơn lẻ (cần Hybrid L2)!** |
+| **Benign (Lưu lượng sạch)** | 29,620 | 29,579 | **99.86%** (TNR) | Tỷ lệ báo động giả (`FPR`) chỉ `0.14%` (`0.1384%`, `41/29,620`) |
+| **PortScan (Mirai/Hajime/Kenjiro)** | 394,900 | 394,893 | **100.00%** (`99.9982%`) | Nhận diện gần như tuyệt đối qua tổ hợp cổng đích và `history`/`proto` |
+| **Okiru (Họ mới ở 23 kịch bản)** | 130,920 | 130,920 | **100.00%** | Phát hiện trọn vẹn 100% lưu lượng quét & lây nhiễm ARC Botnet |
+| **DDoS (Tấn công từ chối dịch vụ)** | 75,931 | 75,931 | **100.00%** | Nhận diện 100% qua lưu lượng gói SYN/UDP flood |
+| **C&C (Generic Command & Control)** | 3,081 | 3,076 | **99.84%** | Phát hiện tốt các kết nối điều khiển chung |
+| **Attack / BruteForce (Telnet/SSH)** | 1,278 | 1,277 | **99.92%** | Nhận diện chuẩn lưu lượng dò mật khẩu cổng 23/22 |
+| **Torii Botnet (C&C Reverse Shell)** | 6 | 4 | **66.67%** | Cải thiện từ `0/2` (11s) lên `4/6` (23s), vẫn sót 2 luồng tại ngưỡng `0.5` -> cần `Hybrid-L2`! |
 
-*Đánh giá theo kịch bản thực tế (`multiclass_evaluation_results.csv`):*
-- `Hajime`: Recall = `397,485 / 397,485` (**100.00%**)
-- `Hakai`: Recall = `1,601 / 1,601` (**100.00%**)
-- `Mirai-48`: Recall = `500,148 / 500,151` (**100.00%** — `99.9994%`)
-- `Mirai/Kenjiro`: Recall = `106,928 / 106,930` (**100.00%** — `99.9981%`)
-- `Mirai-Var`: Recall = `4,337 / 4,339` (**99.9539%**)
-- `Muhstik`: Recall = `29,155 / 29,159` (**99.99%**)
-- `Benign-Pure1`: TNR = `88 / 88` (**100.00%**) | `Benign-Pure2`: TNR = `309 / 309` (**100.00%**) | `C&C/FileDownload`: TNR = `855 / 855` (**100.00%**)
-- `Torii-1 & Torii-2`: Recall = `0 / 1` và `0 / 1` (**0.00%**)
+*Đối kiểm trên các tập phụ khác (`data_23s/evaluation_23s_summary.json`):*
+- Trên 3 Honeypots sạch thuần (`4-1`, `5-1`, `7-1`): đạt **TNR = `99.23%`** (`98.89%`, `99.27%`, `100.00%`).
+- Trên tập kiểm thử Legacy 11 kịch bản (`test_set.csv`, `1,139,259` dòng): đạt **Accuracy `99.9863%`**, **F1 `99.9925%`**, **ROC-AUC `0.999993`**, `FP=143`, `FN=13`.
+- Trên tập thô chưa lọc Data Hygiene (`test_23s_raw_unfiltered.parquet`, `690,553` dòng): Accuracy tụt còn `92.05%`, FPR vọt lên `64.97%` (`54,858` FP) vì chứa `54,817` dòng nhiễu xung đột nhãn cổng `23 S0 Benign`.
 
-### 2.2. Huấn luyện Mô hình Đa lớp Chuyên biệt (Multiclass LightGBM with Balanced Weights)
-Để phân biệt rạch ròi 6 lớp hành vi và khắc phục mất cân bằng lớp cực đoan, mô hình Multiclass LightGBM (`iot_nids_multiclass_bundle.joblib`) được huấn luyện trên `4,557,036` luồng với trọng số cân bằng lớp (`sample_weight` nghịch đảo tần suất) và tích hợp trực tiếp vào `live_demo/ai_nids_guardian_server.py`:
+### 2.2. Huấn luyện Mô hình Đa lớp 7 Hành vi (Multiclass LightGBM with Inverse-Frequency `sample_weight`)
+Mô hình `iot_nids_multiclass_bundle.joblib` được huấn luyện trên `2,542,956` luồng sạch với trọng số phạt nghịch đảo tần suất cho **7 lớp** (`multiclass_evaluation_results.csv`):
 
-| Lớp Hành Vi Tấn Công | Precision | Recall | F1-Score | Số Mẫu Test |
+| Lớp Hành Vi Tấn Công (7 Lớp) | Precision | Recall | F1-Score | Số Mẫu Test |
 |---|---|---|---|---|
-| **Attack / BruteForce** | 95.86% | 99.60% | **97.69%** | 1,487 |
-| **Benign** | 99.97% | 99.94% | **99.96%** | 99,592 |
-| **C&C (Generic)** | 84.33% | 96.70% | **90.09%** | 3,060 |
-| **DDoS** | 100.00% | 99.97% | **99.98%** | 2,961 |
-| **PortScan** | 99.99% | 99.94% | **99.97%** | 1,032,157 |
-| **Torii (C&C)** | 100.00% | 100.00% | **100.00%** | 2 |
-| **Macro Average** | **96.69%** | **99.36%** | **97.95%** | 1,139,259 |
-| **Weighted Average** | **99.94%** | **99.94%** | **99.94%** | 1,139,259 |
+| **Attack / BruteForce** | 98.75% | 99.22% | **98.99%** | 1,278 |
+| **Benign** | 99.80% | 99.91% | **99.85%** | 29,620 |
+| **C&C (Generic)** | 99.12% | 98.86% | **98.99%** | 3,081 |
+| **DDoS** | 100.00% | 100.00% | **100.00%** | 75,931 |
+| **Okiru** | 100.00% | 100.00% | **100.00%** | 130,920 |
+| **PortScan** | 99.99% | 99.98% | **99.99%** | 394,900 |
+| **Torii (C&C)** | 85.71% | 100.00% | **92.31%** | 6 |
+| **Macro Average (7 Lớp)** | **97.60%** | **99.73%** | **98.59%** | 635,736 |
+| **Weighted Average** | **99.98%** | **99.98%** | **99.98%** | 635,736 |
 
-- **Overall Accuracy (Multiclass 6-class):** `99.94%` (`1,138,519 / 1,139,259` luồng phân loại đúng lớp).
-- *File dữ liệu chi tiết:* `multiclass_evaluation_results.csv`
-- *Biểu đồ ma trận nhầm lẫn chuẩn hóa:* `report_assets/figure_multiclass_confusion_matrix.png`
-- *Biểu đồ slide Per-Family Recall:* `figures_slide/per_family_recall.png`
+- **Overall Accuracy (Multiclass 7-class):** **`99.98%`** (`99.9780%`), Macro F1 = **`98.59%`** (`98.5894%`), vượt qua mốc `97.95%` của phiên bản 11 kịch bản nhờ `Torii` bắt trọn `6/6 (100.00%)` và `Okiru` đạt `100.00%`.
 
 ---
 
 ## 3. MỤC 2: TRUE RETRAIN ABLATION STUDY, PERMUTATION IMPORTANCE & TREESHAP
 
 ### 3.1. True Retrain Ablation Study (Loại bỏ nhóm đặc trưng và Huấn luyện lại hoàn toàn)
-Thay vì thay giá trị bằng `0` lúc suy luận, mỗi kịch bản Ablation loại bỏ hoàn toàn nhóm đặc trưng khỏi ma trận đầu vào và **huấn luyện lại một mô hình LightGBM mới hoàn toàn** trên toàn bộ `4,557,036` luồng Train, sau đó kiểm thử trên `1,139,259` luồng Test:
+Mỗi kịch bản Ablation loại bỏ nhóm đặc trưng và huấn luyện lại hoàn toàn LightGBM điều chuẩn (`250 cây, max_depth=7, num_leaves=31, lr=0.08, colsample_bytree=0.7, reg_lambda=5.0`) trên `2,542,956` dòng Train, kiểm thử trên `635,736` dòng Clean Test (`ablation_study_results.csv`):
 
 | Kịch bản Kiểm Thử (True Retrain Ablation) | Số Cột Còn Lại | Accuracy | Precision | Recall | F1-Score | PR-AUC | Biến Động F1 (Delta F1) |
 |---|---|---|---|---|---|---|---|
-| **Baseline (Full 12 Features)** | 12 | 99.9917% | 99.9922% | 99.9987% | **99.9955%** | **0.999999** | **0.0000%** |
-| **Drop Both Ports (`id.resp_p` & `id.orig_p`)** | 10 | 99.1850% | 99.1180% | 99.9967% | **99.5554%** | **0.999258** | **-0.4400%** |
-| **Drop Flow Volume (6 cột bytes & packets)** | 6 | 99.9867% | 99.9869% | 99.9985% | **99.9927%** | **0.999999** | **-0.0028%** |
-| **Drop Categorical Group (`proto`, `conn_state`, `history`)** | 9 | 99.9900% | 99.9905% | 99.9986% | **99.9945%** | **0.999999** | **-0.0010%** |
-| **Drop Connection History (`history`)** | 11 | 99.9912% | 99.9910% | 99.9994% | **99.9952%** | **0.999999** | **-0.0003%** |
-| **Drop Flow Duration (`duration`)** | 11 | 99.9924% | 99.9926% | 99.9990% | **99.9958%** | **0.999999** | **+0.0003%** |
+| **Baseline (Full 12 Features)** | 12 | 99.9912% | 99.9932% | 99.9975% | **99.9954%** | **1.000000** | **0.0000%** |
+| **Drop Both Ports (`id.resp_p` & `id.orig_p`)** | 10 | 99.3724% | 99.3904% | 99.9548% | **99.6718%** | **0.998579** | **-0.3236%** |
+| **Drop Categorical Group (`proto`, `conn_state`, `history`)** | 9 | 99.9841% | 99.9860% | 99.9974% | **99.9917%** | **1.000000** | **-0.0037%** |
+| **Drop Flow Volume (6 cột bytes & packets)** | 6 | 99.9879% | 99.9894% | 99.9979% | **99.9936%** | **1.000000** | **-0.0017%** |
+| **Drop Connection History (`history`)** | 11 | 99.9915% | 99.9931% | 99.9980% | **99.9955%** | **1.000000** | **+0.0002%** |
+| **Drop Flow Duration (`duration`)** | 11 | 99.9915% | 99.9934% | 99.9977% | **99.9955%** | **1.000000** | **+0.0002%** |
 
 ### 3.2. Stratified 50k Permutation Importance & Native TreeSHAP (10k Stratified Test)
-Để đo đóng góp nội tại của từng đặc trưng trên mô hình Baseline đã đóng gói mà không bị sai lệch do dự phòng giữa các đặc trưng tương quan:
 - **Stratified 50,000 Permutation Importance (`permutation_importance_results.csv`):**
-  1. `id.resp_p`: `0.1320` (± `0.00025`)
-  2. `proto`: `0.0190` (± `0.00021`)
-  3. `orig_bytes`: `0.0062` (± `0.00008`)
-  4. `history`: `0.0048` (± `0.00015`)
-  5. `orig_ip_bytes`: `0.0032` (± `0.00012`)
-  6. `id.orig_p`: `0.0009` | `conn_state`: `0.0008`
-- **Native TreeSHAP (`shap_feature_importance.csv` — 10,000 mẫu phân tầng từ `test_set.csv`):**
-  1. `id.resp_p`: `1.8130`
-  2. `proto`: `1.7338`
-  3. `orig_ip_bytes`: `0.4972`
-  4. `history`: `0.4791`
-  5. `id.orig_p`: `0.0481`
-  6. `orig_bytes`: `0.0412`
-  7. `duration`: `0.0317`
-  8. `conn_state`: `0.0161`
-  9. `orig_pkts`: `0.0122`
-  10. `resp_pkts`: `0.0077`
-  11. `resp_ip_bytes`: `0.0031`
-  12. `resp_bytes`: `0.0009`
-- **LightGBM Split Counts (`iot_nids_bundle.joblib`):** `id.resp_p = 1,522`, `id.orig_p = 281`, `conn_state = 217`, `duration = 207`, `orig_ip_bytes = 203`, `history = 180`, `proto = 87`.
+  1. `id.resp_p`: `0.035207` (± `0.000608`)
+  2. `proto`: `0.003893` (± `0.000401`)
+  3. `id.orig_p`: `0.003180` (± `0.000216`)
+  4. `orig_ip_bytes`: `0.002973` (± `0.000189`)
+  5. `conn_state`: `0.001640` (± `0.000028`)
+  6. `history`: `0.000700` (± `0.000028`)
+- **Native TreeSHAP (`shap_feature_importance.csv` — 10,000 mẫu phân tầng từ `test_23s`):**
+  1. `id.resp_p`: `1.3935`
+  2. `id.orig_p`: `0.9372`
+  3. `proto`: `0.6827`
+  4. `orig_ip_bytes`: `0.5416`
+  5. `orig_pkts`: `0.4344`
+  6. `history`: `0.4063`
+  7. `duration`: `0.3177`
+  8. `conn_state`: `0.1298`
+  9. `resp_pkts`: `0.0275`
+  10. `resp_ip_bytes`: `0.0090`
+  11. `orig_bytes`: `0.0064`
+  12. `resp_bytes`: `0.0027`
+- **LightGBM Split Counts (`iot_nids_bundle.joblib`, tổng `7,034` splits):** `id.resp_p = 2,201`, `id.orig_p = 1,299`, `orig_ip_bytes = 663`, `duration = 643`, `history = 522`, `conn_state = 416`, `orig_pkts = 411`, `resp_pkts = 243`, `orig_bytes = 223`, `resp_ip_bytes = 206`, `proto = 130`, `resp_bytes = 77`.
 
 ### Nhận xét Khoa học từ True Retrain Ablation, Permutation & SHAP:
-1. **Khả năng bù trừ chéo (Feature Redundancy) khi huấn luyện lại:** Ngay cả khi loại bỏ hoàn toàn cả hai cổng mạng (`id.resp_p` & `id.orig_p`), mô hình LightGBM huấn luyện lại vẫn đạt `F1 = 99.5554%` (`PR-AUC = 0.999258`, suy giảm chỉ `-0.4400%`). Điều này chứng minh mô hình học được cấu trúc hành vi gói tin (kích thước IP, giao thức `proto`, cờ TCP `history`, `conn_state`) thay vì lệ thuộc mù quáng vào cổng đích.
-2. **Vai trò dẫn đầu nhất quán của `id.resp_p` và `proto`:** Cả 3 phương pháp độc lập (Split Count `1,522`, TreeSHAP `1.8130`, Permutation `0.1320`) đều khẳng định `id.resp_p` là đặc trưng quan trọng nhất, theo sau là `proto` (SHAP `1.7338`, Permutation `0.0190`), `orig_ip_bytes` (SHAP `0.4972`), và `history` (SHAP `0.4791`).
-3. **Bác bỏ giả thuyết lọc tĩnh theo `conn_state = S0`:** Biểu đồ `report_assets/fig18_port_connstate_heatmap.png` chứng minh trên toàn bộ `1,139,259` luồng test rằng **90.87%** lưu lượng `Benign` cũng mang trạng thái `S0` (chủ yếu UDP cổng 53, 123 timeout). Do đó mô hình buộc phải phối hợp đa chiều `id.resp_p + proto + orig_ip_bytes + history`.
-
-*File dữ liệu chi tiết:* `ablation_study_results.csv`, `permutation_importance_results.csv`, `shap_feature_importance.csv`
-*Biểu đồ trực quan:* `report_assets/figure_ablation_study.png`, `report_assets/fig24_shap_summary.png`, `figures_slide/ablation.png`
+1. **Phân bổ đóng góp đều đặn hơn nhờ `colsample_bytree=0.7`:** Khi so sánh với bản 11 kịch bản (`Drop Both Ports` giảm `-0.4400%` xuống `99.5554%`), mô hình V2 trên 23 kịch bản có độ giảm còn ít hơn (**`-0.3236%`** xuống **`99.6718%`**), đồng thời TreeSHAP ghi nhận cả `orig_ip_bytes` (`0.5416`), `orig_pkts` (`0.4344`), `history` (`0.4063`) và `duration` (`0.3177`) đều đóng góp thực chất.
+2. **Bác bỏ giả thuyết lọc tĩnh theo `conn_state = S0`:** Biểu đồ `report_assets/fig18_port_connstate_heatmap.png` chứng minh trên toàn bộ `635,736` luồng Clean Test rằng **`84.21%`** lưu lượng `Benign` cũng mang trạng thái `S0` (chủ yếu UDP cổng `53`/`123`), do đó AI buộc phải kết hợp đa đặc trưng thay vì luật `if conn_state == 'S0'`.
 
 ---
 
-## 4. MỤC 3: ĐÁNH GIÁ NGOÀI MIỀN (CLEAN 4-SCENARIO LOSO OOD) & ĐỐI CHỨNG TORII
+## 4. MỤC 3: ĐÁNH GIÁ NGOÀI MIỀN (CLEAN 5-SCENARIO LOSO OOD) & ĐỐI CHỨNG TORII
 
 ### 4.1. Thiết lập Thí nghiệm Clean Leave-One-Scenario-Out (Zero Contamination)
-Để đo lường trung thực khả năng khái quát hóa khi gặp họ mã độc chưa từng thấy (Zero-Day / OOD) mà hoàn toàn không có rò rỉ giữa Train và Test:
-- **Tập Train mỗi fold LOSO:** Lấy từ `train_set.csv` (`4,557,036` dòng) **loại bỏ 100%** mọi bản ghi thuộc kịch bản đang kiểm thử (held-out family). Fresh `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` được `fit` CHỈ trên tập Train của fold đó.
-- **Fixed Benign Hold-out Pool (`50,000` mẫu):** Rút 100% từ `test_set.csv` (loại trừ Torii, `random_state=42`), đảm bảo **0% giao cắt** với bất kỳ fold Train nào.
-- **4 kịch bản LOSO độc lập:** `Hakai`, `Muhstik`, `Mirai-Var`, `Torii`.
-- **Đối chứng Torii Raw (`Capture-20-1_Torii.labeled` + `Capture-21-1_Torii.labeled`, `6,495` luồng):** Gồm `30` luồng Torii C&C độc hại và `6,465` luồng Benign nền, so sánh giữa `Deployed_Bundle_on_Torii_Raw` (có hạn chế trùng lặp `28/30` mẫu Torii trong `train_set.csv`) và `Strict_OOD_on_Torii_Raw` (`0` mẫu Torii trong Train).
+- **Tập Train mỗi fold LOSO:** Lấy từ `train_23s` (`2,542,956` dòng) **loại bỏ 100%** mọi bản ghi thuộc họ/kịch bản đang kiểm thử (`held-out family`). Fresh `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` được `fit` CHỈ trên fold Train đó.
+- **Fixed Benign Hold-out Pool (`26,599` mẫu):** Rút 100% từ `test_23s` (loại trừ kịch bản đang hold-out), đảm bảo **0% giao cắt** với bất kỳ fold Train nào.
+- **5 kịch bản LOSO độc lập:** `Hakai`, `Muhstik`, `Mirai-Var`, `Torii`, và **`Okiru`** (họ mới lớn của 23 kịch bản).
+- **Đối chứng Torii Raw (`Capture-20-1` + `21-1`, `6,495` luồng):** `30` luồng Torii C&C và `6,465` luồng Benign nền, đối sánh giữa `Deployed_Bundle_on_Torii_Raw` (overlap `24/30` Torii trong `train_23s`) và `Strict_OOD_on_Torii_Raw` (`0` mẫu Torii trong Train).
 
-### 4.2. Bảng Kết quả Thực nghiệm 4-Scenario LOSO & Torii Raw (`ood_evaluation_results.csv`)
+### 4.2. Bảng Kết quả Thực nghiệm 5-Scenario LOSO & Torii Raw (`ood_evaluation_results.csv`)
 
 | Kịch Bản Kiểm Thử | Mẫu Train | Malicious / Benign Test | Accuracy | Precision | Recall | F1@0.5 | ROC-AUC | PR-AUC | FPR | FNR |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **`LOSO_Hakai`** | 4,548,655 | 1,601 / 50,000 | 96.85% | 0.00% | 0.00% | **0.00%** | 0.00004 | **0.0202** | 0.054% | 100.00% |
-| **`LOSO_Muhstik`** | 4,437,068 | 29,159 / 50,000 | 93.97% | 98.76% | 84.70% | **91.19%** | 0.9595 | **0.9480** | 0.62% | 15.30% |
-| **`LOSO_Mirai-Var`** | 4,538,607 | 4,339 / 50,000 | 91.98% | 35.59% | 0.48% | **0.95%** | 0.8187 | **0.2840** | 0.076% | 99.52% |
-| **`LOSO_Torii`** | 4,551,801 | 30 / 50,000 | 99.85% | 0.00% | 0.00% | **0.00%** | 0.9783 | **0.0191** | 0.09% | 100.00% |
-| **`Deployed_Bundle_on_Torii_Raw`** *(Overlap 28/30)* | 4,557,036 | 30 / 6,465 | 99.71% | 100.00% | **36.67%** (`11/30`) | **53.66%** | 1.0000 | **1.0000** | 0.00% | 63.33% |
-| **`Strict_OOD_on_Torii_Raw`** *(Zero Torii)* | 4,551,801 | 30 / 6,465 | 99.54% | 0.00% | **0.00%** (`0/30`) | **0.00%** | 0.9998 | **0.9432** | 0.00% | 100.00% |
+| **`LOSO_Hakai`** | 2,534,633 | 1,644 / 26,599 | 95.33% | 90.93% | 21.96% | **35.37%** | 0.9973 | **0.8969** | 0.135% | 78.04% |
+| **`LOSO_Muhstik`** | 2,418,074 | 30,314 / 26,599 | 90.75% | 99.86% | 82.76% | **90.51%** | 0.9954 | **0.9956** | 0.132% | 17.24% |
+| **`LOSO_Mirai-Var`** | 2,524,441 | 4,245 / 26,599 | 95.72% | 99.06% | 69.59% | **81.75%** | 0.9933 | **0.9627** | 0.105% | 30.41% |
+| **`LOSO_Torii`** | 2,537,760 | 30 / 26,599 | 99.78% | 0.00% | 0.00% | **0.00%** | 0.9665 | **0.0626** | 0.109% | 100.00% |
+| **`LOSO_Okiru`** | 2,019,568 | 130,920 / 26,599 | 58.26% | 99.94% | 49.81% | **66.48%** | 0.9983 | **0.9994** | 0.150% | 50.19% |
+| **`Deployed_Bundle_on_Torii_Raw`** *(Overlap 24/30)* | 2,542,956 | 30 / 6,465 | 99.85% | 100.00% | **66.67%** (`20/30`) | **80.00%** | 1.0000 | **1.0000** | 0.00% | 33.33% |
+| **`Strict_OOD_on_Torii_Raw`** *(Zero Torii)* | 2,537,760 | 30 / 6,465 | 99.54% | 0.00% | **0.00%** (`0/30`) | **0.00%** | 0.9998 | **0.9157** | 0.00% | 100.00% |
 
-#### Giải phẫu Thực nghiệm Hiện tượng `LOSO_Hakai` (`ROC-AUC = 0.00004`, `FNR = 100.00%`)
-Để lý giải cơ chế khiến `LOSO_Hakai` đạt `ROC-AUC = 0.00004` (`PR-AUC = 0.0202`, `FNR = 100.00%`) — thấp hơn cả ngưỡng ngẫu nhiên `0.5` — nhóm đã kiểm tra trực tiếp phân phối dữ liệu đầu vào, phân phối xác suất `P(mal)` và giá trị Signed TreeSHAP của fold `LOSO_Hakai`:
-- **Tính đồng nhất tuyệt đối về cổng và kích thước gói của Hakai:** Toàn bộ `1,601 / 1,601 (100.00%)` luồng Hakai độc hại trong `test_set.csv` đều nhắm duy nhất cổng `id.resp_p = 50` (`proto = tcp`, `conn_state = S0`, `history = S`, `orig_ip_bytes = 60` trên `1,196` mẫu hoặc `180` trên `405` mẫu, `orig_pkts = 1` trên `1,196` mẫu hoặc `3` trên `405` mẫu).
-- **Không do `unknown (-1)` mà do nghịch đảo nhãn tại cổng `50`:** Tỷ lệ category `unknown (-1)` là `0.00%` ở cả `proto`, `conn_state`, `history` và `0.00%` cổng `id.resp_p` chưa xuất hiện trong fold train; tuy nhiên trong `fold_tr` (`4,548,655` dòng), cổng `id.resp_p = 50` chỉ xuất hiện `5` lần và **`0/5 (0.00%)` mang nhãn Malicious (`100%` Benign)**.
-- **Phân phối xác suất `P(mal)` tách biệt hoàn toàn về phía âm:** `1,601 / 1,601 (100%)` luồng Hakai rơi trọn vào bin `[0, 1e-5)` (toàn bộ phân vị từ min đến max đều `< 1e-5`), trong khi trên Benign Hold-out (`N = 50,000`) chỉ có `4/50,000` mẫu rơi vào `[0, 1e-5)` (`39,146` mẫu trong `[1e-5, 1e-4)`, `9,328` mẫu trong `[1e-4, 1e-3)`, `1,187` mẫu trong `[1e-3, 1e-2)`, trung vị = `0.000036`).
-- **Định lượng bằng Signed TreeSHAP (`base_value = +9.6777`):** Trung bình đóng góp SHAP trên tập Hakai cho thấy `id.resp_p = -19.6929` và `orig_ip_bytes = -5.1986` kéo xác suất dự đoán của Hakai xuống thấp hơn **99.996%** tập Benign, trực tiếp giải thích kết quả `ROC-AUC = 0.00004`, `PR-AUC = 0.0202`, `FNR = 100.00%`.
-
-### 4.3. Phân tích Bản chất Hiện tượng OOD và Vai trò của Hybrid-L2:
-1. **Sự phân hóa giữa họ đồng dạng và họ hoàn toàn mới:**
-   - Với `LOSO_Muhstik`, các hành vi quét/lây nhiễm có độ tương đồng cấu trúc cao với Mirai/Hajime nên ngay cả khi loại bỏ hoàn toàn Muhstik khỏi Train, mô hình vẫn khái quát hóa đạt `F1 = 91.19%` (`Recall = 84.70%`, `PR-AUC = 0.9480`).
-   - Ngược lại, với các biến thể có chữ ký cổng/hành vi dịch chuyển mạnh (`LOSO_Hakai`: `F1 = 0.00%`, `PR-AUC = 0.0202`; `LOSO_Mirai-Var`: `F1 = 0.95%`, `PR-AUC = 0.2840`; `LOSO_Torii`: `F1 = 0.00%`, `PR-AUC = 0.0191`), mô hình Supervised LightGBM thuần túy bị bỏ sót gần như hoàn toàn ở ngưỡng mặc định `0.5`.
-2. **Cái bẫy ROC-AUC trên dữ liệu mất cân bằng cực đoan:**
-   - Ở `LOSO_Torii`, `ROC-AUC` đạt tới **0.9783** (và `0.9998` trên `Strict_OOD_on_Torii_Raw`) dù `Recall = 0.00%` (`0/30`). Lý do là `50,000` mẫu Benign áp đảo tuyệt đối khiến `PR-AUC = 0.0191` mới phản ánh đúng sự thất bại của mô hình khi tách 30 luồng Torii giữa 50k luồng nền.
-   - Đồng thời, kết quả `Deployed_Bundle_on_Torii_Raw` (`Recall = 11/30 = 36.67%`, `F1 = 53.66%`) được công bố minh bạch kèm ghi chú **OOD Overlap Limitation** (`28/30` mẫu Torii có mặt trong `train_set.csv` do Stratified 80/20).
-3. **Luận cứ khoa học bảo vệ kiến trúc Phòng thủ Đa tầng (Hybrid ML + L2 Heuristic):**
-   - Việc công bố trung thực giới hạn OOD là đóng góp học thuật cốt lõi, chứng minh **Supervised ML đơn lẻ không đủ để bắt Zero-Day C&C**.
-   - Trong hệ thống triển khai thực tế (`ai_nids_guardian_server.py`, số liệu `demo_results_summary.json`):
-     * **ML trực tiếp (LightGBM, `pred==1`):** Phát hiện `21/28 (75.0%)` luồng độc hại (`Benign 0/4 = 0.0% FP`, `Mirai Scan 4/8 = 50.0%`, `Telnet Brute-Force 6/6 = 100.0%`, `Torii C&C 1/4 = 25.0%` tại cổng `6667`, `Hajime DDoS 10/10 = 100.0%`).
-     * **Hệ thống (`ML + IP-Blacklist`, không L2):** Chặn `27/28 (96.4%)` (`21` luồng bắt trực tiếp bởi ML + `6` luồng bị chặn thêm qua cổng khóa IP-Blacklist gồm `4` Mirai + `2` Torii sau luồng đầu tiên; `Benign 0/4 = 0.0% FP`).
-     * **Hệ thống Hybrid-L2:** Chặn **`28/28 (100.0%)`** (`21` ML + `1` L2-only trên luồng Torii cổng `4444` đầu tiên + `6` IP-Blacklist; `Torii 4/4 = 100.0%`, `Benign 0/4 = 0.0% FP`). Độ trễ Guardian AI EMA `0.28–0.36 ms`, HTTP E2E `/api/inspect_flow` mean `7.04 ms` (`P95 = 12.37 ms`).
-     * *Công bố minh bạch về profile Torii demo:* Việc mức hệ thống không L2 tăng từ `24/28 -> 27/28` khi KHÔNG retrain hoàn toàn là do sửa kịch bản Torii giả lập sang hành vi thực tế (`SF`, `ShADadFf`, phiên dài thay cho `S0`/1-gói mâu thuẫn), không phải mô hình ML tự mạnh lên; năng lực khoa học thật trên Torii vẫn đo qua OOD (`11/30` Deployed Overlap, `0/30` Strict OOD).
-
-*File dữ liệu chi tiết:* `ood_evaluation_results.csv`
-*Biểu đồ đối sánh:* `report_assets/fig23_loso_ood_matrix.png`, `report_assets/figure_ood_pr_roc_curve.png`, `figures_slide/ood_results.png`
+### 4.3. Bước nhảy vọt từ 11 Kịch bản lên 23 Kịch bản và Vai trò Bắt buộc của `Hybrid-L2`
+1. **Đa dạng 23 kịch bản giúp nâng mạnh khái quát hóa ngoài miền (OOD):**
+   - `LOSO_Mirai-Var` tăng vọt từ `0.95%` (V1 11s) lên **`81.75%`** (`PR-AUC = 0.9627`).
+   - `LOSO_Hakai` tăng từ `0.00%` (`ROC = 0.00004` trên 11s vì chỉ có `5` dòng Benign cổng `50` ở Train) lên **`35.37%`** (`ROC-AUC = 0.9973`, `PR-AUC = 0.8969`).
+   - Họ mới `LOSO_Okiru` đạt ngay **`66.48%`** (`PR-AUC = 0.9994`) dù chưa từng xuất hiện trong tập Train của fold đó.
+2. **Điểm mù còn tồn tại trên `LOSO_Torii` (`0/30` tại ngưỡng `0.5`):** Dù `ROC-AUC = 0.9665` (và `0.9998` trên `Strict_OOD_on_Torii_Raw`), vì `Torii` chỉ gửi kết nối C&C ẩn danh rất ít gói và mang cấu trúc giống lưu lượng hợp lệ nên xác suất nằm dưới ngưỡng `0.5` (`PR-AUC = 0.0626`).
+3. **Vai trò kết hợp của `Hybrid-L2` trên Live Demo (`demo_results_summary.json`):**
+   - **ML trực tiếp (LightGBM, `pred==1`):** Phát hiện **`23/28 (82.14%)`** (`Benign 0/4 = 0.0% FP`, `Mirai Scan 6/8 = 75.0%`, `Telnet Brute-Force 6/6 = 100.0%`, `Torii C&C 1/4 = 25.0%`, `Hajime DDoS 10/10 = 100.0%`).
+   - **Hệ thống (`ML + IP-Blacklist`, không L2):** Chặn **`27/28 (96.4%)`** (`23` ML + `4` gate_reblocked).
+   - **Hệ thống Hybrid-L2:** Chặn **`28/28 (100.0%)`** (`23` ML + `1` L2-only trên luồng Torii cổng `4444` đầu tiên + `4` gate_reblocked; `Torii 4/4`, `Benign 0/4 = 0.0% FP`). Guardian AI EMA `0.23–0.26 ms`, HTTP E2E mean `5.971 ms` (`P95 = 16.254 ms`).
 
 ---
 
-## 5. HƯỚNG DẪN TÁI LẬP TOÀN BỘ KẾT QUẢ THỰC NGHIỆM
+## 5. HƯỚNG DẪN TÁI LẬP TOÀN BỘ KẾT QUẢ THỰC NGHIỆM (23 SCENARIOS)
 
-Toàn bộ các con số và biểu đồ trong báo cáo này đều có thể tái tạo bằng các lệnh độc lập sau:
+```powershell
+# 1. Xây dựng tập 23 kịch bản sạch nhiễu (Parquet)
+python scripts/build_23scenarios_dataset.py
 
-```bash
-# 1. Đánh giá đa lớp & Recall chi tiết từng họ mã độc
+# 2. Huấn luyện 5 mô hình Nhị phân & Đa lớp 7 hành vi trên 23s
+python train_pipeline.py --dataset-mode 23s
+
+# 3. Đánh giá tổng hợp 23s, kiểm tra chéo Legacy 1.14M, Honeypot & mất cân bằng 20.5:1
+python scripts/evaluate_23s_full.py
+
+# 4. Bộ đánh giá khoa học nâng cao (ROC, Multiclass 7 lớp, Ablation, 5-LOSO OOD, TreeSHAP)
+python scripts/compute_roc.py
 python scripts/evaluate_multiclass.py
-
-# 2. True Retrain Ablation Study & Stratified 50k Permutation Importance
 python scripts/evaluate_ablation.py
-
-# 3. Đánh giá ngoài miền Clean 4-Scenario LOSO OOD & Torii Raw
 python scripts/evaluate_ood.py
-
-# 4. Native TreeSHAP trên 10,000 mẫu phân tầng
 python scripts/evaluate_shap.py
-
-# 5. Phân tích EDA chuyên sâu (fig17..fig22)
-python scripts/generate_advanced_eda.py
 ```
-
-Mọi dữ liệu đầu ra được ghi nhận vào các file CSV tương ứng và các biểu đồ đồ họa độ phân giải cao (300 DPI) tại `report_assets/` và `figures_slide/`.

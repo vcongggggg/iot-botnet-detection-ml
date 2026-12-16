@@ -1,25 +1,25 @@
 {
-  "run_id": "8416cf5e235d",
-  "timestamp": "2026-12-07T21:26:21.749103",
+  "run_id": "f16ba961f00f",
+  "timestamp": "2026-12-16T06:57:31.849365",
   "e2e_http_latency_ms": {
-    "mean": 7.035,
-    "p95": 12.373
+    "mean": 5.971,
+    "p95": 16.254
   },
   "ml_only": {
-    "ml_direct_detections": 21,
+    "ml_direct_detections": 23,
     "ml_direct_total": 28,
-    "ml_direct_rate_pct": 75.0,
+    "ml_direct_rate_pct": 82.14,
     "runs": [
       {
         "run": 1,
         "blocked": 27,
         "total": 28,
         "benign_blocked": 0,
-        "ml_direct_detections": 21,
+        "ml_direct_detections": 23,
         "ml_direct_total": 28,
         "l2_only_blocked": 0,
-        "gate_reblocked": 6,
-        "dashboard_malicious_count": 21,
+        "gate_reblocked": 4,
+        "dashboard_malicious_count": 23,
         "dashboard_blocked_requests": 27,
         "benign_ml_direct_fp": 0
       },
@@ -28,11 +28,11 @@
         "blocked": 27,
         "total": 28,
         "benign_blocked": 0,
-        "ml_direct_detections": 21,
+        "ml_direct_detections": 23,
         "ml_direct_total": 28,
         "l2_only_blocked": 0,
-        "gate_reblocked": 6,
-        "dashboard_malicious_count": 21,
+        "gate_reblocked": 4,
+        "dashboard_malicious_count": 23,
         "dashboard_blocked_requests": 27,
         "benign_ml_direct_fp": 0
       },
@@ -41,16 +41,16 @@
         "blocked": 27,
         "total": 28,
         "benign_blocked": 0,
-        "ml_direct_detections": 21,
+        "ml_direct_detections": 23,
         "ml_direct_total": 28,
         "l2_only_blocked": 0,
-        "gate_reblocked": 6,
-        "dashboard_malicious_count": 21,
+        "gate_reblocked": 4,
+        "dashboard_malicious_count": 23,
         "dashboard_blocked_requests": 27,
         "benign_ml_direct_fp": 0
       }
     ],
-    "guardian_avg_inference_ms": 0.28,
+    "guardian_avg_inference_ms": 0.26,
     "per_scenario": {
       "Benign SmartHome Traffic": {
         "total": 4,
@@ -61,8 +61,8 @@
       },
       "Mirai Port Scan (S0)": {
         "total": 8,
-        "mean_ml_direct_detections": 4.0,
-        "ml_direct_rate_pct": 50.0,
+        "mean_ml_direct_detections": 6.0,
+        "ml_direct_rate_pct": 75.0,
         "mean_blocked": 8.0,
         "block_rate_pct": 100.0
       },
@@ -90,20 +90,20 @@
     }
   },
   "hybrid_l2": {
-    "ml_direct_detections": 21,
+    "ml_direct_detections": 23,
     "ml_direct_total": 28,
-    "ml_direct_rate_pct": 75.0,
+    "ml_direct_rate_pct": 82.14,
     "runs": [
       {
         "run": 1,
         "blocked": 28,
         "total": 28,
         "benign_blocked": 0,
-        "ml_direct_detections": 21,
+        "ml_direct_detections": 23,
         "ml_direct_total": 28,
         "l2_only_blocked": 1,
-        "gate_reblocked": 6,
-        "dashboard_malicious_count": 22,
+        "gate_reblocked": 4,
+        "dashboard_malicious_count": 24,
         "dashboard_blocked_requests": 28,
         "benign_ml_direct_fp": 0
       },
@@ -112,11 +112,11 @@
         "blocked": 28,
         "total": 28,
         "benign_blocked": 0,
-        "ml_direct_detections": 21,
+        "ml_direct_detections": 23,
         "ml_direct_total": 28,
         "l2_only_blocked": 1,
-        "gate_reblocked": 6,
-        "dashboard_malicious_count": 22,
+        "gate_reblocked": 4,
+        "dashboard_malicious_count": 24,
         "dashboard_blocked_requests": 28,
         "benign_ml_direct_fp": 0
       },
@@ -125,16 +125,16 @@
         "blocked": 28,
         "total": 28,
         "benign_blocked": 0,
-        "ml_direct_detections": 21,
+        "ml_direct_detections": 23,
         "ml_direct_total": 28,
         "l2_only_blocked": 1,
-        "gate_reblocked": 6,
-        "dashboard_malicious_count": 22,
+        "gate_reblocked": 4,
+        "dashboard_malicious_count": 24,
         "dashboard_blocked_requests": 28,
         "benign_ml_direct_fp": 0
       }
     ],
-    "guardian_avg_inference_ms": 0.36,
+    "guardian_avg_inference_ms": 0.23,
     "per_scenario": {
       "Benign SmartHome Traffic": {
         "total": 4,
@@ -145,8 +145,8 @@
       },
       "Mirai Port Scan (S0)": {
         "total": 8,
-        "mean_ml_direct_detections": 4.0,
-        "ml_direct_rate_pct": 50.0,
+        "mean_ml_direct_detections": 6.0,
+        "ml_direct_rate_pct": 75.0,
         "mean_blocked": 8.0,
         "block_rate_pct": 100.0
       },

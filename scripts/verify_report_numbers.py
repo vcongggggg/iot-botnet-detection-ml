@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Comprehensive Canonical Consistency Verifier for IoT-NIDS Pipeline (Option A).
+Comprehensive Canonical Consistency Verifier for IoT-NIDS Pipeline (Option B - 23 Scenarios V2.2).
 
 Verifies consistency across:
 1. Experimental CSVs & JSON summary (`benchmark_results.csv`, `roc_auc_results.csv`,
@@ -124,18 +124,18 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
             errors.append("benchmark_results.csv missing 'Logistic Regression' row")
         else:
             lr_acc = float(lr_rows.iloc[0]["Accuracy"])
-            if not math.isclose(lr_acc, 0.9884565, abs_tol=1e-4):
-                errors.append(f"benchmark_results.csv LR Accuracy={lr_acc:.6f}, expected ~0.988456 (98.85%)")
+            if not math.isclose(lr_acc, 0.992484, abs_tol=1e-4):
+                errors.append(f"benchmark_results.csv LR Accuracy={lr_acc:.6f}, expected ~0.992484 (99.25%)")
 
         if lgbm_rows.empty:
             errors.append("benchmark_results.csv missing 'LightGBM' row")
         else:
             lgbm_time = float(lgbm_rows.iloc[0]["Train_Time_s"])
             lgbm_f1 = float(lgbm_rows.iloc[0]["F1-Score"])
-            if not (20.20 <= lgbm_time <= 20.40):
-                errors.append(f"benchmark_results.csv LightGBM Train_Time_s={lgbm_time:.4f}, expected ~20.30s")
-            if not math.isclose(lgbm_f1, 0.9999548, abs_tol=1e-4):
-                errors.append(f"benchmark_results.csv LightGBM F1-Score={lgbm_f1:.6f}, expected ~0.999955 (99.9955%)")
+            if not (40.0 <= lgbm_time <= 50.0):
+                errors.append(f"benchmark_results.csv LightGBM Train_Time_s={lgbm_time:.4f}, expected ~45.24s in [40, 50]")
+            if not math.isclose(lgbm_f1, 0.9999538, abs_tol=1e-4):
+                errors.append(f"benchmark_results.csv LightGBM F1-Score={lgbm_f1:.6f}, expected ~0.999954 (99.9954%)")
 
     # 2. roc_auc_results.csv
     roc_path = os.path.join(base_dir, "roc_auc_results.csv")
@@ -151,29 +151,29 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
         else:
             lgbm_roc = float(lgbm_roc_rows.iloc[0]["ROC_AUC"])
             lgbm_pr = float(lgbm_roc_rows.iloc[0]["PR_AUC"])
-            if not math.isclose(lgbm_roc, 0.999992, abs_tol=5e-5):
-                errors.append(f"roc_auc_results.csv LGBM ROC_AUC={lgbm_roc:.6f}, expected ~0.999992")
-            if not math.isclose(lgbm_pr, 0.999999, abs_tol=5e-5):
-                errors.append(f"roc_auc_results.csv LGBM PR_AUC={lgbm_pr:.6f}, expected ~0.999999")
+            if not math.isclose(lgbm_roc, 0.999998, abs_tol=5e-5):
+                errors.append(f"roc_auc_results.csv LGBM ROC_AUC={lgbm_roc:.6f}, expected ~0.999998")
+            if not math.isclose(lgbm_pr, 1.000000, abs_tol=5e-5):
+                errors.append(f"roc_auc_results.csv LGBM PR_AUC={lgbm_pr:.6f}, expected ~1.000000")
         if lr_roc_rows.empty:
             errors.append("roc_auc_results.csv missing Logistic Regression row")
         else:
             lr_roc = float(lr_roc_rows.iloc[0]["ROC_AUC"])
-            if not math.isclose(lr_roc, 0.992799, abs_tol=1e-4):
-                errors.append(f"roc_auc_results.csv LR ROC_AUC={lr_roc:.6f}, expected ~0.992799")
+            if not math.isclose(lr_roc, 0.962827, abs_tol=1e-4):
+                errors.append(f"roc_auc_results.csv LR ROC_AUC={lr_roc:.6f}, expected ~0.962827")
 
     # 3. multiclass_evaluation_results.csv
     mc_path = os.path.join(base_dir, "multiclass_evaluation_results.csv")
     _require_file(mc_path, "multiclass_evaluation_results.csv")
     df_mc = pd.read_csv(mc_path)
-    mc_rows = df_mc[df_mc["Evaluation_Section"] == "Multiclass_Classifier_6_Classes"]
-    if len(mc_rows) != 6:
-        errors.append(f"multiclass_evaluation_results.csv expected 6 Multiclass rows, got {len(mc_rows)}")
+    mc_rows = df_mc[df_mc["Evaluation_Section"] == "Multiclass_Classifier_7_Classes"]
+    if len(mc_rows) != 7:
+        errors.append(f"multiclass_evaluation_results.csv expected 7 Multiclass rows, got {len(mc_rows)}")
     else:
         macro_f1_pct = float(mc_rows["F1_Score"].astype(float).mean() * 100.0)
-        if not math.isclose(macro_f1_pct, 97.95, abs_tol=0.05):
+        if not math.isclose(macro_f1_pct, 98.59, abs_tol=0.05):
             errors.append(
-                f"multiclass_evaluation_results.csv computed Macro Avg F1={macro_f1_pct:.4f}%, expected ~97.95%"
+                f"multiclass_evaluation_results.csv computed Macro Avg F1={macro_f1_pct:.4f}%, expected ~98.59%"
             )
     benign_rows = df_mc[
         (df_mc["Evaluation_Section"] == "Binary_Model_Per_Family")
@@ -184,10 +184,10 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
     else:
         benign_tnr = float(benign_rows.iloc[0]["Rate_Percent"])
         benign_fpr = 100.0 - benign_tnr
-        if not math.isclose(benign_tnr, 99.9187, abs_tol=0.02):
-            errors.append(f"multiclass_evaluation_results.csv Benign TNR={benign_tnr:.4f}%, expected ~99.92%")
-        if not math.isclose(benign_fpr, 0.0813, abs_tol=0.02):
-            errors.append(f"multiclass_evaluation_results.csv Benign FPR={benign_fpr:.4f}%, expected ~0.08%")
+        if not math.isclose(benign_tnr, 99.8616, abs_tol=0.02):
+            errors.append(f"multiclass_evaluation_results.csv Benign TNR={benign_tnr:.4f}%, expected ~99.86%")
+        if not math.isclose(benign_fpr, 0.1384, abs_tol=0.02):
+            errors.append(f"multiclass_evaluation_results.csv Benign FPR={benign_fpr:.4f}%, expected ~0.14%")
 
     # 4. ablation_study_results.csv
     abl_path = os.path.join(base_dir, "ablation_study_results.csv")
@@ -199,17 +199,17 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
         errors.append("ablation_study_results.csv missing Baseline scenario")
     else:
         base_f1 = float(base_rows.iloc[0]["F1_Score"])
-        if not math.isclose(base_f1, 0.9999548, abs_tol=1e-4):
-            errors.append(f"ablation_study_results.csv Baseline F1={base_f1:.6f}, expected ~0.999955")
+        if not math.isclose(base_f1, 0.9999538, abs_tol=1e-4):
+            errors.append(f"ablation_study_results.csv Baseline F1={base_f1:.6f}, expected ~0.999954")
     if ports_rows.empty:
         errors.append("ablation_study_results.csv missing 'Drop Both Ports' scenario")
     else:
         ports_f1 = float(ports_rows.iloc[0]["F1_Score"])
         ports_delta = float(ports_rows.iloc[0]["Delta_F1_Percent"])
-        if not math.isclose(ports_f1, 0.9955543, abs_tol=1e-4):
-            errors.append(f"ablation_study_results.csv Drop Both Ports F1={ports_f1:.6f}, expected ~0.995554")
-        if not math.isclose(ports_delta, -0.4400, abs_tol=1e-3):
-            errors.append(f"ablation_study_results.csv Drop Both Ports Delta={ports_delta:.4f}%, expected ~-0.4400%")
+        if not math.isclose(ports_f1, 0.9967179, abs_tol=1e-4):
+            errors.append(f"ablation_study_results.csv Drop Both Ports F1={ports_f1:.6f}, expected ~0.996718")
+        if not math.isclose(ports_delta, -0.3236, abs_tol=1e-3):
+            errors.append(f"ablation_study_results.csv Drop Both Ports Delta={ports_delta:.4f}%, expected ~-0.3236%")
 
     # 5. permutation_importance_results.csv
     perm_path = os.path.join(base_dir, "permutation_importance_results.csv")
@@ -223,8 +223,8 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
         top_val = float(df_perm_sorted.iloc[0]["Importance_Mean"])
         if top_feat != "id.resp_p":
             errors.append(f"permutation_importance_results.csv top feature='{top_feat}', expected 'id.resp_p'")
-        if not math.isclose(top_val, 0.131987, abs_tol=1e-3):
-            errors.append(f"permutation_importance_results.csv top Importance_Mean={top_val:.6f}, expected ~0.1320")
+        if not math.isclose(top_val, 0.035207, abs_tol=1e-3):
+            errors.append(f"permutation_importance_results.csv top Importance_Mean={top_val:.6f}, expected ~0.0352")
 
     # 6. ood_evaluation_results.csv
     ood_path = os.path.join(base_dir, "ood_evaluation_results.csv")
@@ -239,6 +239,7 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
             "LOSO_Muhstik",
             "LOSO_Mirai-Var",
             "LOSO_Torii",
+            "LOSO_Okiru",
             "Deployed_Bundle_on_Torii_Raw",
             "Strict_OOD_on_Torii_Raw",
         }
@@ -268,10 +269,10 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
         df_shap_sorted = df_shap.sort_values("Mean_Abs_SHAP", ascending=False).reset_index(drop=True)
         r1_feat, r1_val = str(df_shap_sorted.iloc[0]["Feature"]), float(df_shap_sorted.iloc[0]["Mean_Abs_SHAP"])
         r2_feat, r2_val = str(df_shap_sorted.iloc[1]["Feature"]), float(df_shap_sorted.iloc[1]["Mean_Abs_SHAP"])
-        if r1_feat != "id.resp_p" or not math.isclose(r1_val, 1.8130, abs_tol=0.01):
-            errors.append(f"shap_feature_importance.csv rank1=({r1_feat}, {r1_val:.4f}), expected ('id.resp_p', ~1.813)")
-        if r2_feat != "proto" or not math.isclose(r2_val, 1.7338, abs_tol=0.01):
-            errors.append(f"shap_feature_importance.csv rank2=({r2_feat}, {r2_val:.4f}), expected ('proto', ~1.734)")
+        if r1_feat != "id.resp_p" or not math.isclose(r1_val, 1.3935, abs_tol=0.01):
+            errors.append(f"shap_feature_importance.csv rank1=({r1_feat}, {r1_val:.4f}), expected ('id.resp_p', ~1.3935)")
+        if r2_feat != "id.orig_p" or not math.isclose(r2_val, 0.9372, abs_tol=0.01):
+            errors.append(f"shap_feature_importance.csv rank2=({r2_feat}, {r2_val:.4f}), expected ('id.orig_p', ~0.9372)")
 
     # 8. demo_results_summary.json
     demo_path = os.path.join(base_dir, "demo_results_summary.json")
@@ -309,6 +310,10 @@ def verify_tables_and_json(base_dir: str) -> List[str]:
         for key in ("ml_direct_detections", "ml_direct_total", "ml_direct_rate_pct"):
             if key not in mode_data or mode_data[key] is None:
                 errors.append(f"demo_results_summary.json '{mode}' missing top-level '{key}'")
+        if mode_data.get("ml_direct_detections") != 23:
+            errors.append(
+                f"demo_results_summary.json '{mode}' ml_direct_detections={mode_data.get('ml_direct_detections')}, expected 23"
+            )
         if mode_data.get("ml_direct_total") != 28:
             errors.append(
                 f"demo_results_summary.json '{mode}' ml_direct_total={mode_data.get('ml_direct_total')}, expected 28"
@@ -398,8 +403,8 @@ def verify_bundles(base_dir: str) -> List[str]:
             f"iot_nids_bundle.joblib scaler.mean_.shape={getattr(scaler_shape, 'shape', None)}, expected (9,)"
         )
     provenance_opt = bundle.get("provenance", {}).get("option")
-    if provenance_opt != "A":
-        errors.append(f"iot_nids_bundle.joblib provenance['option']={provenance_opt!r}, expected 'A'")
+    if provenance_opt != "B-23s-Hygiene":
+        errors.append(f"iot_nids_bundle.joblib provenance['option']={provenance_opt!r}, expected 'B-23s-Hygiene'")
 
     feats = bundle.get("features", [])
     if len(feats) != 12:
@@ -407,13 +412,13 @@ def verify_bundles(base_dir: str) -> List[str]:
     else:
         fi_map = dict(zip(feats, bundle["model"].feature_importances_))
         resp_imp = int(fi_map.get("id.resp_p", -1))
-        if resp_imp != 1522:
-            errors.append(f"iot_nids_bundle.joblib feature_importances_['id.resp_p']={resp_imp}, expected 1522")
+        if resp_imp != 2201:
+            errors.append(f"iot_nids_bundle.joblib feature_importances_['id.resp_p']={resp_imp}, expected 2201")
 
     mc_bundle = joblib.load(mc_path)
     mc_classes = list(mc_bundle["target_encoder"].classes_)
-    if len(mc_classes) != 6:
-        errors.append(f"iot_nids_multiclass_bundle.joblib len(target_encoder.classes_)={len(mc_classes)}, expected 6")
+    if len(mc_classes) != 7:
+        errors.append(f"iot_nids_multiclass_bundle.joblib len(target_encoder.classes_)={len(mc_classes)}, expected 7")
     elif set(str(c) for c in mc_bundle.get("class_names", [])) != set(str(c) for c in mc_classes):
         errors.append("iot_nids_multiclass_bundle.joblib class_names set mismatch with target_encoder")
 
@@ -533,19 +538,19 @@ def verify_docx(base_dir: str) -> List[str]:
         errors.append(f"DOCX word/media/ image count={media_count}, expected >= 25")
 
     canonical_docx = [
-        "20,30",
-        "99,9955",
-        "0,08%",
-        "97,95%",
-        "1.522",
+        "45,24",
+        "99,9954",
+        "0,14%",
+        "98,59%",
+        "2.201",
         "LOSO",
         "SHAP",
         "Hybrid-L2",
-        "90,87%",
-        "99,5554",
+        "84,21%",
+        "99,6718",
         "OrdinalEncoder",
-        "21/28",
-        "in-sample",
+        "23/28",
+        "Okiru",
     ]
     errors.extend(_assert_all_present(full_text, canonical_docx, "DOCX"))
     errors.extend(_assert_any_groups_present(full_text, [("IP-Blacklist", "IP-blacklist")], "DOCX"))
@@ -607,14 +612,15 @@ def verify_pptx(base_dir: str) -> List[str]:
     pptx_text = _extract_pptx_text(pptx_path)
 
     canonical_pptx = [
-        "20,30",
-        "99,9955",
-        "0,999992",
-        "0,08%",
+        "45,24",
+        "99,9954",
+        "0,999998",
+        "0,14%",
         "Hybrid-L2",
-        "90,87%",
+        "84,21%",
         "OrdinalEncoder",
-        "21/28",
+        "23/28",
+        "Okiru",
     ]
     errors.extend(_assert_all_present(pptx_text, canonical_pptx, "PPTX"))
     errors.extend(_assert_any_groups_present(pptx_text, [("IP-Blacklist", "IP-blacklist")], "PPTX"))
@@ -627,6 +633,9 @@ def verify_pptx(base_dir: str) -> List[str]:
         "19,83",
         "15,85",
         "LabelEncoder",
+        "90,87%",
+        "0,08%",
+        "20,30",
     ]
     regex_banned_pptx = [("756", r"(?<!\d)756(?!\d)")]
     for hit in _find_banned_tokens(pptx_text, banned_pptx, regex_banned_pptx):
@@ -640,7 +649,7 @@ def verify_pdfs(base_dir: str) -> List[str]:
     errors: List[str] = []
     min_bytes = 50 * 1024
     expected_pages = {
-        "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf": 55,
+        "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf": 54,
         "Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf": 14,
     }
     for pdf_name, exp_pages in expected_pages.items():
@@ -667,15 +676,32 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
 
     if "?token=" in server_text:
         errors.append(f"[{server_rel}] contains banned '?token=' query-string auth pattern")
-    for marker in ("99.99%", "99.94%", "97.95%"):
+    for marker in ("MODEL_SUMMARY_HTML", 'bundle.get("provenance"', "num_scenarios", "multi_f1_val"):
         if marker not in server_text:
-            errors.append(f"[{server_rel}] missing required model accuracy marker '{marker}'")
+            errors.append(f"[{server_rel}] missing required dynamic provenance marker '{marker}'")
+
+    # Verify formatted provenance text matches V2.2 23-scenario bundles
+    bin_b = joblib.load(os.path.join(base_dir, "iot_nids_bundle.joblib"))
+    mc_b = joblib.load(os.path.join(base_dir, "iot_nids_multiclass_bundle.joblib"))
+    prov = bin_b.get("provenance", {})
+    summary_rendered = (
+        f"LightGBM Binary (Acc {float(prov['binary_accuracy'])*100:.2f}%) + "
+        f"Multiclass {len(mc_b['target_encoder'].classes_)} lớp "
+        f"(Acc {float(mc_b['accuracy'])*100:.2f}%, Macro F1 {float(mc_b['macro_f1'])*100:.2f}%)"
+        f"</b> | Train: <b>{int(prov['train_rows']):,} luồng IoT-23 ({int(prov['num_scenarios'])} kịch bản)"
+    )
+    for expected_sub in ("99.99%", "99.98%", "98.59%", "Multiclass 7 lớp", "2,542,956 luồng IoT-23 (23 kịch bản)"):
+        if expected_sub not in summary_rendered:
+            errors.append(f"[{server_rel}] dynamic MODEL_SUMMARY_HTML rendered '{summary_rendered}', missing '{expected_sub}'")
 
     md_files = [
         "README.md",
         "HUONG_DAN_DEMO_VA_BAO_VE.md",
         "AUDIT_CHECKLIST.md",
         "BAO_CAO_DANH_GIA_NANG_CAO_OOD_ABLATION.md",
+        "KICH_BAN_THUYET_TRINH_IOT_NIDS.md",
+        "TONG_QUAN_PROJECT_VA_PIPELINE_IOT_NIDS.md",
+        "BAO_CAO_23_KICH_BAN_V2.md",
         os.path.join("figures_slide", "MANIFEST.md"),
     ]
     banned_md = [
@@ -694,44 +720,71 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
 
     per_file_canonical: dict[str, Sequence[Tuple[str, ...]]] = {
         "README.md": [
-            ("20.30", "20,30"),
-            ("0.08%", "0,08%"),
-            ("97.95%", "97,95%"),
+            ("45.24", "45,24"),
+            ("0.14%", "0,14%"),
+            ("98.59%", "98,59%"),
             ("Hybrid-L2",),
-            ("21/28",),
+            ("23/28",),
+            ("Okiru",),
         ],
         "HUONG_DAN_DEMO_VA_BAO_VE.md": [
-            ("20.30", "20,30"),
+            ("45.24", "45,24"),
             ("99.99", "99,99"),
             ("Hybrid-L2",),
-            ("21/28",),
+            ("23/28",),
+            ("Okiru",),
         ],
         "AUDIT_CHECKLIST.md": [
-            ("20.30", "20,30"),
-            ("0.08%", "0,08%"),
-            ("97.95%", "97,95%"),
+            ("45.24", "45,24"),
+            ("0.14%", "0,14%"),
+            ("98.59%", "98,59%"),
+            ("Okiru",),
         ],
         "BAO_CAO_DANH_GIA_NANG_CAO_OOD_ABLATION.md": [
-            ("0.08%", "0,08%"),
-            ("97.95%", "97,95%"),
-            ("99.5554", "99,5554", "99.56%"),
+            ("0.14%", "0,14%"),
+            ("98.59%", "98,59%"),
+            ("99.6718", "99,6718"),
             ("LOSO",),
-            ("21/28",),
-            ("ROC-AUC = 0.00004",),
-            ("-19.69",),
+            ("23/28",),
+            ("Okiru",),
+        ],
+        "KICH_BAN_THUYET_TRINH_IOT_NIDS.md": [
+            ("45,24", "45.24"),
+            ("99,9954", "99.9954"),
+            ("98,59%", "98.59%"),
+            ("23/28",),
+            ("Okiru",),
+        ],
+        "TONG_QUAN_PROJECT_VA_PIPELINE_IOT_NIDS.md": [
+            ("45.24", "45,24"),
+            ("99.9954", "99,9954"),
+            ("98.59%", "98,59%"),
+            ("23/28",),
+            ("Okiru",),
+        ],
+        "BAO_CAO_23_KICH_BAN_V2.md": [
+            ("274,073", "274.073"),
+            ("20.5:1", "20,5:1"),
+            ("0/50",),
+            ("23/28",),
+            ("Okiru",),
         ],
         os.path.join("figures_slide", "MANIFEST.md"): [
-            ("20.30", "20,30"),
-            ("0.08%", "0,08%"),
+            ("45.24", "45,24"),
+            ("0.14%", "0,14%"),
             ("Hybrid-L2",),
-            ("21/28",),
+            ("23/28",),
+            ("Okiru",),
         ],
     }
 
+    latex_ban_rule = ("LaTeX syntax", r"\$\$|\\text\{|\\begin\{|\$(?!env:)[^0-9\s]")
     per_file_regex_banned: dict[str, Sequence[Tuple[str, str]]] = {
         "HUONG_DAN_DEMO_VA_BAO_VE.md": [
             ("co y de lot / cố ý để lọt", r"(?i)(?:co y de lot|cố ý để lọt)"),
+            latex_ban_rule,
         ],
+        **{p: [latex_ban_rule] for p in md_files if p != "HUONG_DAN_DEMO_VA_BAO_VE.md"},
     }
 
     combined_md_parts: List[str] = []
@@ -749,12 +802,13 @@ def verify_markdown_and_server(base_dir: str) -> List[str]:
 
     combined_md = "\n".join(combined_md_parts)
     global_md_markers: Sequence[Tuple[str, ...]] = [
-        ("20.30", "20,30"),
-        ("99.9955", "99,9955"),
-        ("0.08%", "0,08%"),
-        ("97.95%", "97,95%"),
-        ("90.87%", "90,87%"),
+        ("45.24", "45,24"),
+        ("99.9954", "99,9954"),
+        ("0.14%", "0,14%"),
+        ("98.59%", "98,59%"),
+        ("84.21%", "84,21%"),
         ("Hybrid-L2",),
+        ("Okiru",),
     ]
     errors.extend(_assert_any_groups_present(combined_md, global_md_markers, "Markdown Docs"))
 
@@ -817,7 +871,7 @@ def verify_all(check_git_clean: bool = False) -> bool:
         sys.path.insert(0, base_dir)
 
     print("=" * 80)
-    print(" CANONICAL REPORT CONSISTENCY VERIFIER (OPTION A)")
+    print(" CANONICAL REPORT CONSISTENCY VERIFIER (OPTION B - 23 SCENARIOS V2.2)")
     print("=" * 80)
 
     checks = [

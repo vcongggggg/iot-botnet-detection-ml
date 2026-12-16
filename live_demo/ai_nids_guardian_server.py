@@ -76,18 +76,33 @@ for col in categorical_cols:
     le = encoders[col]
     encoder_maps[col] = dict(zip(le.classes_, le.transform(le.classes_)))
 
-# Tích hợp mô hình Đa lớp 6 hành vi (iot_nids_multiclass_bundle.joblib) nếu có
+# Tích hợp mô hình Đa lớp hành vi (iot_nids_multiclass_bundle.joblib) nếu có
 MULTI_BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_multiclass_bundle.joblib")
 multi_booster = None
 multi_classes = None
+multi_acc_val = 0.9994
+multi_f1_val = 0.9795
 if os.path.exists(MULTI_BUNDLE_PATH):
     try:
         mb = joblib.load(MULTI_BUNDLE_PATH)
         multi_booster = mb["model"].booster_
         multi_classes = [str(c) for c in mb["target_encoder"].classes_]
+        multi_acc_val = float(mb.get("accuracy", multi_acc_val))
+        multi_f1_val = float(mb.get("macro_f1", multi_f1_val))
         print(f"[+] Nạp thành công mô hình Multiclass ({len(multi_classes)} lớp hành vi)!")
     except Exception as e:
         print(f"[!] Không thể nạp Multiclass bundle (dùng fallback heuristic): {e}")
+
+_prov = bundle.get("provenance", {}) if isinstance(bundle, dict) else {}
+_bin_acc_str = f"{float(_prov['binary_accuracy'])*100:.2f}%" if "binary_accuracy" in _prov else "99.99%"
+_train_rows_str = f"{int(_prov.get('train_rows', 4557036)):,}"
+_n_scen_val = int(_prov.get("num_scenarios", 11))
+_n_multi_cls = len(multi_classes) if multi_classes else 6
+MODEL_SUMMARY_HTML = (
+    f"LightGBM Binary (Acc {_bin_acc_str}) + Multiclass {_n_multi_cls} lớp "
+    f"(Acc {multi_acc_val*100:.2f}%, Macro F1 {multi_f1_val*100:.2f}%)"
+    f"</b> | Train: <b>{_train_rows_str} luồng IoT-23 ({_n_scen_val} kịch bản)"
+)
 
 print(f"[+] Nạp thành công mô hình {model.__class__.__name__} với {len(features)} đặc trưng!")
 
@@ -523,7 +538,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
     <div class="top-bar">
         <div class="title-box">
             <h1>🛡️ TRUNG TÂM GIÁM SÁT AN NINH MẠNG AI IoT-NIDS (ADMIN SOC DASHBOARD)</h1>
-            <p>Mô hình: <b>LightGBM Binary (Acc 99.99%) + Multiclass 6 lớp (Acc 99.94%, Macro F1 97.95%)</b> | Train: <b>4,557,036 luồng IoT-23</b> | Nhóm 4: Nguyễn Công Minh & Ngô Văn Công</p>
+            <p>Mô hình: <b>{MODEL_SUMMARY_HTML}</b> | Nhóm 4: Nguyễn Công Minh & Ngô Văn Công</p>
         </div>
         <div style="display:flex; gap:10px; align-items:center;">
             <input type="password" id="socTokenInput" placeholder="Nhập X-SOC-Token" style="background:#1f2937; border:1px solid #374151; color:#e2e8f0; padding:7px 10px; border-radius:6px; width:165px; font-size:12px;">

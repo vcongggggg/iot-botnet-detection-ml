@@ -23,7 +23,7 @@ from matplotlib.patches import FancyBboxPatch
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import binary_label
+from nids_encoders import binary_label, load_active_split
 
 TRAIN_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
@@ -42,10 +42,10 @@ def generate_fig1(out_path: str):
 
     boxes = [
         (0.4, 3.3, 3.1, 1.8, "#fee2e2", "#dc2626", "BÊN 1: RED TEAM ATTACKER\n(:9090 Console)\n• Mirai Scan / BruteForce\n• Torii C&C / Hajime Flood"),
-        (4.3, 3.1, 3.4, 2.2, "#dbeafe", "#1d4ed8", "BÊN 2: AI NIDS GUARDIAN (:5000)\n1. Blacklist Gate (Normalized IP)\n2. L1 LightGBM Binary (0.0906 ms)\n3. Hybrid-L2 (C&C Ports + 5-Port/60s)\n4. LightGBM Multiclass 6-Class"),
+        (4.3, 3.1, 3.4, 2.2, "#dbeafe", "#1d4ed8", "BÊN 2: AI NIDS GUARDIAN (:5000)\n1. Blacklist Gate (Normalized IP)\n2. L1 LightGBM Binary (< 0.1 ms)\n3. Hybrid-L2 (C&C Ports + 5-Port/60s)\n4. LightGBM Multiclass 7-Class (Okiru)"),
         (8.5, 3.3, 3.1, 1.8, "#dcfce7", "#15803d", "BÊN 3: VICTIM IoT DEVICE\n(:8088 Portal / :2323 Telnet)\n• DUT-SmartCam-Pro-X1\n• Fail-Closed (403 / 503)"),
         (0.4, 0.7, 5.1, 1.7, "#fef3c7", "#d97706", "ZEEK LIVE BRIDGE (conn.log tail -f)\nParse 23 trường Zeek -> 12 đặc trưng\n('-')/'(empty)' -> 0.0 / UNKNOWN"),
-        (6.4, 0.7, 5.2, 1.7, "#f1f5f9", "#475569", "ADMIN SOC & AUDIT PIPELINE\nX-SOC-Token (hmac), XSS-Safe UI\n5.69M IoT-23 -> SHAP, Ablation, LOSO OOD"),
+        (6.4, 0.7, 5.2, 1.7, "#f1f5f9", "#475569", "ADMIN SOC & AUDIT PIPELINE\nX-SOC-Token (hmac), XSS-Safe UI\n23 Kịch bản IoT-23 -> SHAP, Ablation, LOSO OOD"),
     ]
     for x, y, w, h, fc, ec, txt in boxes:
         patch = FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.12", facecolor=fc, edgecolor=ec, linewidth=2.0)
@@ -73,7 +73,7 @@ def generate_fig2(df: pd.DataFrame, out_path: str):
     vals = [ben, mal]
     colors = ["#16a34a", "#dc2626"]
     bars = ax1.bar(cats, vals, color=colors, width=0.52)
-    ax1.set_title("Số lượng luồng theo Nhãn (5.696.295 bản ghi)", fontsize=11, fontweight="bold")
+    ax1.set_title(f"Số lượng luồng theo Nhãn ({tot:,} bản ghi)", fontsize=11, fontweight="bold")
     ax1.set_ylabel("Số lượng luồng mạng", fontweight="bold")
     ax1.grid(axis="y", linestyle="--", alpha=0.4)
     for b, v in zip(bars, vals):
@@ -176,8 +176,8 @@ def main():
 
     os.makedirs(ASSETS_DIR, exist_ok=True)
     usecols = ["label", "conn_state", "orig_pkts", "resp_pkts"]
-    tr = pd.read_csv(TRAIN_CSV, usecols=usecols, low_memory=False)
-    te = pd.read_csv(TEST_CSV, usecols=usecols, low_memory=False)
+    tr = load_active_split("train", usecols=usecols, base_dir=BASE_DIR)
+    te = load_active_split("test", usecols=usecols, base_dir=BASE_DIR)
     df_all = pd.concat([tr, te], ignore_index=True)
 
     generate_fig1(os.path.join(ASSETS_DIR, "fig1_system_architecture.png"))

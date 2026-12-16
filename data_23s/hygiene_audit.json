@@ -1,0 +1,17 @@
+{
+  "timestamp": "2026-12-16T05:30:09.302331",
+  "total_scenarios": 23,
+  "cap_per_scenario": 250000,
+  "hygiene_rule": "Drop S0 TCP Benign noise: (Capture-35-1 & Capture-43-1 TCP Port 23 S0 Benign); keep Capture-33-1 intact to preserve high-port Benign anchors",
+  "train_raw_rows": 2762212,
+  "train_hygiene_dropped": 219256,
+  "train_clean_rows": 2542956,
+  "train_malicious": 2424455,
+  "train_benign": 118501,
+  "test_raw_rows": 690553,
+  "test_hygiene_dropped": 54817,
+  "test_clean_rows": 635736,
+  "test_malicious": 606116,
+  "test_benign": 29620,
+  "elapsed_s": 28.8
+}

@@ -18,7 +18,7 @@ from sklearn.metrics import confusion_matrix, accuracy_score, precision_score, r
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import ALL_FEATURES, binary_label, extract_features
+from nids_encoders import ALL_FEATURES, binary_label, extract_features, load_active_split
 
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
@@ -30,7 +30,7 @@ def generate_fig6():
     model = bundle["model"]
     oe = bundle["ordinal_encoder"]
 
-    test_df = pd.read_csv(TEST_CSV, usecols=ALL_FEATURES + ['label'], low_memory=False)
+    test_df = load_active_split("test", usecols=ALL_FEATURES + ['label'], base_dir=BASE_DIR)
     y_true = binary_label(test_df['label']).values
     X_test = extract_features(test_df, oe)
 
@@ -43,7 +43,7 @@ def generate_fig6():
     f1 = f1_score(y_true, y_pred) * 100.0
     fpr = fp / (fp + tn) * 100.0
 
-    print(f"[+] Canonical CM on 1,139,259 test flows: TN={tn:,}, FP={fp:,} (FPR={fpr:.2f}%), FN={fn:,}, TP={tp:,}, Acc={acc:.4f}%, F1={f1:.4f}%")
+    print(f"[+] Canonical CM on {len(y_true):,} test flows: TN={tn:,}, FP={fp:,} (FPR={fpr:.2f}%), FN={fn:,}, TP={tp:,}, Acc={acc:.4f}%, F1={f1:.4f}%")
 
     labels = np.array([
         [f"TN = {tn:,}\n({tn/(tn+fp)*100:.2f}%)", f"FP = {fp:,}\n(FPR = {fpr:.2f}%)"],
@@ -62,7 +62,7 @@ def generate_fig6():
     ax.set_xlabel('Nhãn Dự đoán (Predicted Label)', fontsize=11, fontweight='bold', labelpad=10)
     ax.set_ylabel('Nhãn Thực tế (True Label)', fontsize=11, fontweight='bold', labelpad=10)
     ax.set_title(
-        f"MA TRẬN NHẦM LẪN LIGHTGBM CANONICAL TRÊN 1.139.259 LUỒNG TEST\n"
+        f"MA TRẬN NHẦM LẪN LIGHTGBM CANONICAL TRÊN {len(y_true):,} LUỒNG TEST\n"
         f"(Acc = {acc:.2f}% | Precision = {prec:.2f}% | Recall = {rec:.4f}% | F1 = {f1:.4f}% | FPR = {fpr:.2f}%)",
         fontsize=11, fontweight='bold', pad=14, color='#0f172a'
     )

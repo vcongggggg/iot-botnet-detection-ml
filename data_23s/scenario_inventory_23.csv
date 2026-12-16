@@ -1,0 +1,24 @@
+﻿Scenario_Tag,In_Baseline_11,Size_MB,Raw_Lines_Est,Stride,Sampled_Raw_Rows,Hygiene_Dropped_Noise_Rows,Clean_Kept_Rows,Malicious_Rows,Clean_Benign_Rows,Top_Detailed_Labels
+CTU-IoT-Malware-Capture-9-1,True,947.44,6378302,22,250000,0,250000,249134,866,PartOfAHorizontalPortScan:249134; -:866
+CTU-IoT-Malware-Capture-48-1,True,507.11,3394347,12,250000,0,250000,249733,267,PartOfAHorizontalPortScan:249388; -:267; Attack:200
+CTU-IoT-Malware-Capture-1-1,True,141.44,1008757,3,250000,0,250000,133514,116486,PartOfAHorizontalPortScan:133512; -:116486; C&C:2
+CTU-IoT-Malware-Capture-3-1,True,23.25,156103,1,156103,0,156103,151567,4536,PartOfAHorizontalPortScan:145597; Attack:5962; -:4536
+CTU-IoT-Malware-Capture-34-1,True,2.88,23145,1,23145,0,23145,21222,1923,DDoS:14394; C&C:6706; -:1923
+CTU-IoT-Malware-Capture-8-1,True,1.36,10403,1,10403,0,10403,8222,2181,C&C:8222; -:2181
+CTU-IoT-Malware-Capture-42-1,True,0.56,4426,1,4426,0,4426,6,4420,-:4420; FileDownload:3; C&C-FileDownload:3
+CTU-IoT-Malware-Capture-21-1,True,0.41,3286,1,3286,0,3286,14,3272,-:3272; C&C-Torii:14
+CTU-IoT-Malware-Capture-20-1,True,0.4,3209,1,3209,0,3209,16,3193,-:3193; C&C-Torii:16
+CTU-Honeypot-Capture-5-1,True,0.17,1374,1,1374,0,1374,0,1374,-:1374
+CTU-Honeypot-Capture-4-1,True,0.06,452,1,452,0,452,0,452,-:452
+CTU-IoT-Malware-Capture-39-1,False,10381.09,73568990,251,250000,0,250000,249969,31,PartOfAHorizontalPortScan:249965; -:31; C&C:3
+CTU-IoT-Malware-Capture-43-1,False,8929.5,67321818,216,250000,76538,173462,173456,6,PartOfAHorizontalPortScan:140794; -:76544; Okiru:32429
+CTU-IoT-Malware-Capture-17-1,False,7762.31,54659864,188,250000,0,250000,249863,137,PartOfAHorizontalPortScan:124966; Okiru:62481; DDoS:62382
+CTU-IoT-Malware-Capture-33-1,False,7503.43,54454600,182,250000,0,250000,243611,6389,PartOfAHorizontalPortScan:181212; Okiru:62379; -:6389
+CTU-IoT-Malware-Capture-52-1,False,2928.09,19781387,71,250000,0,250000,249979,21,PartOfAHorizontalPortScan:249979; -:21
+CTU-IoT-Malware-Capture-36-1,False,1705.03,13645107,41,250000,0,250000,249955,45,Okiru:249687; C&C-HeartBeat:268; -:45
+CTU-IoT-Malware-Capture-7-1,False,1508.01,11454723,36,250000,0,250000,248327,1673,Okiru:247332; -:1673; DDoS:872
+CTU-IoT-Malware-Capture-35-1,False,1278.09,10447796,31,250000,197535,52465,52295,170,-:197705; DDoS:52294; C&C:1
+CTU-IoT-Malware-Capture-49-1,False,814.09,5410570,19,250000,0,250000,249828,172,PartOfAHorizontalPortScan:249747; -:172; C&C:80
+CTU-IoT-Malware-Capture-60-1,False,445.9,3581037,10,250000,0,250000,249834,166,DDoS:249827; -:166; C&C-HeartBeat:7
+CTU-IoT-Malware-Capture-44-1,False,0.03,237,1,237,0,237,26,211,-:211; C&C:14; C&C-FileDownload:11
+CTU-Honeypot-Capture-7-1,False,0.02,130,1,130,0,130,0,130,-:130

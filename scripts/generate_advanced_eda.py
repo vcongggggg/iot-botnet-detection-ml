@@ -27,7 +27,7 @@ from sklearn.model_selection import train_test_split
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import binary_label, extract_features
+from nids_encoders import binary_label, extract_features, load_active_split
 from train_pipeline import vectorize_attack_classes
 TRAIN_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
@@ -157,11 +157,13 @@ def generate_fig19(train_df: pd.DataFrame):
         'Benign': 'Benign (Sạch)',
         'PortScan': 'PortScan (Mirai/Hajime)',
         'DDoS': 'Hajime/Mirai (DDoS)',
+        'Okiru': 'Okiru (Botnet)',
         'Attack/BruteForce': 'Attack/BruteForce',
         'C&C (Generic)': 'C&C (Generic)',
         'Torii (C&C)': 'Torii (C&C)',
     }
-    classes = ['Benign (Sạch)', 'PortScan (Mirai/Hajime)', 'Hajime/Mirai (DDoS)', 'Attack/BruteForce', 'C&C (Generic)', 'Torii (C&C)']
+    classes = ['Benign (Sạch)', 'PortScan (Mirai/Hajime)', 'Okiru (Botnet)', 'Hajime/Mirai (DDoS)', 'Attack/BruteForce', 'C&C (Generic)', 'Torii (C&C)']
+    classes = [c for c in classes if c in set(canonical_classes[canonical_classes != 'Other_Malicious'].map(label_map).dropna())]
     df['behavior_class'] = canonical_classes[canonical_classes != 'Other_Malicious'].map(label_map)
 
     metrics = ['duration', 'orig_pkts', 'orig_ip_bytes', 'resp_bytes']
@@ -193,7 +195,7 @@ def generate_fig19(train_df: pd.DataFrame):
             ax.text(x_pos, bar.get_y() + bar.get_height() / 2, f"{val:.2f}", va='center', ha='left', fontsize=8.5, fontweight='bold', color='#0f172a')
 
     plt.suptitle(
-        "HỒ SƠ ĐẶC TRƯNG LƯU LƯỢNG 6 LỚP HÀNH VI TRÊN TOÀN BỘ 4.55M LUỒNG TRAIN (IoT-23)\n"
+        f"HỒ SƠ ĐẶC TRƯNG LƯU LƯỢNG {len(classes)} LỚP HÀNH VI TRÊN TOÀN BỘ {len(train_df):,} LUỒNG TRAIN (IoT-23)\n"
         "(Torii C&C có đặc trưng phiên tương tác kéo dài/beaconing, khác biệt rõ với bão quét cổng duration=0 của PortScan)",
         fontsize=12, fontweight='bold', y=1.01
     )
@@ -227,7 +229,7 @@ def generate_fig20(train_df: pd.DataFrame):
     rects2 = ax.bar(x + width / 2, m_miss, width, label='Malicious (Độc hại)', color='#ef4444', edgecolor='#b91c1c')
 
     ax.set_ylabel('Tỷ lệ giá trị khuyết / gạch ngang "-" (%)', fontsize=10, fontweight='bold')
-    ax.set_title('TỶ LỆ KHUYẾT THIẾU DỮ LIỆU TRÊN TOÀN BỘ 4.55M LUỒNG TRAIN (ZEEK CONN-LOG)\n(service, local_orig, local_resp khuyết >99% nên bị loại khỏi 12 đặc trưng chuẩn)', fontsize=11, fontweight='bold', pad=12)
+    ax.set_title(f'TỶ LỆ KHUYẾT THIẾU DỮ LIỆU TRÊN TOÀN BỘ {len(train_df):,} LUỒNG TRAIN (ZEEK CONN-LOG)\n(service, local_orig, local_resp khuyết >99% nên bị loại khỏi 12 đặc trưng chuẩn)', fontsize=11, fontweight='bold', pad=12)
     ax.set_xticks(x)
     ax.set_xticklabels(cols_exist, fontsize=10, fontweight='bold')
     ax.set_ylim(0, 118)
@@ -246,7 +248,7 @@ def generate_fig20(train_df: pd.DataFrame):
 
 
 def generate_fig21(train_df: pd.DataFrame, test_df: pd.DataFrame):
-    print("[5/6] Đang tạo fig21_scenario_sublabel_matrix.png (Full 5,696,295 flows)...")
+    print("[5/6] Đang tạo fig21_scenario_sublabel_matrix.png...")
     full_meta = pd.concat([train_df[['scenario_tag', 'detailed-label']], test_df[['scenario_tag', 'detailed-label']]], ignore_index=True)
     ct = pd.crosstab(full_meta['scenario_tag'], full_meta['detailed-label'])
 
@@ -256,7 +258,9 @@ def generate_fig21(train_df: pd.DataFrame, test_df: pd.DataFrame):
     ax.set_yticks(range(len(ct.index)))
     ax.set_xticklabels([str(c)[:22] for c in ct.columns], rotation=38, ha='right', fontsize=8.8, fontweight='bold')
     ax.set_yticklabels([str(r)[:22] for r in ct.index], fontsize=9.2, fontweight='bold')
-    ax.set_title("MA TRẬN 11 SCENARIO_TAG x 11 DETAILED-LABEL TRÊN TOÀN BỘ 5.696.295 BẢN GHI IoT-23\n(Minh họa mất cân bằng dữ liệu kép: >90% luồng độc hại thuộc PortScan; Torii chỉ có 30 luồng)", fontsize=11, fontweight='bold', pad=12)
+    n_scen = full_meta['scenario_tag'].nunique()
+    n_det = full_meta['detailed-label'].nunique()
+    ax.set_title(f"MA TRẬN {n_scen} SCENARIO_TAG x {n_det} DETAILED-LABEL TRÊN {len(full_meta):,} BẢN GHI IoT-23\n(Minh họa mất cân bằng kép: PortScan/Okiru áp đảo; Torii chỉ có 30 luồng)", fontsize=11, fontweight='bold', pad=12)
 
     cbar = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.04)
     cbar.set_label('Log(1 + Số lượng bản ghi)', fontsize=9, fontweight='bold')
@@ -349,11 +353,11 @@ if __name__ == "__main__":
     print("=" * 84)
     print(" BẮT ĐẦU TÁI SINH BIỂU ĐỒ EDA CHUYÊN SÂU (fig17..fig22) CHUẨN PHÂN TẦNG / TOÀN TẬP")
     print("=" * 84)
-    train_df_full = pd.read_csv(TRAIN_CSV, low_memory=False)
+    train_df_full = load_active_split("train", base_dir=BASE_DIR)
     if args.only_fig22:
         generate_fig22(train_df_full)
     else:
-        test_df_full = pd.read_csv(TEST_CSV, low_memory=False)
+        test_df_full = load_active_split("test", base_dir=BASE_DIR)
         generate_fig17(train_df_full)
         generate_fig18(test_df_full)
         generate_fig19(train_df_full)

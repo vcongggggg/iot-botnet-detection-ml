@@ -22,7 +22,7 @@ import lightgbm as lgb
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import ALL_FEATURES, binary_label, extract_features
+from nids_encoders import ALL_FEATURES, binary_label, extract_features, load_active_split
 
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TRAIN_SET_PATH = os.path.join(BASE_DIR, "train_set.csv")
@@ -55,7 +55,7 @@ def plot_ablation_chart(res_df: pd.DataFrame):
     baseline_f1_pct = float(res_df.iloc[0]["F1_Score"]) * 100.0 if len(res_df) > 0 else 0.0
     ax.set_ylabel('Điểm số (%)', fontsize=11, fontweight='bold')
     ax.set_title(
-        f'ĐỐI SÁNH TRUE RETRAIN ABLATION STUDY TRÊN 1.14M LUỒNG TEST\n'
+        f'ĐỐI SÁNH TRUE RETRAIN ABLATION STUDY TRÊN FULL TEST SET\n'
         f'(Hiển thị chính xác 4 chữ số thập phân — Baseline F1 = {baseline_f1_pct:.4f}%)',
         fontsize=11.5, fontweight='bold'
     )
@@ -93,14 +93,14 @@ def run_ablation_study(reuse_ablation_csv: bool = False):
     base_model = bundle["model"]
 
     usecols = ALL_FEATURES + ['label']
-    print(f"[*] Nạp tập kiểm thử từ: {TEST_SET_PATH}...")
+    print("[*] Nạp tập kiểm thử hiện hành...")
     t0 = time.time()
-    test_df = pd.read_csv(TEST_SET_PATH, usecols=usecols, low_memory=False)
+    test_df = load_active_split("test", usecols=usecols, base_dir=BASE_DIR)
     print(f"[+] Đã nạp {len(test_df):,} luồng kiểm thử trong {time.time() - t0:.2f}s.")
     y_test = binary_label(test_df["label"]).values
     X_test_full = extract_features(test_df, ordinal_encoder)
 
-    # 1. Stratified Permutation Importance trên 50,000 mẫu đại diện của test_set.csv
+    # 1. Stratified Permutation Importance trên 50,000 mẫu đại diện của tập Test
     print("\n[*] Đang tính toán Permutation Importance phân tầng trên 50,000 mẫu test...")
     _, X_sample, _, y_sample = train_test_split(
         X_test_full, y_test, test_size=min(50000, len(y_test)), random_state=42, stratify=y_test
@@ -128,9 +128,9 @@ def run_ablation_study(reuse_ablation_csv: bool = False):
         return
 
     # 2. Full True Retrain Ablation Scenarios
-    print(f"[*] Nạp tập huấn luyện từ: {TRAIN_SET_PATH}...")
+    print("[*] Nạp tập huấn luyện hiện hành...")
     t1 = time.time()
-    train_df = pd.read_csv(TRAIN_SET_PATH, usecols=usecols, low_memory=False)
+    train_df = load_active_split("train", usecols=usecols, base_dir=BASE_DIR)
     print(f"[+] Đã nạp {len(train_df):,} luồng huấn luyện trong {time.time() - t1:.2f}s.")
     y_train = binary_label(train_df["label"]).values
     X_train_full = extract_features(train_df, ordinal_encoder)
@@ -156,8 +156,8 @@ def run_ablation_study(reuse_ablation_csv: bool = False):
         X_te = X_test_full[:, keep_indices]
 
         clf = lgb.LGBMClassifier(
-            n_estimators=100, max_depth=6, learning_rate=0.1,
-            random_state=42, n_jobs=-1, verbose=-1
+            n_estimators=250, max_depth=7, num_leaves=31, learning_rate=0.08,
+            colsample_bytree=0.7, reg_lambda=5.0, random_state=42, n_jobs=-1, verbose=-1
         )
         clf.fit(X_tr, y_train)
 

@@ -41,7 +41,7 @@ r3 = ax1.bar(x + 0.5*width, rec, width, label='Recall (%)', color='#38bdf8')
 r4 = ax1.bar(x + 1.5*width, f1, width, label='F1-Score (%)', color='#1e3a8a')
 
 ax1.set_ylabel('Điểm số Đánh giá (%)', fontsize=11, fontweight='bold', color='#0f172a')
-ax1.set_title('ĐỐI SÁNH ĐỊNH LƯỢNG HIỆU NĂNG 5 MÔ HÌNH MACHINE LEARNING (TRÊN 1.14M DÒNG TEST)',
+ax1.set_title(f'ĐỐI SÁNH ĐỊNH LƯỢNG HIỆU NĂNG 5 MÔ HÌNH MACHINE LEARNING (FULL TEST SET)',
               fontsize=12, fontweight='bold', pad=14, color='#0f172a')
 ax1.set_xticks(x)
 ax1.set_xticklabels([m.replace(" ", "\n") for m in models], fontsize=10, fontweight='bold')
@@ -59,8 +59,8 @@ print(f"[+] Đã cập nhật fig5_model_benchmark.png từ CSV mới: {FIG5_PAT
 fig, ax1 = plt.subplots(figsize=(10, 5.8), dpi=300)
 ax2 = ax1.twinx()
 
-b1 = ax1.bar(x - 0.2, train_time, 0.38, label='Thời gian huấn luyện trên 4.55M dòng (Giây)', color='#3b82f6', edgecolor='#1e3a8a', linewidth=0.8)
-b2 = ax2.bar(x + 0.2, infer_time, 0.38, label='Độ trễ suy luận toàn tập 1.14M dòng (Giây)', color='#10b981', edgecolor='#065f46', linewidth=0.8)
+b1 = ax1.bar(x - 0.2, train_time, 0.38, label='Thời gian huấn luyện (Giây)', color='#3b82f6', edgecolor='#1e3a8a', linewidth=0.8)
+b2 = ax2.bar(x + 0.2, infer_time, 0.38, label='Độ trễ suy luận toàn tập Test (Giây)', color='#10b981', edgecolor='#065f46', linewidth=0.8)
 
 lgbm_train_s = float(df.loc[df["Model"] == "LightGBM", "Train_Time_s"].iloc[0])
 ax1.set_title(f'ĐỐI SÁNH THỜI GIAN HUẤN LUYỆN VÀ SUY LUẬN 5 MÔ HÌNH MACHINE LEARNING\n(LightGBM đạt tốc độ train nhanh nhất trong nhóm boosting: {lgbm_train_s:.2f}s)',
@@ -69,7 +69,7 @@ ax1.set_xticks(x)
 ax1.set_xticklabels([m.replace(" ", "\n") for m in models], fontsize=10, fontweight='bold')
 
 ax1.set_ylabel('Thời gian huấn luyện (Giây - thấp hơn là tốt hơn)', fontsize=11, fontweight='bold', color='#1e40af', labelpad=8)
-ax2.set_ylabel('Độ trễ suy luận toàn tập 1.14M dòng (Giây - thấp hơn là tốt hơn)', fontsize=11, fontweight='bold', color='#065f46', labelpad=8)
+ax2.set_ylabel('Độ trễ suy luận toàn tập Test (Giây - thấp hơn là tốt hơn)', fontsize=11, fontweight='bold', color='#065f46', labelpad=8)
 
 ax1.grid(True, linestyle='--', alpha=0.5, axis='y')
 ax2.grid(False)

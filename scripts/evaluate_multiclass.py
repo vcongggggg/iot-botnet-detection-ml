@@ -29,7 +29,7 @@ from sklearn.metrics import confusion_matrix, precision_recall_fscore_support
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import ALL_FEATURES, binary_label, extract_features
+from nids_encoders import ALL_FEATURES, binary_label, extract_features, load_active_split
 from train_pipeline import MULTICLASS_LABELS, vectorize_attack_classes
 
 BINARY_BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
@@ -42,7 +42,7 @@ OUTPUT_CM_FIG = os.path.join(ASSETS_DIR, "figure_multiclass_confusion_matrix.png
 
 def run_multiclass_evaluation():
     print("=" * 84)
-    print("  MỤC 1: ĐÁNH GIÁ PER-FAMILY RECALL & MULTICLASS LIGHTGBM (6 LỚP)")
+    print("  MỤC 1: ĐÁNH GIÁ PER-FAMILY RECALL & MULTICLASS LIGHTGBM")
     print("=" * 84)
 
     assert os.path.exists(BINARY_BUNDLE_PATH), f"Không tìm thấy binary bundle: {BINARY_BUNDLE_PATH}"
@@ -57,9 +57,9 @@ def run_multiclass_evaluation():
     target_encoder = multi_bundle["target_encoder"]
 
     use_cols = list(dict.fromkeys(ALL_FEATURES + ['label', 'detailed-label', 'scenario_tag']))
-    print(f"[*] Nạp tập kiểm thử từ: {TEST_SET_PATH}...")
+    print("[*] Nạp tập kiểm thử hiện hành...")
     t0 = time.time()
-    test_df = pd.read_csv(TEST_SET_PATH, usecols=lambda c: c in set(use_cols), low_memory=False)
+    test_df = load_active_split("test", usecols=use_cols, base_dir=BASE_DIR)
     print(f"[+] Đã nạp {len(test_df):,} luồng kiểm thử trong {time.time() - t0:.2f}s.")
 
     test_df['attack_class'] = vectorize_attack_classes(test_df, default='Other_Malicious', log_counts=True)
@@ -151,9 +151,7 @@ def run_multiclass_evaluation():
             })
 
     # =========================================================================
-    # PHẦN 2: ĐÁNH GIÁ MULTICLASS MODEL (6 LỚP HÀNH VI)
-    # =========================================================================
-    print("\n[BƯỚC 2/2] ĐÁNH GIÁ MÔ HÌNH PHÂN LOẠI ĐA LỚP MULTICLASS LIGHTGBM (6 LỚP):")
+    # PHẦN 2: ĐÁNH GIÁ MULTICLASS MODEL
     valid_mask = (test_df['attack_class'] != 'Other_Malicious').values
     y_test_multi_true = target_encoder.transform(test_df.loc[valid_mask, 'attack_class'])
     y_test_multi_pred = multi_model.predict(X_test_tree[valid_mask])
@@ -165,11 +163,13 @@ def run_multiclass_evaluation():
     print(f"{'LỚP HÀNH VI':<25} | {'PRECISION':<12} | {'RECALL':<12} | {'F1-SCORE':<12} | {'SUPPORT':<12}")
     print("-" * 80)
 
+    n_cls = len(class_names)
+    print(f"\n[BƯỚC 2/2] ĐÁNH GIÁ MÔ HÌNH PHÂN LOẠI ĐA LỚP MULTICLASS LIGHTGBM ({n_cls} LỚP):")
     for i, cname in enumerate(class_names):
         warn = " [CANH BAO: MAU NHO <100]" if sup[i] < 100 else ""
         print(f"{cname:<25} | {prec[i]*100:>10.2f}% | {rec[i]*100:>10.2f}% | {f1[i]*100:>10.2f}% | {sup[i]:>10,}{warn}")
         results_rows.append({
-            "Evaluation_Section": "Multiclass_Classifier_6_Classes",
+            "Evaluation_Section": f"Multiclass_Classifier_{n_cls}_Classes",
             "Class_or_Scenario": cname,
             "Total_Samples": int(sup[i]),
             "Correct_Predictions": int(np.sum((y_test_multi_true == i) & (y_test_multi_pred == i))),
@@ -190,12 +190,12 @@ def run_multiclass_evaluation():
     # Vẽ Normalized Confusion Matrix
     cm = confusion_matrix(y_test_multi_true, y_test_multi_pred, normalize='true')
     plt.style.use('seaborn-v0_8-whitegrid' if 'seaborn-v0_8-whitegrid' in plt.style.available else 'default')
-    fig, ax = plt.subplots(figsize=(8.5, 7), dpi=300)
+    fig, ax = plt.subplots(figsize=(9.0, 7.2), dpi=300)
 
     sns.heatmap(cm, annot=True, fmt='.3f', cmap='Blues',
                 xticklabels=class_names, yticklabels=class_names, ax=ax, cbar=True)
 
-    ax.set_title('MA TRẬN NHẦM LẪN CHUẨN HÓA MÔ HÌNH ĐA LỚP MULTICLASS LIGHTGBM (6 LỚP)', fontsize=11, fontweight='bold', pad=12)
+    ax.set_title(f'MA TRẬN NHẦM LẪN CHUẨN HÓA MÔ HÌNH ĐA LỚP MULTICLASS LIGHTGBM ({n_cls} LỚP)', fontsize=11, fontweight='bold', pad=12)
     ax.set_xlabel('Nhãn Dự đoán (Predicted Label)', fontsize=10.5, fontweight='bold')
     ax.set_ylabel('Nhãn Thực tế (True Label)', fontsize=10.5, fontweight='bold')
     plt.xticks(rotation=25, ha='right', fontsize=9.5)

@@ -95,8 +95,8 @@ def get_binary_model_specs(n_jobs: int = -1):
         },
         "LightGBM": {
             "model": lgb.LGBMClassifier(
-                n_estimators=100, max_depth=6, learning_rate=0.1,
-                random_state=42, n_jobs=n_jobs, verbose=-1,
+                n_estimators=250, max_depth=7, num_leaves=31, learning_rate=0.08,
+                colsample_bytree=0.7, reg_lambda=5.0, random_state=42, n_jobs=n_jobs, verbose=-1,
             ),
             "scaled": False,
             "color": "#d62728",
@@ -114,6 +114,29 @@ class SingleColOrdinalWrapper:
 
     def transform(self, values):
         return np.array([self._map.get(str(v), self.unknown_value) for v in values], dtype=np.float32)
+
+
+def load_active_split(split: str = "train", usecols=None, base_dir: str = None):
+    """Load 23-scenario Parquet split when present, else legacy 11-scenario CSV split."""
+    import os
+    root = base_dir or os.path.dirname(os.path.abspath(__file__))
+    pq_name = "train_23s.parquet" if split == "train" else "test_23s.parquet"
+    pq_path = os.path.join(root, "data_23s", pq_name)
+    if os.path.exists(pq_path):
+        if usecols is not None:
+            import pyarrow.parquet as pq
+            avail = set(pq.read_schema(pq_path).names)
+            cols = [c for c in usecols if c in avail]
+            return pd.read_parquet(pq_path, columns=cols)
+        return pd.read_parquet(pq_path)
+
+    csv_name = "train_set.csv" if split == "train" else "test_set.csv"
+    csv_path = os.path.join(root, csv_name)
+    if usecols is not None:
+        avail = set(pd.read_csv(csv_path, nrows=0).columns)
+        cols = [c for c in usecols if c in avail]
+        return pd.read_csv(csv_path, usecols=cols, low_memory=False)
+    return pd.read_csv(csv_path, low_memory=False)
 
 
 def extract_features(df: pd.DataFrame, ordinal_encoder, scaler=None):
