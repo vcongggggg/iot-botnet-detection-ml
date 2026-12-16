@@ -1,4 +1,4 @@
-# BẢNG KÊ KHAI DỮ LIỆU & HÌNH ẢNH TRÌNH CHIẾU SLIDE (MANIFEST — 23 SCENARIOS V2.2)
+# BẢNG KÊ KHAI DỮ LIỆU & HÌNH ẢNH TRÌNH CHIẾU SLIDE (MANIFEST — 23 SCENARIOS)
 ## HỆ THỐNG PHÁT HIỆN XÂM NHẬP IoT-NIDS (STRATOSPHERE IoT-23 — 23/23 KỊCH BẢN)
 
 - **Mục đích:** Cung cấp đầy đủ số liệu thực nghiệm định lượng chuẩn hóa (nhánh `feat/iot23-full-23-scenarios`) và các biểu đồ khoa học độ phân giải cao (300 DPI, nền trắng, nhãn trục rõ ràng) phục vụ bộ Slide thuyết trình đề tài (`Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx` / `.pdf`).

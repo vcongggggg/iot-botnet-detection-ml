@@ -4,12 +4,12 @@
 > **Nhóm thực hiện:** Nhóm 4  
 > - **Nguyễn Công Minh** — SĐT: `0825385889`  
 > - **Ngô Văn Công** — SĐT: `0775745371`  
-> **Nhánh hiện tại:** `feat/iot23-full-23-scenarios` (Phiên bản V2.2 — Toàn bộ 23/23 kịch bản Stratosphere IoT-23; nhánh Baseline 11 kịch bản được giữ nguyên vẹn tại `main` commit `7f86fa0`)  
+> **Nhánh triển khai:** `feat/iot23-full-23-scenarios` (Toàn bộ 23/23 kịch bản Stratosphere IoT-23)  
 > **Repository:** `https://github.com/vcongggggg/iot-botnet-detection-ml`
 
 ---
 
-## 1. TỔNG QUAN ĐỀ TÀI (PHIÊN BẢN V2.2 — 23/23 KỊCH BẢN)
+## 1. TỔNG QUAN ĐỀ TÀI (23/23 KỊCH BẢN)
 
 Hệ sinh thái Internet vạn vật (IoT) bùng nổ với hàng tỷ thiết bị camera IP, router thông minh, cảm biến công nghiệp nhưng thường có cấu hình phần cứng yếu và thiếu cơ chế bảo mật cơ bản (mật khẩu mặc định cứng, mở dịch vụ Telnet/SSH không mã hóa). Điều này biến thiết bị IoT thành mục tiêu lây nhiễm của các mạng máy tính ma (Botnet) như **Mirai**, **Hajime**, **Okiru** và **Torii**.
 
@@ -100,8 +100,7 @@ $env:SOC_ADMIN_TOKEN = "nhom4-soc-2026"
 $env:RED_CONSOLE_TOKEN = "red-token-2026"
 .\red_team\start_red_team.bat
 ```
-- Trở về nhánh Baseline 11 kịch bản đã nghiệm thu (`7f86fa0`, giữ nguyên `train_set.csv`/`test_set.csv`): `git checkout main`.
-- Xem chi tiết hướng dẫn Demo và Q&A tại [HUONG_DAN_DEMO_VA_BAO_VE.md](HUONG_DAN_DEMO_VA_BAO_VE.md) và báo cáo kỹ thuật V2 tại [BAO_CAO_23_KICH_BAN_V2.md](BAO_CAO_23_KICH_BAN_V2.md).
+- Xem chi tiết hướng dẫn Demo và Q&A tại [HUONG_DAN_DEMO_VA_BAO_VE.md](HUONG_DAN_DEMO_VA_BAO_VE.md) và báo cáo kỹ thuật chi tiết tại [BAO_CAO_23_KICH_BAN_V2.md](BAO_CAO_23_KICH_BAN_V2.md).
 
 ---
 
@@ -115,7 +114,7 @@ $env:RED_CONSOLE_TOKEN = "red-token-2026"
 ├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf      # Bản xuất PDF Báo cáo (55 trang)
 ├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx  # Slide PowerPoint Widescreen 16:9 (14 slides)
 ├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf   # Bản xuất PDF của bộ Slide (14 trang)
-├── BAO_CAO_23_KICH_BAN_V2.md                    # Báo cáo V2: 23 kịch bản, Data Hygiene, Port 8088 & Lệch dữ liệu 20.5:1
+├── BAO_CAO_23_KICH_BAN_V2.md                    # Báo cáo kỹ thuật: 23 kịch bản, Data Hygiene, Port 8088 & Lệch dữ liệu 20.5:1
 ├── BAO_CAO_DANH_GIA_NANG_CAO_OOD_ABLATION.md    # Báo cáo Multiclass 7 lớp, Ablation, SHAP & 5-Scenario LOSO OOD
 ├── TONG_QUAN_PROJECT_VA_PIPELINE_IOT_NIDS.md    # Tài liệu kiến trúc toàn trình (Bước 1 -> Bước 8)
 ├── HUONG_DAN_DEMO_VA_BAO_VE.md                  # Sổ tay Demo 3 bên & Kịch bản trả lời phản biện
@@ -135,7 +134,7 @@ $env:RED_CONSOLE_TOKEN = "red-token-2026"
 ├── scripts/
 │   ├── build_23scenarios_dataset.py             # Đọc streaming 23/23 kịch bản + Data Hygiene (3.178M dòng sạch)
 │   ├── evaluate_23s_full.py                     # Đánh giá tổng hợp 23s, kiểm tra chéo Legacy 1.14M, 3 Honeypot & bài toán lệch 20.5:1
-│   ├── build_combined_dataset.py / split_iot23.py # Script tái lập tập 11 kịch bản V1 (giữ nguyên cho nhánh main)
+│   ├── build_combined_dataset.py / split_iot23.py # Script tiền xử lý & chia tách dữ liệu bổ sung
 │   ├── compute_roc.py / evaluate_multiclass.py / evaluate_ablation.py / evaluate_ood.py / evaluate_shap.py
 │   ├── generate_core_figures.py / generate_diagrams.py / generate_eda_figures.py / generate_benchmark_figures.py / generate_advanced_eda.py
 │   ├── generate_fig4.py / generate_fig6.py / generate_slide_figures_task2.py / run_demo_and_capture.py

@@ -1,4 +1,4 @@
-# BÁO CÁO ĐÁNH GIÁ NÂNG CAO MÔ HÌNH IoT-NIDS (23 SCENARIOS V2.2)
+# BÁO CÁO ĐÁNH GIÁ NÂNG CAO MÔ HÌNH IoT-NIDS (23 SCENARIOS)
 ## ĐA LỚP 7 HÀNH VI, TRUE RETRAIN ABLATION, KIỂM THỬ NGOÀI MIỀN (5-SCENARIO LOSO OOD), SHAP VÀ PR-AUC
 
 - **Dự án:** Hệ thống Phát hiện & Phân loại Mã độc Botnet IoT (IoT-NIDS) dựa trên Học máy (Nhánh `feat/iot23-full-23-scenarios`)
@@ -55,7 +55,7 @@ Mô hình `iot_nids_multiclass_bundle.joblib` được huấn luyện trên `2,5
 | **Macro Average (7 Lớp)** | **97.60%** | **99.73%** | **98.59%** | 635,736 |
 | **Weighted Average** | **99.98%** | **99.98%** | **99.98%** | 635,736 |
 
-- **Overall Accuracy (Multiclass 7-class):** **`99.98%`** (`99.9780%`), Macro F1 = **`98.59%`** (`98.5894%`), vượt qua mốc `97.95%` của phiên bản 11 kịch bản nhờ `Torii` bắt trọn `6/6 (100.00%)` và `Okiru` đạt `100.00%`.
+- **Overall Accuracy (Multiclass 7-class):** **`99.98%`** (`99.9780%`), Macro F1 = **`98.59%`** (`98.5894%`), nhờ `Torii` bắt trọn `6/6 (100.00%)` và `Okiru` đạt `100.00%`.
 
 ---
 
@@ -97,7 +97,7 @@ Mỗi kịch bản Ablation loại bỏ nhóm đặc trưng và huấn luyện l
 - **LightGBM Split Counts (`iot_nids_bundle.joblib`, tổng `7,034` splits):** `id.resp_p = 2,201`, `id.orig_p = 1,299`, `orig_ip_bytes = 663`, `duration = 643`, `history = 522`, `conn_state = 416`, `orig_pkts = 411`, `resp_pkts = 243`, `orig_bytes = 223`, `resp_ip_bytes = 206`, `proto = 130`, `resp_bytes = 77`.
 
 ### Nhận xét Khoa học từ True Retrain Ablation, Permutation & SHAP:
-1. **Phân bổ đóng góp đều đặn hơn nhờ `colsample_bytree=0.7`:** Khi so sánh với bản 11 kịch bản (`Drop Both Ports` giảm `-0.4400%` xuống `99.5554%`), mô hình V2 trên 23 kịch bản có độ giảm còn ít hơn (**`-0.3236%`** xuống **`99.6718%`**), đồng thời TreeSHAP ghi nhận cả `orig_ip_bytes` (`0.5416`), `orig_pkts` (`0.4344`), `history` (`0.4063`) và `duration` (`0.3177`) đều đóng góp thực chất.
+1. **Phân bổ đóng góp đều đặn hơn nhờ `colsample_bytree=0.7`:** Khi loại bỏ cả 2 cổng (`Drop Both Ports`), F1 chỉ giảm **`-0.3236%`** xuống **`99.6718%`**, đồng thời TreeSHAP ghi nhận cả `orig_ip_bytes` (`0.5416`), `orig_pkts` (`0.4344`), `history` (`0.4063`) và `duration` (`0.3177`) đều đóng góp thực chất.
 2. **Bác bỏ giả thuyết lọc tĩnh theo `conn_state = S0`:** Biểu đồ `report_assets/fig18_port_connstate_heatmap.png` chứng minh trên toàn bộ `635,736` luồng Clean Test rằng **`84.21%`** lưu lượng `Benign` cũng mang trạng thái `S0` (chủ yếu UDP cổng `53`/`123`), do đó AI buộc phải kết hợp đa đặc trưng thay vì luật `if conn_state == 'S0'`.
 
 ---
@@ -124,8 +124,8 @@ Mỗi kịch bản Ablation loại bỏ nhóm đặc trưng và huấn luyện l
 
 ### 4.3. Bước nhảy vọt từ 11 Kịch bản lên 23 Kịch bản và Vai trò Bắt buộc của `Hybrid-L2`
 1. **Đa dạng 23 kịch bản giúp nâng mạnh khái quát hóa ngoài miền (OOD):**
-   - `LOSO_Mirai-Var` tăng vọt từ `0.95%` (V1 11s) lên **`81.75%`** (`PR-AUC = 0.9627`).
-   - `LOSO_Hakai` tăng từ `0.00%` (`ROC = 0.00004` trên 11s vì chỉ có `5` dòng Benign cổng `50` ở Train) lên **`35.37%`** (`ROC-AUC = 0.9973`, `PR-AUC = 0.8969`).
+   - `LOSO_Mirai-Var` đạt **`81.75%`** (`PR-AUC = 0.9627`).
+   - `LOSO_Hakai` đạt **`35.37%`** (`ROC-AUC = 0.9973`, `PR-AUC = 0.8969`).
    - Họ mới `LOSO_Okiru` đạt ngay **`66.48%`** (`PR-AUC = 0.9994`) dù chưa từng xuất hiện trong tập Train của fold đó.
 2. **Điểm mù còn tồn tại trên `LOSO_Torii` (`0/30` tại ngưỡng `0.5`):** Dù `ROC-AUC = 0.9665` (và `0.9998` trên `Strict_OOD_on_Torii_Raw`), vì `Torii` chỉ gửi kết nối C&C ẩn danh rất ít gói và mang cấu trúc giống lưu lượng hợp lệ nên xác suất nằm dưới ngưỡng `0.5` (`PR-AUC = 0.0626`).
 3. **Vai trò kết hợp của `Hybrid-L2` trên Live Demo (`demo_results_summary.json`):**

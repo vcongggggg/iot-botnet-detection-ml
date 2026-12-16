@@ -1,18 +1,18 @@
 # HƯỚNG DẪN CHI TIẾT KIẾN TRÚC & PIPELINE VẬN HÀNH HỆ THỐNG AI IoT-NIDS (NHÓM 4 - DUT)
 
-Tài liệu này giải thích từng bước vận hành thực tế của toàn bộ dự án **IoT_NIDS_Pipeline** (Nhóm 4 — Nguyễn Công Minh & Ngô Văn Công, Trường Đại học Bách khoa - ĐHĐN) trên **nhánh mở rộng 23/23 kịch bản `feat/iot23-full-23-scenarios` (Phiên bản V2.2)**: từ khâu đọc streaming 23 tệp log mạng thô kèm Data Hygiene, chia dữ liệu `80/20`, trích xuất 12 đặc trưng chống rò rỉ, xử lý mất cân bằng `20.5:1`, huấn luyện 5 thuật toán + mô hình đa lớp 7 hành vi, kiểm định khoa học (SHAP, Ablation, 5-Scenario LOSO/OOD), cho tới Live Demo 3 bên và cầu nối Zeek `conn.log`. *(Phiên bản Baseline 11 kịch bản V1 vẫn được bảo toàn tại nhánh `main` commit `7f86fa0`.)*
+Tài liệu này giải thích từng bước vận hành thực tế của toàn bộ dự án **IoT_NIDS_Pipeline** (Nhóm 4 — Nguyễn Công Minh & Ngô Văn Công, Trường Đại học Bách khoa - ĐHĐN) trên **toàn bộ 23/23 kịch bản Stratosphere IoT-23 (`feat/iot23-full-23-scenarios`)**: từ khâu đọc streaming 23 tệp log mạng thô kèm Data Hygiene, chia dữ liệu `80/20`, trích xuất 12 đặc trưng chống rò rỉ, xử lý mất cân bằng `20.5:1`, huấn luyện 5 thuật toán + mô hình đa lớp 7 hành vi, kiểm định khoa học (SHAP, Ablation, 5-Scenario LOSO/OOD), cho tới Live Demo 3 bên và cầu nối Zeek `conn.log`.
 
 ---
 
 ## 1. Tổng quan Bài toán & Sơ đồ Kiến trúc Toàn trình
 
-### 1.1. Mục tiêu 3 tầng của hệ thống (V2.2 — 23/23 Kịch bản)
+### 1.1. Mục tiêu 3 tầng của hệ thống (23/23 Kịch bản)
 
 1. **Lớp L1 — Phát hiện Nhị phân tốc độ cao (Binary IPS):** Dùng `LightGBM Regularized` phân biệt lưu lượng hợp lệ (`Benign = 0`) và mã độc (`Malicious = 1`) với Accuracy **`99.99%` (`99.9912%`)**, F1 **`99.9954%`**, ROC-AUC **`0.999998`**, PR-AUC **`1.000000`**, FPR trên Benign **`0.14%`** (`0.1384%`), độ trễ suy luận đơn luồng C++ Booster **`0.1819 ms/flow`** (`p95 = 0.1874 ms`, nhanh hơn ngưỡng `< 0.5 ms` cho IPS inline).
 2. **Lớp Phân loại Hành vi chi tiết (Multiclass 7 lớp):** Khi L1 báo `Malicious`, gọi thêm `LightGBM Multiclass` nhận diện cụ thể **7 nhóm hành vi** (`Attack/BruteForce`, `Benign`, `C&C (Generic)`, `DDoS`, `Okiru`, `PortScan`, `Torii (C&C)`), đạt Accuracy **`99.98%`** và Macro F1 **`98.59%`**.
 3. **Lớp L2 — Phòng thủ Lai 2 tầng (Hybrid-L2):** Bù đắp điểm mù của ML thuần khi gặp họ mã độc ẩn mình/tần suất thấp (`LOSO_Torii`) thông qua luật cổng C&C nhạy cảm (`4444/6667/8443`) và cửa sổ trượt quét cổng (`>= 5` cổng/60s), đưa tỷ lệ chặn trong Live Demo từ `23/28` (ML trực tiếp) -> `27/28` (ML + Blacklist) -> **`28/28 (100.0%)`** với **`0/4 (0.0% FP)`** trên Benign.
 
-### 1.2. Sơ đồ luồng dữ liệu & điều khiển toàn dự án (23 Kịch bản V2.2)
+### 1.2. Sơ đồ luồng dữ liệu & điều khiển toàn dự án (23 Kịch bản)
 
 ```mermaid
 flowchart TD
@@ -70,7 +70,7 @@ Bộ dữ liệu **Stratosphere IoT-23** (CTU, 2020) gồm đúng **23 cột**: 
   - **Các tệp nhỏ (`<= ~45 MB`):** Đọc 100% số dòng (`CTU-IoT-Malware-Capture-3-1`, `34-1`, `8-1`, `42-1`, `20-1`, `21-1`, `44-1` và 3 Honeypots `4-1`, `5-1`, `7-1`).
   - **Các tệp lớn (lên tới `73.5M` dòng như `Capture-39-1`):** Áp dụng bước nhảy đều (**Stride Sampling**) lấy đúng trần **`250,000` dòng/kịch bản** để tránh các file DDoS/PortScan khổng lồ nuốt chửng các họ hiếm (`Torii`, `44-1`, `42-1`). Tổng cộng thu được **`3,452,765` luồng thô**.
 - **Quy tắc Data Hygiene minh bạch:** Kiểm tra chéo phát hiện `Capture-35-1` (`197,535` dòng) và `Capture-43-1` (`76,538` dòng) chứa **`274,073` dòng nhiễu xung đột nhãn** (gắn nhãn `Benign` cho gói `TCP` cổng `23` trạng thái `S0`, trong khi 3 bộ Honeypot sạch thật có `0` dòng cổng `23` và các capture còn lại gán gần `100%` Malicious cho đúng vector này). Sau khi loại bỏ `274,073` dòng nhiễu (nhưng giữ nguyên `Capture-33-1` để bảo toàn neo Benign cổng cao), thu được **`3,178,692` luồng sạch**.
-  - `scripts/build_combined_dataset.py` và `IoT23_Diverse_Combined_1GB.csv`, `train_set.csv`, `test_set.csv` của bản 11 kịch bản V1 vẫn được giữ nguyên hoàn toàn không đụng chạm.
+  - Toàn bộ tệp dữ liệu nền hiện hành trong `data_23s/` được lưu trữ tách biệt, không ghi đè dữ liệu thô ban đầu.
 
 ---
 

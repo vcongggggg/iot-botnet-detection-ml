@@ -2,7 +2,7 @@
 **Đề tài:** Phát hiện và phân loại hành vi mã độc Botnet trên thiết bị IoT (Mirai, Hajime, Okiru, Torii) sử dụng Machine Learning  
 **Học phần:** Kiểm thử xâm nhập (Penetration Testing) — ĐH Bách Khoa, ĐH Đà Nẵng  
 **Nhóm thực hiện:** Nhóm 4 — Nguyễn Công Minh (`0825385889`) & Ngô Văn Công (`0775745371`)  
-**Nhánh hiện tại:** `feat/iot23-full-23-scenarios` (Phiên bản V2.2 — Toàn bộ 23/23 kịch bản; nhánh `main` giữ nguyên V1 11 kịch bản tại `7f86fa0`)  
+**Nhánh triển khai:** `feat/iot23-full-23-scenarios` (Toàn bộ 23/23 kịch bản Stratosphere IoT-23)  
 **Repository:** `https://github.com/vcongggggg/iot-botnet-detection-ml`
 
 ---
@@ -61,7 +61,7 @@ Hệ thống chạy linh hoạt trên 1 Laptop hoặc phân tán qua Wi-Fi/LAN:
 ### Tiêu chí 4: Chuẩn mực Học thuật & Báo cáo
 - Báo cáo Word [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) và bản PDF **55 trang** kèm 29 biểu đồ & sơ đồ khoa học 300 DPI trong `report_assets/` (bao gồm `fig1_system_architecture.png`, `fig1_2_ml_pipeline_steps.png`, `fig3_5_live_defense_flow.png` và `fig18` minh chứng `84.21%` S0 Benign trên Test Set).
 - Slide Thuyết trình [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) và bản PDF **14 trang** chuẩn Widescreen 16:9.
-- Tài liệu kỹ thuật V2 [BAO_CAO_23_KICH_BAN_V2.md](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/BAO_CAO_23_KICH_BAN_V2.md) đối sánh đầy đủ 11 kịch bản vs 23 kịch bản và phân tích mất cân bằng `20.5:1`.
+- Tài liệu kỹ thuật [BAO_CAO_23_KICH_BAN_V2.md](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/BAO_CAO_23_KICH_BAN_V2.md) phân tích chi tiết 23 kịch bản, Data Hygiene và mất cân bằng `20.5:1`.
 
 ---
 
