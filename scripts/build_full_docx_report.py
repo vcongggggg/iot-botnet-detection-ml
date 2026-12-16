@@ -902,6 +902,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
     _add_front_matter_title(doc, "DANH MỤC HÌNH ẢNH", page_break=True)
     fig_list = [
         ("Hình 1.1", "Kiến trúc tổng thể hệ thống phòng vệ AI NIDS và mô hình giả lập 3 bên"),
+        ("Hình 1.2", "Quy trình 6 bước xây dựng dữ liệu 23 kịch bản, Data Hygiene, huấn luyện và kiểm định mô hình ML"),
         ("Hình 2.1", "Phân bố nhãn lớp Benign (4,66%) và Malicious (95,34%) trên 3.178.692 luồng sạch 23 kịch bản IoT-23"),
         ("Hình 2.2", "Phân bố trạng thái kết nối Zeek (conn_state) theo nhãn Benign và Malicious"),
         ("Hình 2.3", "Phân bố giao thức tầng giao vận (TCP, UDP, ICMP) theo nhãn lưu lượng"),
@@ -932,6 +933,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         ("Hình 3.2", "Ảnh chụp thực tế giao diện Thiết bị IoT Nạn nhân Victim Portal (Cổng 8088)"),
         ("Hình 3.3", "Ảnh chụp thực tế giao diện Kẻ tấn công Red Team Botnet Console (Cổng 9090)"),
         ("Hình 3.4", "Đối sánh 3 lớp phòng thủ (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2) qua 3 lượt reset sạch trên Demo 3 bên"),
+        ("Hình 3.5", "Lưu đồ xử lý luồng mạng thời gian thực 4 bước trong AI NIDS Guardian và cơ chế đóng an toàn Fail-Closed"),
     ]
     fig_rows = [[sym, title, pm.get(sym, "...")] for sym, title in fig_list]
     add_styled_table(
@@ -1235,6 +1237,13 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         "mất cân bằng lớp cực đoan (95,34% Malicious / 4,66% Benign trên 23 kịch bản, tức lệch 20,5:1, hoặc 99,89% Benign / 0,11% Torii ở kiểm thử OOD). "
         "Nguyên nhân là ROC-AUC có thể đạt giá trị rất cao (trên 0,96) ngay cả khi mô hình bỏ sót hoàn toàn lớp thiểu số nếu số lượng mẫu âm tính áp đảo tuyệt đối, "
         "trong khi PR-AUC phản ánh trung thực độ suy giảm ở lớp thiểu số."
+    )
+
+    add_figure_with_caption(
+        doc,
+        "fig1_2_ml_pipeline_steps.png",
+        "Hình 1.2: Quy trình 6 bước xây dựng dữ liệu 23 kịch bản, Data Hygiene, huấn luyện và kiểm định mô hình ML",
+        width_inches=6.0,
     )
 
     add_heading_custom(doc, "1.3. Kết chương 1", level=2)
@@ -1772,6 +1781,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         "Guardian AI EMA đạt 0,23–0,26 ms qua các vòng đo; HTTP E2E /api/inspect_flow đạt mean 5,97 ms (P95 = 16,25 ms)."
     )
     add_figure_with_caption(doc, "demo_scenarios.png", "Hình 3.4: Đối sánh 3 lớp phòng thủ (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2) qua 3 lượt reset sạch trên Demo 3 bên", width_inches=4.9, folder=SLIDE_FIG_DIR)
+    add_figure_with_caption(doc, "fig3_5_live_defense_flow.png", "Hình 3.5: Lưu đồ xử lý luồng mạng thời gian thực 4 bước trong AI NIDS Guardian và cơ chế đóng an toàn Fail-Closed", width_inches=6.0)
 
     add_heading_custom(doc, "3.4. Kết chương 3", level=2)
     add_body_para(

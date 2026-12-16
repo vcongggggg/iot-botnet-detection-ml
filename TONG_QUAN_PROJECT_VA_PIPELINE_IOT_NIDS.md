@@ -192,7 +192,7 @@ sequenceDiagram
 
 ## 8. Bước 7 & 8: Xuất Bản Tài Liệu, Kiểm Thử Tự Động & Lệnh Tái Lập
 
-- [build_full_docx_report.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_docx_report.py) & [build_full_pptx_slides.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_pptx_slides.py): Dựng [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) (**54 trang PDF**, 46 caption hội tụ chính xác) và [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) (**14 slide PDF**).
+- [build_full_docx_report.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_docx_report.py) & [build_full_pptx_slides.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_pptx_slides.py): Dựng [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) (**55 trang PDF**, 48 caption hội tụ chính xác) và [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) (**14 slide PDF**).
 - **36/36 PyTest PASSED** (`tests/test_nids_full_suite.py` + `tests/test_blue_red_separation.py`), `python test_quick_audit.py` **PASS**, và `python scripts/verify_report_numbers.py --check-git-clean` **7/7 PASS 100%**.
 
 ```powershell

@@ -16,7 +16,7 @@ python -m pytest tests/test_nids_full_suite.py tests/test_blue_red_separation.py
 python scripts/verify_report_numbers.py --check-git-clean
 ```
 Script `test_quick_audit.py` và `verify_report_numbers.py` sẽ tự động kiểm tra:
-1. Tính toàn vẹn của Báo cáo Word (`Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx`, 54 trang PDF), Slide PowerPoint (`Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx`, 14 trang PDF), 7 tệp CSV/JSON thực nghiệm và 27 biểu đồ khoa học 300 DPI trong `report_assets/`.
+1. Tính toàn vẹn của Báo cáo Word (`Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx`, 55 trang PDF), Slide PowerPoint (`Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx`, 14 trang PDF), 7 tệp CSV/JSON thực nghiệm và 29 biểu đồ & sơ đồ khoa học 300 DPI trong `report_assets/`.
 2. Kiểm tra bộ đôi mô hình `iot_nids_bundle.joblib` (Binary LightGBM, `provenance['option'] == 'B-23s-Hygiene'`) và `iot_nids_multiclass_bundle.joblib` (Multiclass **7 lớp** có `Okiru`), đúng 12 đặc trưng hành vi (không có `service`, `missed_bytes`, `id.orig_h`, `id.resp_h`), và `StandardScaler.mean_.shape == (9,)`.
 3. Đánh giá kiểm thử mù trên `sample_test_data/sample_test_flows_5000.csv` và đo độ trễ suy luận đơn luồng C++ Booster (`< 0.5 ms/flow`).
 4. Xác minh sự sẵn sàng của hệ thống giả lập Tấn công - Phòng thủ 3 bên (**36/36 PyTest**: kiểm tra xác thực `X-SOC-Token`, chống XSS, Fail-Closed, tách độc lập `blue_team/` và `red_team/`).
@@ -59,7 +59,7 @@ Hệ thống chạy linh hoạt trên 1 Laptop hoặc phân tán qua Wi-Fi/LAN:
 - **Zeek Bridge (`live_demo/live_pcap_bridge.py`):** Hỗ trợ đọc real-time `conn.log` (`--dry-run` / `tail -f`) chuyển tiếp sang `/api/inspect_flow`.
 
 ### Tiêu chí 4: Chuẩn mực Học thuật & Báo cáo
-- Báo cáo Word [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) và bản PDF **54 trang** kèm 27 biểu đồ khoa học 300 DPI trong `report_assets/` (bao gồm `fig18` minh chứng `84.21%` S0 Benign trên Test Set).
+- Báo cáo Word [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) và bản PDF **55 trang** kèm 29 biểu đồ & sơ đồ khoa học 300 DPI trong `report_assets/` (bao gồm `fig1_system_architecture.png`, `fig1_2_ml_pipeline_steps.png`, `fig3_5_live_defense_flow.png` và `fig18` minh chứng `84.21%` S0 Benign trên Test Set).
 - Slide Thuyết trình [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) và bản PDF **14 trang** chuẩn Widescreen 16:9.
 - Tài liệu kỹ thuật V2 [BAO_CAO_23_KICH_BAN_V2.md](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/BAO_CAO_23_KICH_BAN_V2.md) đối sánh đầy đủ 11 kịch bản vs 23 kịch bản và phân tích mất cân bằng `20.5:1`.
 

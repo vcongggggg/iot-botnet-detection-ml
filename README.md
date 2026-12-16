@@ -28,8 +28,10 @@ Trên nhánh `feat/iot23-full-23-scenarios`, đề tài nâng cấp hệ thống
 
 ## 2. KIẾN TRÚC HỆ THỐNG VÀ DANH MỤC HÌNH ẢNH KHOA HỌC (300 DPI)
 
-### 2.1. Biểu đồ chính trong `report_assets/` (27 hình 300 DPI)
-- `fig1_system_architecture.png`: Kiến trúc tổng thể hệ thống phòng vệ AI NIDS 23 kịch bản và giả lập 3 bên.
+### 2.1. Biểu đồ & Sơ đồ chính trong `report_assets/` (29 hình 300 DPI)
+- `fig1_system_architecture.png`: Kiến trúc tổng thể hệ thống phòng vệ AI NIDS 23 kịch bản và giả lập 3 bên (thiết kế SVG 300 DPI qua `scripts/generate_diagrams.py`).
+- `fig1_2_ml_pipeline_steps.png`: Quy trình 6 bước thu thập 23 kịch bản, Data Hygiene, chia Stratified 80/20, trích xuất 12 đặc trưng & kiểm định đa chiều.
+- `fig3_5_live_defense_flow.png`: Lưu đồ xử lý luồng mạng thời gian thực 4 bước trong AI Guardian (`:5000`) & cơ chế đóng an toàn Fail-Closed (`503`).
 - `fig2_class_distribution.png`: Phân bố nhãn lớp Benign (`4,66%`) và Malicious (`95,34%`, tỷ lệ `20,5:1`) trên `3.178.692` luồng sạch.
 - `fig3_conn_state_analysis.png`: Phân tích khám phá dữ liệu (EDA): Phân bố trạng thái kết nối Zeek (`S0`, `SF`...).
 - `fig4_feature_importance.png`: Số lần chia nhánh theo đặc trưng trong LightGBM (`id.resp_p = 2,201`, `id.orig_p = 1,299`, `orig_ip_bytes = 663`, `duration = 643`, `history = 522`, `conn_state = 416`, `orig_pkts = 411`, `proto = 130`).
@@ -110,7 +112,7 @@ $env:RED_CONSOLE_TOKEN = "red-token-2026"
 ├── nids_encoders.py                             # Helper đóng gói OrdinalEncoder, load_active_split & LightGBM specs
 ├── test_quick_audit.py                          # Script tự động audit toàn bộ hệ thống & đo latency C++ Booster
 ├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx     # Báo cáo Word chuẩn PBL6 ĐHBK-ĐHĐN
-├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf      # Bản xuất PDF Báo cáo (54 trang)
+├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf      # Bản xuất PDF Báo cáo (55 trang)
 ├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx  # Slide PowerPoint Widescreen 16:9 (14 slides)
 ├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf   # Bản xuất PDF của bộ Slide (14 trang)
 ├── BAO_CAO_23_KICH_BAN_V2.md                    # Báo cáo V2: 23 kịch bản, Data Hygiene, Port 8088 & Lệch dữ liệu 20.5:1
@@ -135,10 +137,10 @@ $env:RED_CONSOLE_TOKEN = "red-token-2026"
 │   ├── evaluate_23s_full.py                     # Đánh giá tổng hợp 23s, kiểm tra chéo Legacy 1.14M, 3 Honeypot & bài toán lệch 20.5:1
 │   ├── build_combined_dataset.py / split_iot23.py # Script tái lập tập 11 kịch bản V1 (giữ nguyên cho nhánh main)
 │   ├── compute_roc.py / evaluate_multiclass.py / evaluate_ablation.py / evaluate_ood.py / evaluate_shap.py
-│   ├── generate_core_figures.py / generate_eda_figures.py / generate_benchmark_figures.py / generate_advanced_eda.py
+│   ├── generate_core_figures.py / generate_diagrams.py / generate_eda_figures.py / generate_benchmark_figures.py / generate_advanced_eda.py
 │   ├── generate_fig4.py / generate_fig6.py / generate_slide_figures_task2.py / run_demo_and_capture.py
 │   ├── build_full_docx_report.py / build_full_pptx_slides.py / verify_report_numbers.py
-├── report_assets/                               # 27 biểu đồ khoa học chuẩn in ấn 300 DPI
+├── report_assets/                               # 29 biểu đồ & sơ đồ khoa học chuẩn in ấn 300 DPI
 ├── figures_slide/                               # 7 hình ảnh/biểu đồ slide thực tế + MANIFEST.md
 ├── live_demo/                                   # Hệ thống Giả lập 3 Phân hệ, SSRF Guard & Zeek Bridge
 ├── blue_team/                                   # Module Máy 1: Guardian Loopback (:5000) + Real TCP/UDP Sensor (:8088/:2323)

@@ -32,34 +32,8 @@ ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
 
 
 def generate_fig1(out_path: str):
-    fig, ax = plt.subplots(figsize=(12, 6.2), dpi=300)
-    ax.set_xlim(0, 12)
-    ax.set_ylim(0, 6.2)
-    ax.axis("off")
-
-    ax.text(6.0, 5.75, "KIẾN TRÚC HỆ THỐNG PHÁT HIỆN & NGĂN CHẶN BOTNET IoT (AI NIDS / IPS 3 TẦNG)",
-            ha="center", va="center", fontsize=13, fontweight="bold", color="#0f172a")
-
-    boxes = [
-        (0.4, 3.3, 3.1, 1.8, "#fee2e2", "#dc2626", "BÊN 1: RED TEAM ATTACKER\n(:9090 Console)\n• Mirai Scan / BruteForce\n• Torii C&C / Hajime Flood"),
-        (4.3, 3.1, 3.4, 2.2, "#dbeafe", "#1d4ed8", "BÊN 2: AI NIDS GUARDIAN (:5000)\n1. Blacklist Gate (Normalized IP)\n2. L1 LightGBM Binary (< 0.1 ms)\n3. Hybrid-L2 (C&C Ports + 5-Port/60s)\n4. LightGBM Multiclass 7-Class (Okiru)"),
-        (8.5, 3.3, 3.1, 1.8, "#dcfce7", "#15803d", "BÊN 3: VICTIM IoT DEVICE\n(:8088 Portal / :2323 Telnet)\n• DUT-SmartCam-Pro-X1\n• Fail-Closed (403 / 503)"),
-        (0.4, 0.7, 5.1, 1.7, "#fef3c7", "#d97706", "ZEEK LIVE BRIDGE (conn.log tail -f)\nParse 23 trường Zeek -> 12 đặc trưng\n('-')/'(empty)' -> 0.0 / UNKNOWN"),
-        (6.4, 0.7, 5.2, 1.7, "#f1f5f9", "#475569", "ADMIN SOC & AUDIT PIPELINE\nX-SOC-Token (hmac), XSS-Safe UI\n23 Kịch bản IoT-23 -> SHAP, Ablation, LOSO OOD"),
-    ]
-    for x, y, w, h, fc, ec, txt in boxes:
-        patch = FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.12", facecolor=fc, edgecolor=ec, linewidth=2.0)
-        ax.add_patch(patch)
-        ax.text(x + w / 2, y + h / 2, txt, ha="center", va="center", fontsize=9.2, fontweight="bold", color="#0f172a")
-
-    ax.annotate("", xy=(4.25, 4.2), xytext=(3.55, 4.2), arrowprops=dict(arrowstyle="->", lw=2.2, color="#dc2626"))
-    ax.annotate("", xy=(8.45, 4.2), xytext=(7.75, 4.2), arrowprops=dict(arrowstyle="<->", lw=2.2, color="#15803d"))
-    ax.annotate("", xy=(5.6, 3.05), xytext=(3.2, 2.45), arrowprops=dict(arrowstyle="->", lw=2.0, color="#d97706"))
-    ax.annotate("", xy=(7.0, 3.05), xytext=(8.8, 2.45), arrowprops=dict(arrowstyle="->", lw=2.0, color="#475569"))
-
-    plt.tight_layout()
-    plt.savefig(out_path, dpi=300, facecolor="white", bbox_inches="tight")
-    plt.close()
+    from scripts.generate_diagrams import generate_fig1_architecture
+    generate_fig1_architecture(out_path)
 
 
 def generate_fig2(df: pd.DataFrame, out_path: str):
