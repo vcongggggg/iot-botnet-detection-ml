@@ -925,9 +925,9 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         ("Hình 2.20", "Giải thích mức độ ảnh hưởng đặc trưng với Native TreeSHAP trên 10.000 mẫu Test phân tầng"),
         ("Hình 2.21", "Phân tích bất đối xứng lưu lượng gói tin gửi (orig_pkts) và nhận (resp_pkts)"),
         ("Hình 2.22", "Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc (7 lớp hành vi)"),
-        ("Hình 2.23", "Ma trận nhầm lẫn chuẩn hóa của mô hình Multiclass LightGBM 7 lớp hành vi (gồm Okiru)"),
+        ("Hình 2.23", "Ma trận nhầm lẫn chuẩn hóa của mô hình Multiclass LightGBM 7 lớp hành vi"),
         ("Hình 2.24", "Đối sánh True Retrain Ablation Study (F1-Score & PR-AUC) trên 635.736 luồng Clean Test 23s"),
-        ("Hình 2.25", "Ma trận 5-Scenario Leave-One-Scenario-Out (LOSO, gồm Okiru) với Fixed Benign Hold-out Pool"),
+        ("Hình 2.25", "Ma trận 5-Scenario Leave-One-Scenario-Out (LOSO) với Fixed Benign Hold-out Pool"),
         ("Hình 2.26", "Đối sánh ROC-AUC và PR-AUC trên 6.495 luồng Torii thô (Deployed Overlap vs Strict OOD)"),
         ("Hình 3.1", "Ảnh chụp thực tế giao diện Quản trị viên Admin SOC Dashboard (Cổng 5000)"),
         ("Hình 3.2", "Ảnh chụp thực tế giao diện Thiết bị IoT Nạn nhân Victim Portal (Cổng 8088)"),
@@ -956,10 +956,10 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         ("Bảng 2.5", "Bảng xếp hạng ROC-AUC và PR-AUC thực nghiệm của 5 mô hình trên Clean Test Set 23s (635.736 dòng)"),
         ("Bảng 2.6", "Đối sánh mức độ đóng góp 12 đặc trưng theo Split Count và Native TreeSHAP (10.000 mẫu Test 23s)"),
         ("Bảng 2.7", "Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc và kịch bản (7 lớp)"),
-        ("Bảng 2.8", "Kết quả đánh giá mô hình Multiclass LightGBM phân loại 7 lớp hành vi (gồm Okiru)"),
+        ("Bảng 2.8", "Kết quả đánh giá mô hình Multiclass LightGBM phân loại 7 lớp hành vi"),
         ("Bảng 2.9", "Kết quả phân tích độ nhạy đặc trưng bằng True Retrain Ablation trên 635.736 luồng Clean Test 23s"),
         ("Bảng 2.10", "Xếp hạng mức độ quan trọng đặc trưng theo Permutation Importance phân tầng (50.000 mẫu Test 23s)"),
-        ("Bảng 2.11", "Kết quả kiểm thử ngoài miền (5-Scenario LOSO gồm Okiru & Torii Raw OOD) với Fixed Benign Pool"),
+        ("Bảng 2.11", "Kết quả kiểm thử ngoài miền (5-Scenario LOSO & Torii Raw OOD) với Fixed Benign Pool"),
         ("Bảng 2.12", "Thực nghiệm đối chứng xử lý mất cân bằng lớp 20,5:1 trên Clean Test (635.736 dòng) và Live Demo 32 luồng"),
         ("Bảng 3.1", "Cấu hình cổng dịch vụ và vai trò của 3 phân hệ trong hệ thống giả lập"),
         ("Bảng 3.2", "Kết quả kiểm thử thực chiến 5 kịch bản lưu lượng (ML Trực tiếp vs ML + IP-Blacklist vs Hybrid-L2)"),
@@ -1029,9 +1029,9 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
     assign_rows = [
         ("1", "Khảo sát 16 tài liệu học thuật về an ninh IoT, Botnet (Mirai, Hajime, Torii), Zeek Conn-Log và phương pháp đánh giá PR-AUC/OOD", "Nguyễn Công Minh\nNgô Văn Công"),
         ("2", "Lấy mẫu Streaming Capped Sampling (250k/kịch bản) trên 23/23 tệp IoT-23, Data Hygiene (3.178.692 dòng sạch), chia Stratified 80/20 và chuẩn hóa 12 đặc trưng (nids_encoders.py)", "Ngô Văn Công"),
-        ("3", "Huấn luyện và đối sánh 5 thuật toán ML (train_pipeline.py), tối ưu điều chuẩn cổng 8088, đóng gói bundle Nhị phân và Đa lớp 7 hành vi (gồm Okiru)", "Ngô Văn Công"),
+        ("3", "Huấn luyện và đối sánh 5 thuật toán ML (train_pipeline.py), tối ưu điều chuẩn cổng 8088, đóng gói bundle Nhị phân và Đa lớp 7 hành vi", "Ngô Văn Công"),
         ("4", "Thực hiện EDA chuyên sâu toàn tập (generate_eda_figures.py, generate_advanced_eda.py) và giải mã Native TreeSHAP (evaluate_shap.py)", "Nguyễn Công Minh"),
-        ("5", "Kiểm định ROC/PR-AUC toàn tập, True Retrain Ablation, Permutation Importance và 5-Scenario LOSO OOD gồm Okiru (evaluate_ablation.py, evaluate_ood.py)", "Ngô Văn Công\nNguyễn Công Minh"),
+        ("5", "Kiểm định ROC/PR-AUC toàn tập, True Retrain Ablation, Permutation Importance và 5-Scenario LOSO OOD (evaluate_ablation.py, evaluate_ood.py)", "Ngô Văn Công\nNguyễn Công Minh"),
         ("6", "Xây dựng phân hệ Blue Team Trạm gác AI NIDS / SOC Dashboard (:5000) tích hợp Hybrid-L2, bảo mật X-SOC-Token & cầu nối Zeek log", "Ngô Văn Công"),
         ("7", "Xây dựng phân hệ Red Team Botnet Console (:9090) với 5 kịch bản kiểm thử và Thiết bị IoT Nạn nhân (:8088/:2323) Fail-Closed", "Nguyễn Công Minh"),
         ("8", "Chạy kiểm thử tự động PyTest (36/36: 29 full-suite + 7 tách Blue/Red), diễn tập đo lường thực chiến 3 vòng reset sạch (run_demo_and_capture.py) và hoàn thiện báo cáo/slide", "Nguyễn Công Minh\nNgô Văn Công"),
@@ -1102,7 +1102,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
     add_heading_custom(doc, "2. Mục tiêu của đề tài", level=2)
     add_bullet_para(doc, "Phân tích lý thuyết và hành vi mã độc: ", "Làm rõ kiến trúc mạng IoT, bề mặt tấn công phổ biến và giải phẫu vòng đời hoạt động trên nhật ký Zeek Conn-Log của 3 họ Botnet tiêu biểu: Mirai (2), Hajime (5) và Torii (6).")
     add_bullet_para(doc, "Xử lý toàn diện 23 kịch bản dữ liệu lớn chống rò rỉ: ", "Khai thác toàn bộ 23/23 kịch bản Stratosphere IoT-23 (1) (khoảng 325,31 triệu luồng thô từ gói 8,94 GB) bằng kỹ thuật Streaming Capped Sampling (250.000 dòng/kịch bản) kết hợp Data Hygiene lọc sạch 274.073 dòng nhiễu chéo nhãn (còn 3.178.692 luồng sạch), chia phân tầng Stratified 80/20 (2.542.956 dòng Train / 635.736 dòng Clean Test độc lập) và loại bỏ hoàn toàn định danh tĩnh.")
-    add_bullet_para(doc, "Đối sánh đa thuật toán và kiểm chứng nâng cao: ", "Thực nghiệm khách quan 5 thuật toán (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGBM điều chuẩn), phân tích mất cân bằng 20,5:1, phân loại đa lớp (7 lớp hành vi gồm Okiru), giải thích bằng Native TreeSHAP, True Retrain Ablation, Permutation Importance và kiểm thử ngoài miền 5 kịch bản LOSO (Hakai, Muhstik, Mirai-Var, Torii, Okiru) bằng PR-AUC.")
+    add_bullet_para(doc, "Đối sánh đa thuật toán và kiểm chứng nâng cao: ", "Thực nghiệm khách quan 5 thuật toán (Logistic Regression, Decision Tree, Random Forest, XGBoost, LightGBM điều chuẩn), phân tích mất cân bằng 20,5:1, phân loại đa lớp (7 lớp hành vi), giải thích bằng Native TreeSHAP, True Retrain Ablation, Permutation Importance và kiểm thử ngoài miền 5 kịch bản LOSO (Hakai, Muhstik, Mirai-Var, Torii, Okiru) bằng PR-AUC.")
     add_bullet_para(doc, "Xây dựng hệ thống thực nghiệm 3 bên: ", "Triển khai mô hình giả lập Tấn công - Phòng thủ 3 phân hệ (Red Team Botnet Console cổng 9090, AI NIDS Admin SOC Dashboard cổng 5000 tích hợp Hybrid-L2 & Multiclass, Victim IoT Smart Camera cổng 8088 & Telnet 2323) hỗ trợ diễn tập trực tiếp trên 1 hoặc 2 máy tính qua mạng LAN/Wi-Fi.")
 
     add_heading_custom(doc, "3. Phạm vi và đối tượng nghiên cứu", level=2)
@@ -1115,7 +1115,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         "Nhóm thực hiện tuần tự 4 khối công việc chính: (1) Hệ thống hóa cơ sở lý thuyết về an ninh IoT, Zeek Conn-Log "
         "và 5 thuật toán học máy; (2) Thiết kế pipeline lấy mẫu đủ 23 kịch bản (scripts/build_23scenarios_dataset.py), Data Hygiene và tiền xử lý 12 đặc trưng chống rò rỉ dữ liệu (train_pipeline.py) "
         "(2.542.956 dòng Train / 635.736 dòng Clean Test từ 325,31 triệu luồng thô), kèm đối chứng trên 690.553 dòng Test thô và 3 Honeypot sạch; "
-        "(3) Thực hiện kiểm định chuyên sâu (Native TreeSHAP, Multiclass 7 lớp gồm Okiru, True Retrain Ablation, Permutation Importance, 5-Scenario LOSO OOD, và thực nghiệm đối chứng mất cân bằng 20,5:1); "
+        "(3) Thực hiện kiểm định chuyên sâu (Native TreeSHAP, Multiclass 7 lớp, True Retrain Ablation, Permutation Importance, 5-Scenario LOSO OOD, và thực nghiệm đối chứng mất cân bằng 20,5:1); "
         "và (4) Đóng gói hai mô hình LightGBM Binary (iot_nids_bundle.joblib) và Multiclass 7 lớp (iot_nids_multiclass_bundle.joblib) "
         "vào hệ thống phòng vệ 3 bên đa luồng thời gian thực kèm phòng tuyến Hybrid-L2."
     )
@@ -1347,7 +1347,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
     add_body_para(
         doc,
         "Phân tích khám phá dữ liệu (EDA) cơ bản (Hình 2.2 đến Hình 2.8) và EDA chuyên sâu toàn tập (Hình 2.9 đến Hình 2.14) trên 23 kịch bản chỉ ra các đặc tính cốt lõi: "
-        "(1) Lưu lượng tấn công bao phủ cả họ Okiru với cường độ cao ở cổng Telnet 23/2323, SSH 22, HTTP 80/8080/8081; "
+        "(1) Lưu lượng tấn công từ các họ botnet IoT (Mirai, Hajime, Okiru, Torii...) tập trung cường độ cao ở cổng Telnet 23/2323, SSH 22, HTTP 80/8080/8081; "
         "(2) Trên toàn bộ 635.736 dòng Clean Test 23s (Hình 2.10), tỷ lệ lưu lượng Benign mang trạng thái conn_state = S0 vẫn ở mức rất cao là 84,21% "
         "(chủ yếu UDP cổng 53, 123 hoặc kết nối IoT timeout), tiếp tục bác bỏ luật tĩnh lọc S0 và khẳng định cần kết hợp cổng đích (id.resp_p), giao thức (proto), cờ và dung lượng; "
         "(3) Hồ sơ trung vị 7 lớp hành vi trên 2,54 triệu luồng Train thang symlog (Hình 2.11) tách rõ PortScan (duration = 0,00s, orig_pkts = 2,00, orig_ip_bytes = 80,00 B) và Okiru (orig_pkts = 1,00, orig_ip_bytes = 40,00 B) "
@@ -1382,14 +1382,14 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         "Huấn luyện trực tiếp cả 5 mô hình trên toàn bộ 2.542.956 dòng của train_23s.parquet và đánh giá công bằng trên 635.736 dòng Clean Test (đối chứng thêm trên tập thô chưa lọc 690.553 dòng và 3 Honeypot sạch thuần). "
         "Bộ siêu tham số chuẩn hóa: Logistic Regression (max_iter=200), Decision Tree (max_depth=12), Random Forest (n_estimators=25, max_depth=12), XGBoost (n_estimators=100, max_depth=6, lr=0.1, hist) "
         "và LightGBM điều chuẩn (n_estimators=250, max_depth=7, num_leaves=31, lr=0.08, colsample_bytree=0.7, reg_lambda=5.0) giúp loại bỏ hoàn toàn báo động giả cổng 8088 (0/50 hạt giống) do nhiễu cổng 8081 ở Capture-48/52 gây ra. "
-        "Script xuất đồng thời gói nhị phân iot_nids_bundle.joblib (provenance B-23s-Hygiene) và gói đa lớp 7 hành vi iot_nids_multiclass_bundle.joblib (gồm thêm Okiru)."
+        "Script xuất đồng thời gói nhị phân iot_nids_bundle.joblib (provenance B-23s-Hygiene) và gói đa lớp 7 hành vi iot_nids_multiclass_bundle.joblib."
     )
     add_bullet_para(
         doc,
         "Kịch bản 2 — Đánh giá chuyên sâu và kiểm định ngoài miền (scripts/): ",
         "Bao gồm scripts/compute_roc.py (ROC-AUC và PR-AUC cho 5 mô hình trên 635.736 dòng Clean Test 23s), scripts/evaluate_shap.py (Native TreeSHAP 10k mẫu), "
         "scripts/evaluate_multiclass.py (Per-family Recall & Multiclass 7 lớp), scripts/evaluate_ablation.py (True Retrain Ablation & Permutation Importance 50k phân tầng) "
-        "và scripts/evaluate_ood.py + scripts/evaluate_23s_full.py (Clean 5-Scenario LOSO OOD gồm Okiru, Torii Raw OOD, 3 Honeypot TNR và thực nghiệm đối chứng mất cân bằng 20,5:1)."
+        "và scripts/evaluate_ood.py + scripts/evaluate_23s_full.py (Clean 5-Scenario LOSO OOD, Torii Raw OOD, 3 Honeypot TNR và thực nghiệm đối chứng mất cân bằng 20,5:1)."
     )
 
     add_heading_custom(doc, "2.4. Kết quả thực nghiệm và đối sánh 5 mô hình Machine Learning", level=2)
@@ -1562,7 +1562,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
 
     add_body_para(
         doc,
-        "Để phân loại chi tiết 7 lớp hành vi (bổ sung lớp Okiru từ các kịch bản mới và gom FileDownload vào C&C Generic để có 0 mẫu ngoài lớp), "
+        "Để phân loại chi tiết 7 lớp hành vi (gom FileDownload vào C&C Generic để có 0 mẫu ngoài lớp), "
         "mô hình Multiclass LightGBM (iot_nids_multiclass_bundle.joblib) sử dụng trọng số phạt nghịch đảo tần suất trên 2.542.956 dòng Train và kiểm định trên 635.736 dòng Test (Bảng 2.8, Hình 2.23). "
         "Mô hình đa lớp đạt Overall Accuracy = 99,98% (99,9780%) và Macro Average F1 = 98,59% (Macro Precision = 97,60%, Macro Recall = 99,73%), đặc biệt lớp Okiru và DDoS đều đạt F1 = 100,00%, còn Torii đạt 6/6 Recall (F1 = 92,31%)."
     )
@@ -1582,13 +1582,13 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         doc,
         ["Lớp hành vi", "Precision", "Recall", "F1-Score", "Số mẫu Test"],
         multiclass_rows,
-        caption_text="Bảng 2.8: Kết quả đánh giá mô hình Multiclass LightGBM phân loại 7 lớp hành vi (gồm Okiru)",
+        caption_text="Bảng 2.8: Kết quả đánh giá mô hình Multiclass LightGBM phân loại 7 lớp hành vi",
         col_widths=[4.0, 2.8, 2.8, 2.8, 3.6],
         center_cols={1, 2, 3, 4},
     )
 
     add_figure_with_caption(doc, "per_family_recall.png", "Hình 2.22: Tỷ lệ phát hiện (Recall / TNR) của mô hình nhị phân theo từng họ mã độc (7 lớp hành vi)", width_inches=5.8, folder=SLIDE_FIG_DIR)
-    add_figure_with_caption(doc, "figure_multiclass_confusion_matrix.png", "Hình 2.23: Ma trận nhầm lẫn chuẩn hóa của mô hình Multiclass LightGBM 7 lớp hành vi (gồm Okiru)", width_inches=5.5)
+    add_figure_with_caption(doc, "figure_multiclass_confusion_matrix.png", "Hình 2.23: Ma trận nhầm lẫn chuẩn hóa của mô hình Multiclass LightGBM 7 lớp hành vi", width_inches=5.5)
 
     add_heading_custom(doc, "2.5.3. Phân tích độ nhạy đặc trưng bằng True Retrain Ablation và Permutation Importance", level=3)
     add_body_para(
@@ -1640,7 +1640,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         center_cols={0, 2, 3},
     )
 
-    add_heading_custom(doc, "2.5.4. Kiểm thử ngoài miền (5-Scenario LOSO OOD gồm Okiru) và sự trung thực của PR-AUC", level=3)
+    add_heading_custom(doc, "2.5.4. Kiểm thử ngoài miền (5-Scenario LOSO OOD) và sự trung thực của PR-AUC", level=3)
     add_body_para(
         doc,
         "Để đánh giá khách quan khả năng khái quát hóa khi gặp họ Botnet chưa từng thấy trên 23 kịch bản, scripts/evaluate_ood.py thiết lập quy chuẩn Clean 5-Scenario Leave-One-Scenario-Out (LOSO): "
@@ -1661,7 +1661,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         doc,
         ["Kịch bản kiểm thử OOD", "Acc", "Prec", "Recall", "F1", "ROC", "PR-AUC", "FPR", "FNR"],
         ood_rows,
-        caption_text="Bảng 2.11: Kết quả kiểm thử ngoài miền (5-Scenario LOSO gồm Okiru & Torii Raw OOD) với Fixed Benign Pool",
+        caption_text="Bảng 2.11: Kết quả kiểm thử ngoài miền (5-Scenario LOSO & Torii Raw OOD) với Fixed Benign Pool",
         col_widths=[4.4, 1.3, 1.3, 2.4, 1.3, 1.4, 1.4, 1.2, 1.3],
         center_cols={1, 2, 3, 4, 5, 6, 7, 8},
     )
@@ -1673,7 +1673,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         "LOSO_Muhstik đạt F1 = 90,51% (PR-AUC = 0,9956), LOSO_Mirai-Var đạt F1 = 81,75% (PR-AUC = 0,9627), LOSO_Okiru đạt F1 = 66,48% (ROC-AUC = 0,9983, PR-AUC = 0,9994) và LOSO_Hakai đạt F1 = 35,37% (PR-AUC = 0,8969); "
         "(2) Ngược lại, với họ C&C ẩn danh tần suất siêu thấp như Torii (LOSO_Torii và Strict_OOD_on_Torii_Raw), dù ROC-AUC đạt 0,9665–0,9998 nhưng Recall tại ngưỡng tĩnh 0,5 vẫn bằng 0,00% (0/30), còn PR-AUC của LOSO_Torii chỉ đạt 0,0626 — tái khẳng định cái bẫy ROC-AUC trên dữ liệu mất cân bằng theo T. Saito và M. Rehmsmeier (11) và sự tất yếu của tầng Hybrid-L2 ở Chương 3."
     )
-    add_figure_with_caption(doc, "fig23_loso_ood_matrix.png", "Hình 2.25: Ma trận 5-Scenario Leave-One-Scenario-Out (LOSO, gồm Okiru) với Fixed Benign Hold-out Pool", width_inches=5.9)
+    add_figure_with_caption(doc, "fig23_loso_ood_matrix.png", "Hình 2.25: Ma trận 5-Scenario Leave-One-Scenario-Out (LOSO) với Fixed Benign Hold-out Pool", width_inches=5.9)
     add_figure_with_caption(doc, "figure_ood_pr_roc_curve.png", "Hình 2.26: Đối sánh ROC-AUC và PR-AUC trên 6.495 luồng Torii thô (Deployed Overlap vs Strict OOD)", width_inches=6.0)
 
     add_heading_custom(doc, "2.6. Kết chương 2", level=2)
@@ -1796,7 +1796,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
 
     add_heading_custom(doc, "1. Kết quả đạt được", level=2)
     add_bullet_para(doc, "Xử lý dữ liệu lớn 23 kịch bản chuẩn mực chống rò rỉ: ", "Hoàn thành lấy mẫu Streaming Capped Sampling & Data Hygiene (scripts/build_23scenarios_dataset.py) từ 325,31 triệu luồng thô (23 kịch bản) thành 2.542.956 Train / 635.736 Clean Test, chỉ fit OrdinalEncoder(unknown_value=-1) và StandardScaler (shape (9,)) trên tập Train.")
-    add_bullet_para(doc, "Đối sánh và kiểm định đa chiều: ", "Đánh giá công bằng 5 thuật toán trên Clean Test (635.736 dòng) và 3 Honeypot sạch (TNR 99,23%), lựa chọn LightGBM điều chuẩn (Accuracy 99,9912%, F1-Score 99,9954%, ROC-AUC 0,999998, PR-AUC 1,000000, FPR = 0,14% với FP=41/29.620, FN=15, đơn luồng C++ Booster 0,1819 ms/luồng); hoàn tất Native TreeSHAP, Multiclass 7 lớp gồm Okiru (Macro F1 = 98,59%), True Retrain Ablation, Permutation Importance, đối chứng mất cân bằng 20,5:1 và 5-Scenario LOSO OOD.")
+    add_bullet_para(doc, "Đối sánh và kiểm định đa chiều: ", "Đánh giá công bằng 5 thuật toán trên Clean Test (635.736 dòng) và 3 Honeypot sạch (TNR 99,23%), lựa chọn LightGBM điều chuẩn (Accuracy 99,9912%, F1-Score 99,9954%, ROC-AUC 0,999998, PR-AUC 1,000000, FPR = 0,14% với FP=41/29.620, FN=15, đơn luồng C++ Booster 0,1819 ms/luồng); hoàn tất Native TreeSHAP, Multiclass 7 lớp (Macro F1 = 98,59%), True Retrain Ablation, Permutation Importance, đối chứng mất cân bằng 20,5:1 và 5-Scenario LOSO OOD.")
     add_bullet_para(doc, "Hệ thống mô phỏng 3 bên bảo mật & thực chiến: ", "Xây dựng hoàn chỉnh 3 phân hệ trên ThreadingHTTPServer (Red Team :9090, Admin SOC :5000, Victim IoT :8088/:2323 với Fail-Closed 403/503), tích hợp trực tiếp LightGBM Binary + Multiclass 7 lớp, Hybrid-L2 (nâng mức chặn từ 23/28 = 82,1% ML trực tiếp và 27/28 = 96,4% ML + IP-Blacklist lên 28/28 = 100%, 0% FP, AI EMA 0,23–0,26 ms, HTTP E2E mean 5,97 ms / P95 16,25 ms), xác thực X-SOC-Token, escapeHtml() chống XSS và cầu nối live_demo/live_pcap_bridge.py.")
 
     add_heading_custom(doc, "2. Hạn chế của đề tài", level=2)

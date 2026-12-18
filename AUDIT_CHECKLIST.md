@@ -17,7 +17,7 @@ python scripts/verify_report_numbers.py --check-git-clean
 ```
 Script `test_quick_audit.py` và `verify_report_numbers.py` sẽ tự động kiểm tra:
 1. Tính toàn vẹn của Báo cáo Word (`Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx`, 55 trang PDF), Slide PowerPoint (`Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx`, 14 trang PDF), 7 tệp CSV/JSON thực nghiệm và 29 biểu đồ & sơ đồ khoa học 300 DPI trong `report_assets/`.
-2. Kiểm tra bộ đôi mô hình `iot_nids_bundle.joblib` (Binary LightGBM, `provenance['option'] == 'B-23s-Hygiene'`) và `iot_nids_multiclass_bundle.joblib` (Multiclass **7 lớp** có `Okiru`), đúng 12 đặc trưng hành vi (không có `service`, `missed_bytes`, `id.orig_h`, `id.resp_h`), và `StandardScaler.mean_.shape == (9,)`.
+2. Kiểm tra bộ đôi mô hình `iot_nids_bundle.joblib` (Binary LightGBM, `provenance['option'] == 'B-23s-Hygiene'`) và `iot_nids_multiclass_bundle.joblib` (Multiclass **7 lớp**), đúng 12 đặc trưng hành vi (không có `service`, `missed_bytes`, `id.orig_h`, `id.resp_h`), và `StandardScaler.mean_.shape == (9,)`.
 3. Đánh giá kiểm thử mù trên `sample_test_data/sample_test_flows_5000.csv` và đo độ trễ suy luận đơn luồng C++ Booster (`< 0.5 ms/flow`).
 4. Xác minh sự sẵn sàng của hệ thống giả lập Tấn công - Phòng thủ 3 bên (**36/36 PyTest**: kiểm tra xác thực `X-SOC-Token`, chống XSS, Fail-Closed, tách độc lập `blue_team/` và `red_team/`).
 
@@ -48,7 +48,7 @@ Thực nghiệm so sánh 5 thuật toán trên `2,542,956` dòng Train sạch v�
   - Split Counts (`total=7,034`): `id.resp_p=2,201`, `id.orig_p=1,299`, `orig_ip_bytes=663`, `duration=643`, `history=522`, `conn_state=416`, `orig_pkts=411`, `proto=130`.
   - Native TreeSHAP (10k stratified): `id.resp_p=1.3935`, `id.orig_p=0.9372`, `proto=0.6827`, `orig_ip_bytes=0.5416`, `orig_pkts=0.4344`, `history=0.4063`.
   - True Retrain Ablation: Baseline `99.9954%`, Drop Both Ports `99.6718%` (`-0.3236%`), Drop Categorical `99.9917%` (`-0.0037%`), Drop Flow Volume `99.9936%` (`-0.0017%`). Stratified 50k Permutation Importance: `id.resp_p=0.0352`, `proto=0.0039`, `id.orig_p=0.0032`.
-  - Multiclass **7-class** (thêm `Okiru`): Macro F1 `98.59%`, Overall Accuracy `99.98%` (`Okiru` F1 `100.00%`, `Torii` Recall `6/6 = 100.00%`).
+  - Multiclass **7-class**: Macro F1 `98.59%`, Overall Accuracy `99.98%` (`Okiru` F1 `100.00%`, `Torii` Recall `6/6 = 100.00%`).
   - Clean **5-Scenario LOSO OOD** (`26,599` Benign Hold-out Pool): `LOSO_Hakai` F1 `35.37%` (PR `0.8969`), `LOSO_Muhstik` F1 `90.51%` (PR `0.9956`), `LOSO_Mirai-Var` F1 `81.75%` (PR `0.9627`), `LOSO_Torii` F1 `0.00%` (PR `0.0626`), `LOSO_Okiru` F1 `66.48%` (PR `0.9994`). Đối chứng Torii Raw: `Deployed_Bundle_on_Torii_Raw` Recall `20/30 (66.67%)`, `Strict_OOD_on_Torii_Raw` Recall `0/30 (0.00%)` (PR `0.9157`).
 
 ### Tiêu chí 3: Hệ thống Giả lập Tấn công - Phòng thủ 3 Bên, Hybrid-L2 & Bảo mật

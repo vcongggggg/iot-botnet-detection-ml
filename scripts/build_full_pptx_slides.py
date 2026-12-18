@@ -536,7 +536,7 @@ def build_presentation() -> None:
         s1, 0.70, 6.56, 11.93, 0.82,
         [
             ("Đà Nẵng, Tháng 12/2026   |   Báo Cáo Đồ Án Cuối Kỳ — Kiểm Thử Xâm Nhập", {"font": FONT_HEAD, "size": 16.0, "bold": True, "color": WHITE, "align": PP_ALIGN.CENTER, "space_after": 2}),
-            ("Phát Hiện Nhị Phân & 7 Nhóm Hành Vi (gồm Okiru)  •  Tầng Chặn Bổ Trợ Hybrid-L2  •  Diễn Tập 3 Bên", {"font": FONT_BODY, "size": 14.0, "color": ICE_BLUE, "align": PP_ALIGN.CENTER, "space_after": 0}),
+            ("Phát Hiện Nhị Phân & 7 Nhóm Hành Vi  •  Tầng Chặn Bổ Trợ Hybrid-L2  •  Diễn Tập 3 Bên", {"font": FONT_BODY, "size": 14.0, "color": ICE_BLUE, "align": PP_ALIGN.CENTER, "space_after": 0}),
         ],
         anchor=MSO_ANCHOR.MIDDLE,
     )
@@ -754,7 +754,7 @@ def build_presentation() -> None:
     set_notes(s5, (
         "Sơ đồ kiến trúc tổng thể của hệ thống gồm ba trụ cột phối hợp khép kín. Ở tầng đầu tiên, bộ suy luận "
         "nhị phân phân tách lưu lượng sạch và độc hại theo thời gian thực; khi phát hiện bất thường, mô hình đa lớp "
-        "7 hành vi (gồm thêm Okiru) sẽ gắn nhãn chi tiết nhóm tấn công. Ở tầng bảo vệ thứ hai, cổng IP-Blacklist kiểm tra địa chỉ "
+        "7 hành vi sẽ gắn nhãn chi tiết nhóm tấn công. Ở tầng bảo vệ thứ hai, cổng IP-Blacklist kiểm tra địa chỉ "
         "nguồn trước để triệt tiêu hành vi lách tường lửa, đồng thời lớp Hybrid-L2 kích hoạt luật cổng C&C và cửa sổ trượt 60 giây. "
         "Thiết bị IoT nạn nhân vận hành Fail-Closed trả 403/503."
     ))
@@ -795,7 +795,7 @@ def build_presentation() -> None:
     )
     add_bullets(s6, tx6a, ty6a + 0.06, tw6a, 1.88, [
         ("Nhị phân 20,5 : 1", "Giữ phân bố tự nhiên tốt hơn balanced weight (tránh tụt Demo 23/28->9/28)."),
-        ("Đa lớp 7 hành vi (thêm Okiru)", "Phạt nghịch đảo tần suất cho lớp hiếm Torii (24 mẫu): Tổng / (7 x số mẫu)."),
+        ("Đa lớp 7 hành vi", "Phạt nghịch đảo tần suất cho lớp hiếm Torii (24 mẫu): Tổng / (7 x số mẫu)."),
     ], font_size=13.5, space_after=7)
 
     tx6b, ty6b, tw6b = add_card_shell(
@@ -806,14 +806,14 @@ def build_presentation() -> None:
     add_bullets(s6, tx6b, ty6b + 0.06, tw6b, 1.98, [
         ("Đo phân tách tổng thể", "Tính ROC/PR-AUC trên toàn bộ 635.736 luồng Clean Test 23 kịch bản."),
         ("Giải thích & Thử bỏ cột", "Đo đóng góp từng cột (SHAP 10k mẫu) & học lại khi bỏ cột cổng."),
-        ("Thử 5 mã độc chưa từng học", "Giấu từng họ khỏi Train (LOSO gồm Okiru), thử cùng ~26,6k gói sạch."),
+        ("Thử 5 mã độc chưa từng học", "Giấu từng họ khỏi Train (5-LOSO), thử cùng ~26,6k gói sạch."),
     ], font_size=13.5, space_after=6)
 
     set_notes(s6, (
         "Trong thiết kế thực nghiệm trên 23 kịch bản (2.542.956 dòng Train sạch), LightGBM được tinh chỉnh điều chuẩn "
         "(250 cây, sâu 7, 31 lá, learning_rate=0.08, colsample_bytree=0.7, reg_lambda=5.0) giúp triệt tiêu báo động giả ở cổng dịch vụ 8088. "
         "Về xử lý lệch lớp 20,5:1 ở bài toán nhị phân, thực nghiệm đối chứng chứng minh giữ phân bố tự nhiên kết hợp chỉnh ngưỡng vượt trội hơn class_weight='balanced'. "
-        "Với bài toán đa lớp 7 hành vi (gồm thêm Okiru), nhóm áp dụng trọng số mẫu nghịch đảo cho lớp hiếm Torii (24 dòng Train)."
+        "Với bài toán đa lớp 7 hành vi, nhóm áp dụng trọng số mẫu nghịch đảo cho lớp hiếm Torii (24 dòng Train)."
     ))
 
     # =========================================================================
@@ -864,7 +864,7 @@ def build_presentation() -> None:
     # SLIDE 8: 05 / KẾT QUẢ THỰC NGHIỆM (2/4) — CONFUSION MATRIX
     # =========================================================================
     s8 = prs.slides.add_slide(blank)
-    add_content_chrome(s8, "05 / KẾT QUẢ THỰC NGHIỆM (2/4)", "Ma Trận Nhầm Lẫn Nhị Phân & Đa Lớp 7 Hành Vi (gồm Okiru)", 8)
+    add_content_chrome(s8, "05 / KẾT QUẢ THỰC NGHIỆM (2/4)", "Ma Trận Nhầm Lẫn Nhị Phân & Đa Lớp 7 Hành Vi", 8)
 
     tx8l, ty8l, tw8l = add_card_shell(
         s8, 0.55, 1.24, 5.95, 4.66, fill=WHITE, border=BORDER_SLATE,
@@ -888,7 +888,7 @@ def build_presentation() -> None:
     set_notes(s8, (
         "Hai ma trận nhầm lẫn trên toàn bộ 635.736 luồng kiểm thử sạch của 23 kịch bản. Bên trái là mô hình Nhị phân: "
         "trong hơn 606 nghìn luồng tấn công chỉ bỏ sót 15 luồng (Recall 99,9975%), còn trong 29.620 luồng sạch chỉ báo nhầm 41 luồng (FPR 0,14%). "
-        "Bên phải là mô hình Đa lớp 7 hành vi (gồm lớp Okiru): Accuracy tổng thể đạt 99,98% và Macro F1 đạt 98,59%; "
+        "Bên phải là mô hình Đa lớp 7 hành vi: Accuracy tổng thể đạt 99,98% và Macro F1 đạt 98,59%; "
         "Okiru và DDoS đạt F1 100,00%, còn Torii đạt 6/6 Recall (F1 92,31%) nhờ trọng số cân bằng lớp hiếm."
     ))
 
@@ -957,7 +957,7 @@ def build_presentation() -> None:
         add_bullets(s10, tx, ty + 0.02, tw, ch - 0.62, opts, font_size=13.5, space_after=4)
 
     set_notes(s10, (
-        "Ở phép thử 5-Scenario Leave-One-Scenario-Out trên 23 kịch bản, nhóm rút hoàn toàn từng họ (bao gồm Okiru) khỏi Train. "
+        "Ở phép thử 5-Scenario Leave-One-Scenario-Out trên 23 kịch bản, nhóm rút hoàn toàn từng họ khỏi Train. "
         "Nhờ học trên dữ liệu đa dạng 23 kịch bản cùng LightGBM điều chuẩn, LOSO_Muhstik đạt F1 = 90,51%, LOSO_Mirai-Var đạt F1 = 81,75%, LOSO_Okiru đạt F1 = 66,48% (ROC 0,9983) và LOSO_Hakai đạt F1 = 35,37%. Riêng dòng C&C ẩn danh Torii dù có ROC-AUC 0,9665 đến 0,9998 vẫn rơi về 0/30 tại ngưỡng 0,5 — "
         "chứng minh vẫn cần phòng tuyến Hybrid-L2 bọc lót."
     ))
@@ -1157,7 +1157,7 @@ def build_presentation() -> None:
     set_notes(s14, (
         "Tóm lại, đồ án đã khai thác thành công trọn bộ 23 kịch bản Stratosphere IoT-23 (3,18 triệu luồng sạch sau Data Hygiene "
         "từ 325 triệu luồng thô), lựa chọn LightGBM điều chuẩn đạt Accuracy 99,99%, F1 99,9954%, ROC-AUC 0,999998 và độ trễ 0,1819 ms; "
-        "đồng thời kiểm chứng đa lớp 7 họ (gồm Okiru) và hệ thống Live Demo 3 bên đạt 28/28 (100%, 0/4 Benign FP). "
+        "đồng thời kiểm chứng đa lớp 7 họ và hệ thống Live Demo 3 bên đạt 28/28 (100%, 0/4 Benign FP). "
         "Nhóm xin cảm ơn thầy cô và sẵn sàng demo trực tiếp cũng như giải đáp câu hỏi phản biện."
     ))
 

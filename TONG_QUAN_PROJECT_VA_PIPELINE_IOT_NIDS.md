@@ -25,7 +25,7 @@ flowchart TD
     subgraph S2["2. Tiền xử lý & Huấn luyện (train_pipeline.py --dataset-mode 23s)"]
         A4 --> B1["nids_encoders.py: extract_features() (12 đặc trưng hành vi thuần)"]
         B1 --> B2["train_binary_benchmark() (5 mô hình + Regularized LGBM) -> benchmark_results.csv"]
-        B1 --> B3["train_multiclass_model() (7 lớp gồm Okiru, sample_weight nghịch đảo tần suất)"]
+        B1 --> B3["train_multiclass_model() (7 lớp hành vi, sample_weight nghịch đảo tần suất)"]
         B2 --> B4["iot_nids_bundle.joblib (LightGBM Binary + OrdinalEncoder(3/13/185) + StandardScaler(9,))"]
         B3 --> B5["iot_nids_multiclass_bundle.joblib (LightGBM 7-Class + LabelEncoder)"]
     end
@@ -120,7 +120,7 @@ Loại bỏ hoàn toàn các cột định danh lab (`id.orig_h`, `id.resp_h`), 
 3. Suy luận đơn luồng qua **C++ Booster API (`num_threads=1`)** đạt **`0.1819 ms/flow`** (`p95 = 0.1874 ms`, nhanh hơn ngưỡng `0.5 ms`).
 
 ### 5.2. Mô hình Đa lớp 7 Hành vi (`train_multiclass_model`)
-Bổ sung lớp **`Okiru`** từ `detailed-label` của các capture 23 kịch bản, dùng trọng số nghịch đảo tần suất `class_weights[cls] = total / (7 * count)` trên `LGBMClassifier(..., num_class=7)`. Kết quả trên `635,736` luồng Test ([multiclass_evaluation_results.csv](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/multiclass_evaluation_results.csv)): Accuracy = **`99.98%`** (`99.9780%`), Macro F1 = **`98.59%`** (`98.5894%`), Macro Precision = `97.60%`, Macro Recall = `99.73%`.
+Áp dụng trọng số nghịch đảo tần suất `class_weights[cls] = total / (7 * count)` trên `LGBMClassifier(..., num_class=7)` cho cả 7 nhóm hành vi (`Benign`, `PortScan`, `Okiru`, `DDoS`, `C&C`, `Attack/BruteForce`, `Torii`). Kết quả trên `635,736` luồng Test ([multiclass_evaluation_results.csv](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/multiclass_evaluation_results.csv)): Accuracy = **`99.98%`** (`99.9780%`), Macro F1 = **`98.59%`** (`98.5894%`), Macro Precision = `97.60%`, Macro Recall = `99.73%`.
 
 | Lớp hành vi (7 lớp) | Số mẫu Test | Multiclass Precision | Multiclass Recall | Multiclass F1 | Binary @ 0.5 Recall / TNR |
 | --- | ---: | ---: | ---: | ---: | --- |

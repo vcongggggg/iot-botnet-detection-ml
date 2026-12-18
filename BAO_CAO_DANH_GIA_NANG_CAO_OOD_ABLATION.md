@@ -14,9 +14,9 @@
 
 Khi mở rộng từ 11 kịch bản (`5.69M` dòng) lên **toàn bộ 23/23 kịch bản** Stratosphere IoT-23 (`3.178M` dòng sạch theo chiến lược lấy mẫu cân bằng trần `250,000` luồng/kịch bản lớn), bài toán đánh giá khoa học đặt ra 4 thách thức lớn hơn:
 1. **Nhiễu xung đột nhãn (Label Conflict Noise):** Ở `Capture-35-1` và `Capture-43-1`, tồn tại `274,073` luồng quét cổng Telnet `23` (`proto=tcp`, `conn_state=S0`) bị gán nhãn `Benign`. Cần chứng minh tác động thật bằng số liệu trước và sau lọc nhiễu (`64.97%` FPR vs `0.14%` FPR).
-2. **Mất cân bằng lớp `20.5:1` (`95.34%` Malicious / `4.66%` Benign) & Độ đa dạng 7 họ hành vi:** Khi bổ sung các capture mới (`36-1`, `7-1`, `17-1`, `33-1`, `43-1`), họ botnet **`Okiru`** chiếm `130,920` luồng trong Clean Test, nâng tổng số lớp phân loại chi tiết lên **7 lớp** (trong khi `Torii` chỉ còn `6` luồng Test).
+2. **Mất cân bằng lớp `20.5:1` (`95.34%` Malicious / `4.66%` Benign) & Đa dạng 7 họ hành vi:** Bộ dữ liệu bao phủ 7 nhóm hành vi từ 23 kịch bản (`PortScan`, `Okiru`, `DDoS`, `C&C Generic`, `Attack/BruteForce`, `Torii C&C`, `Benign`), với `PortScan` (`394,900`) và `Okiru` (`130,920`) chiếm tỷ trọng lớn trong khi `Torii` chỉ có `6` luồng Clean Test.
 3. **Chống quá khớp cổng Dịch vụ (`8088`):** Điều chuẩn bằng `colsample_bytree=0.7` và `reg_lambda=5.0` để triệt tiêu báo động giả trên HTTP cổng `8088` (`0/50` random seeds FP, xác suất Benign trong khoảng `0.1064–0.2882`).
-4. **Kiểm định Không Rò Rỉ & Ngoài Miền (5-Scenario LOSO OOD + True Retrain Ablation):** Bổ sung `LOSO_Okiru` vào ma trận LOSO và kiểm chứng xem dữ liệu 23 kịch bản cải thiện tới đâu trước các biến thể Zero-Day (`Hakai`, `Mirai-Var`, `Muhstik`, `Okiru`, `Torii`).
+4. **Kiểm định Không Rò Rỉ & Ngoài Miền (5-Scenario LOSO OOD + True Retrain Ablation):** Thiết lập ma trận 5 kịch bản LOSO (`Hakai`, `Mirai-Var`, `Muhstik`, `Okiru`, `Torii`) để đánh giá khả năng khái quát hóa trước các biến thể Zero-Day.
 
 ---
 

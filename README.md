@@ -16,7 +16,7 @@ Hệ sinh thái Internet vạn vật (IoT) bùng nổ với hàng tỷ thiết b
 Trên nhánh `feat/iot23-full-23-scenarios`, đề tài nâng cấp hệ thống phòng vệ mạng cấp độ cổng biên (**AI NIDS/IPS**) lên **100% phổ 23/23 kịch bản của Stratosphere IoT-23** (`20` kịch bản mã độc + `3` Honeypot sạch):
 1. **Dữ liệu 23 Kịch bản Streaming (Kịch bản B + Data Hygiene):** [build_23scenarios_dataset.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_23scenarios_dataset.py) đọc streaming trực tiếp từ tệp nén `iot_23_datasets_small.tar.gz` với trần **250.000 dòng/kịch bản lớn** (`3.452.765` luồng thô), áp dụng 1 quy tắc **Data Hygiene** minh bạch loại bỏ **274.073 dòng nhiễu xung đột nhãn** (TCP Port `23` trạng thái `S0` bị gán nhầm `Benign` trong `Capture-35-1` và `Capture-43-1`, giữ nguyên `Capture-33-1` để bảo toàn neo Benign cổng cao), thu được **3.178.692 luồng sạch**.
 2. **Quy trình chuẩn chống Data Leakage & Xử lý Mất cân bằng (`20.5:1`):** Chia phân tầng **Stratified Train-Test Split 80/20** (`2.542.956` dòng Train: `95.34%` Malicious / `4.66%` Benign; `635.736` dòng Clean Test + lưu song song `690.553` dòng Raw Unfiltered Test). `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` (`proto=3`, `conn_state=13`, `history=185`) và `StandardScaler` (`scaler.mean_.shape == (9,)`) **chỉ được `fit` trên tập Train**. Giữ phân phối tự nhiên + Threshold Tuning cho mô hình Nhị phân, và dùng trọng số nghịch đảo tần suất cho Đa lớp 7 hành vi (`data_23s/imbalance_comparison.json`).
-3. **Đối sánh 5 Thuật toán ML + Đa lớp 7 Hành vi (bổ sung `Okiru`):** LightGBM điều chuẩn (`n_estimators=250, max_depth=7, num_leaves=31, lr=0.08, colsample_bytree=0.7, reg_lambda=5.0`) triệt tiêu **0/50** báo nhầm ngẫu nhiên trên cổng HTTP `8088`, đạt **Accuracy 99.99% (99.9912%)**, **F1-Score 99.9954%**, **ROC-AUC 0.999998**, **PR-AUC 1.000000**, độ trễ đơn luồng C++ Booster **0.1819 ms/flow** (`p95 = 0.1874 ms`), kèm **Multiclass LightGBM (7 lớp)** đạt Macro F1 **98.59%** và Overall Accuracy **99.98%** (`Okiru` F1 `100.00%`, `Torii` Recall `6/6 = 100.00%`).
+3. **Đối sánh 5 Thuật toán ML + Đa lớp 7 Hành vi:** LightGBM điều chuẩn (`n_estimators=250, max_depth=7, num_leaves=31, lr=0.08, colsample_bytree=0.7, reg_lambda=5.0`) triệt tiêu **0/50** báo nhầm ngẫu nhiên trên cổng HTTP `8088`, đạt **Accuracy 99.99% (99.9912%)**, **F1-Score 99.9954%**, **ROC-AUC 0.999998**, **PR-AUC 1.000000**, độ trễ đơn luồng C++ Booster **0.1819 ms/flow** (`p95 = 0.1874 ms`), kèm **Multiclass LightGBM (7 lớp)** đạt Macro F1 **98.59%** và Overall Accuracy **99.98%** (`Okiru` F1 `100.00%`, `Torii` Recall `6/6 = 100.00%`).
 4. **Đánh giá Khoa học Nâng cao:** Native TreeSHAP (10k stratified), Stratified 50k Permutation Importance, True Retrain Ablation (`Drop Both Ports` giảm chỉ `-0.3236%` xuống `99.6718%`), Clean **5-Scenario LOSO OOD** (`Hakai`, `Muhstik`, `Mirai-Var`, `Torii`, `Okiru`) và đối chứng ngược trên tập Test cũ `1.14M` (`99.9863%` Acc, `99.9925%` F1) + 3 Honeypot (`99.23%` TNR).
 5. **Hệ thống Giả lập Tấn công - Phòng thủ 3 Bên (Live 3-Tier Testbed + Hybrid-L2):**
    - **Bên 1 (`live_demo/attacker_botnet_console.py` — `:9090` / `red_team/blackbox_attacker.py` — `:9091`):** Phát động 5 kịch bản (Benign SmartHome, Mirai Port Scan, Telnet Brute-Force, Torii C&C, Hajime DDoS Flood). Console canonical đo số liệu `23/28 -> 27/28 -> 28/28` là cổng `9090`.
@@ -39,12 +39,12 @@ Trên nhánh `feat/iot23-full-23-scenarios`, đề tài nâng cấp hệ thống
 - `fig6_confusion_matrix.png`: Ma trận nhầm lẫn của LightGBM trên `635.736` dòng Clean Test (`TN=29,579`, `FP=41`, `FN=15`, `TP=606,101`, `FPR=0.14%`).
 - `fig7_traffic_asymmetry.png`: Phân tích bất đối xứng lưu lượng mạng (`orig_pkts` vs `resp_pkts`).
 - `fig8_live_soc_simulation.png`: Kết quả thực nghiệm hệ thống giả lập 3 bên theo thời gian thực.
-- `fig09_protocol_distribution.png` – `fig14_botnet_family_breakdown.png`: Phân bố giao thức, top cổng đích, thời lượng, dung lượng byte, số gói tin và cơ cấu 23 kịch bản (gồm `Okiru`).
+- `fig09_protocol_distribution.png` – `fig14_botnet_family_breakdown.png`: Phân bố giao thức, top cổng đích, thời lượng, dung lượng byte, số gói tin và cơ cấu 23 kịch bản.
 - `fig15_roc_curves.png`: Đường cong ROC và ROC-AUC / PR-AUC 5 mô hình ML trên Full `635,736` Clean Test (`LightGBM = 0.999998 / 1.000000`, `XGBoost = 0.999955 / 0.999998`, `Random Forest = 0.999920 / 0.999996`, `Decision Tree = 0.999592 / 0.999967`, `Logistic Regression = 0.962827 / 0.997111`).
 - `fig16_time_comparison.png`: Đối sánh thời gian huấn luyện (`Train_Time_s`) và thời gian suy luận (`Inference_Time_s`) 5 mô hình ML.
 - `fig17_correlation_mi_eda.png`: Ma trận tương quan Pearson 9 đặc trưng số học và Mutual Information Score trên mẫu phân tầng `100,000` luồng Train.
 - `fig18_port_connstate_heatmap.png`: Heatmap Tỷ lệ độc hại theo `id.resp_p` x `conn_state` trên toàn bộ `635,736` dòng Test (chứng minh **S0 Benign thật = 84.21%** do UDP 53/123, bác bỏ lọc tĩnh bằng S0).
-- `fig19_attack_class_profiles.png`: Hồ sơ 7 lớp hành vi (gồm `Okiru`) trên toàn bộ `2.54M` luồng Train (thang `symlog`).
+- `fig19_attack_class_profiles.png`: Hồ sơ 7 lớp hành vi trên toàn bộ `2.54M` luồng Train (thang `symlog`).
 - `fig20_missing_pattern_eda.png`: Phân tích độ phức tạp dữ liệu khuyết/không xác định trên `2.54M` luồng Train.
 - `fig21_scenario_sublabel_matrix.png`: Ma trận `23 scenario_tag x detailed-label` trên toàn bộ `3,178,692` bản ghi sạch.
 - `fig22_threshold_tuning_pr.png`: Đường cong đánh đổi ngưỡng (`0.01` – `0.95`) trên `100,000` mẫu validation phân tầng.
@@ -123,14 +123,14 @@ $env:RED_CONSOLE_TOKEN = "red-token-2026"
 ├── data_23s/                                    # Metadata kiểm toán 23 kịch bản (hygiene_audit, inventory, imbalance, summary)
 ├── benchmark_results.csv                        # Kết quả benchmark định lượng 5 mô hình (635,736 Clean Test)
 ├── roc_auc_results.csv                          # Kết quả ROC-AUC & PR-AUC của 5 mô hình (635,736 Clean Test)
-├── multiclass_evaluation_results.csv            # Kết quả Per-Family Binary & Multiclass 7-class (gồm Okiru)
+├── multiclass_evaluation_results.csv            # Kết quả Per-Family Binary & Multiclass 7-class
 ├── ablation_study_results.csv                   # Kết quả True Retrain Ablation Study
 ├── permutation_importance_results.csv           # Kết quả Stratified 50k Permutation Importance
 ├── shap_feature_importance.csv                  # Kết quả Native TreeSHAP (10k stratified test)
 ├── ood_evaluation_results.csv                   # Kết quả Clean 5-Scenario LOSO OOD & Torii Raw
 ├── demo_results_summary.json                    # Số liệu đo đạc Live Demo 3 bên (23/28 -> 28/28 & E2E latency)
 ├── iot_nids_bundle.joblib                       # Model LightGBM Binary (23 kịch bản) kèm Encoders/Scaler(9,)
-├── iot_nids_multiclass_bundle.joblib            # Model LightGBM Multiclass 7 lớp hành vi (có Okiru)
+├── iot_nids_multiclass_bundle.joblib            # Model LightGBM Multiclass 7 lớp hành vi
 ├── scripts/
 │   ├── build_23scenarios_dataset.py             # Đọc streaming 23/23 kịch bản + Data Hygiene (3.178M dòng sạch)
 │   ├── evaluate_23s_full.py                     # Đánh giá tổng hợp 23s, kiểm tra chéo Legacy 1.14M, 3 Honeypot & bài toán lệch 20.5:1

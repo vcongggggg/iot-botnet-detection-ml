@@ -15,7 +15,7 @@
 - **Lời thoại:**
   > Kính chào ThS. Nguyễn Thế Xuân Ly cùng các bạn. Hôm nay Nhóm 4 gồm Nguyễn Công Minh và Ngô Văn Công xin trình bày đồ án cuối kỳ học phần Kiểm thử Xâm nhập với đề tài **"Phát hiện và Phân loại Hành vi Mã độc Botnet trên thiết bị IoT sử dụng Machine Learning"**.
   >
-  > Nhóm xây dựng hệ thống từ **toàn bộ 23/23 kịch bản chuẩn quốc tế Stratosphere IoT-23** với hơn **3,17 triệu luồng mạng sạch nhiễu**, thiết kế **kiến trúc phòng thủ lai 2 tầng**, phân loại chi tiết **7 lớp hành vi** (bao gồm họ **Okiru**) và triển khai diễn tập tấn công — phòng thủ trực tiếp giữa **3 bên độc lập**. Bài trình bày hôm nay gồm 4 phần chính: bối cảnh & dữ liệu, kiến trúc hệ thống, kết quả thực nghiệm (gồm cả thử nghiệm mã độc chưa từng học), và cuối cùng là phần Demo thực chiến.
+  > Nhóm xây dựng hệ thống từ **toàn bộ 23/23 kịch bản chuẩn quốc tế Stratosphere IoT-23** với hơn **3,17 triệu luồng mạng sạch nhiễu**, thiết kế **kiến trúc phòng thủ lai 2 tầng**, phân loại chi tiết **7 lớp hành vi** (`Benign`, `PortScan`, `Okiru`, `DDoS`, `C&C`, `BruteForce`, `Torii`) và triển khai diễn tập tấn công — phòng thủ trực tiếp giữa **3 bên độc lập**. Bài trình bày hôm nay gồm 4 phần chính: bối cảnh & dữ liệu, kiến trúc hệ thống, kết quả thực nghiệm (gồm cả thử nghiệm mã độc chưa từng học), và cuối cùng là phần Demo thực chiến.
 
 ---
 
@@ -135,7 +135,7 @@
 ### Slide 14 — Kết Luận & Hướng Phát Triển (`~30s`)
 - **Mục tiêu:** Chốt lại thành quả nghiên cứu trên 23 kịch bản, bài học rút ra và mời hội đồng đặt câu hỏi.
 - **Lời thoại:**
-  > Tổng kết lại, trên toàn bộ **23/23 kịch bản Stratosphere IoT-23**, nhóm đã xử lý triệt để `274.073` dòng nhiễu xung đột nhãn (Data Hygiene), điều chuẩn LightGBM triệt tiêu `0/50` lỗi chặn nhầm cổng `8088`, đạt Accuracy **`99,9912%`**, F1 **`99,9954%`**, ROC-AUC **`0,999998`**, độ trễ **`0,1819 ms`**, phân loại **7 hành vi** (`Macro F1 = 98,59%`, có **Okiru**) và đạt **`28/28` (0% FP)** trên Live Demo.
+  > Tổng kết lại, trên toàn bộ **23/23 kịch bản Stratosphere IoT-23**, nhóm đã xử lý triệt để `274.073` dòng nhiễu xung đột nhãn (Data Hygiene), điều chuẩn LightGBM triệt tiêu `0/50` lỗi chặn nhầm cổng `8088`, đạt Accuracy **`99,9912%`**, F1 **`99,9954%`**, ROC-AUC **`0,999998`**, độ trễ **`0,1819 ms`**, phân loại **7 hành vi** (`Macro F1 = 98,59%`, với `Okiru` và `DDoS` đạt `100%`) và đạt **`28/28` (0% FP)** trên Live Demo.
   >
   > Hướng phát triển tiếp theo là kết hợp ngưỡng động theo ngữ cảnh thiết bị, tích hợp đặc trưng đếm cổng theo cửa sổ thời gian vào vector ML và bổ sung mô hình học bất thường cho các Zero-Day dạng Torii. Em xin trân trọng cảm ơn thầy cô và các bạn đã lắng nghe!
 

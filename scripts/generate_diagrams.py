@@ -554,7 +554,7 @@ def generate_fig1_2_ml_pipeline(out_path: str) -> None:
     <div class="card-body">
       <ul>
         <li><b>Binary LGBM (250 cây, colsample=0,7, &lambda;=5,0):</b> F1 <b>99,9954%</b>, FPR <b>0,14%</b>, <b>0/50</b> lỗi <span class="mono">:8088</span>.</li>
-        <li><b>Xử lý lệch 20,5:1:</b> Giữ Natural + Threshold Tuning (2 lớp); <span class="mono">sample_weight</span> cho <b>7 lớp (Okiru)</b>.</li>
+        <li><b>Xử lý lệch 20,5:1:</b> Giữ Natural + Threshold Tuning (2 lớp); <span class="mono">sample_weight</span> cho <b>7 lớp hành vi</b>.</li>
       </ul>
       <span class="kpi-chip" style="background:#dbeafe; color:#1e3a8a;">ROC 0,999998 &bull; PR 1,000000 &bull; 7-Class 98,59%</span>
     </div>
