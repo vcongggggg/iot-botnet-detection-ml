@@ -47,11 +47,12 @@ def generate_fig2(df: pd.DataFrame, out_path: str):
     vals = [ben, mal]
     colors = ["#16a34a", "#dc2626"]
     bars = ax1.bar(cats, vals, color=colors, width=0.52)
-    ax1.set_title(f"Số lượng luồng theo Nhãn ({tot:,} bản ghi)", fontsize=11, fontweight="bold")
+    ax1.set_title(f"Số lượng luồng theo Nhãn ({tot:,} bản ghi)", fontsize=11, fontweight="bold", pad=10)
     ax1.set_ylabel("Số lượng luồng mạng", fontweight="bold")
+    ax1.set_ylim(0, mal * 1.24)
     ax1.grid(axis="y", linestyle="--", alpha=0.4)
     for b, v in zip(bars, vals):
-        ax1.text(b.get_x() + b.get_width() / 2, v, f"{v:,}\n({v/tot*100:.2f}%)", ha="center", va="bottom", fontsize=9.5, fontweight="bold")
+        ax1.text(b.get_x() + b.get_width() / 2, v + mal * 0.015, f"{v:,}\n({v/tot*100:.2f}%)", ha="center", va="bottom", fontsize=9.5, fontweight="bold")
 
     ax2.pie(vals, labels=[f"Benign\n{ben/tot*100:.2f}%", f"Malicious\n{mal/tot*100:.2f}%"],
             colors=colors, startangle=90, explode=(0.06, 0), textprops={"fontsize": 10, "fontweight": "bold"})

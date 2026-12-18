@@ -176,11 +176,11 @@ def plot_fig12_bytes_distribution(df):
     ax2.legend()
 
     fig.suptitle('SO SÁNH TẢI TRỌNG TRUYỀN TẢI (BYTES) GIỮA LƯU LƯỢNG SẠCH VÀ MÃ ĐỘC BOTNET\n(Phần lớn luồng quét Botnet S0 có orig_bytes = 0 và resp_bytes = 0)',
-                 fontsize=13, fontweight='bold', color='#0F172A', y=1.03)
+                 fontsize=12.5, fontweight='bold', color='#0F172A', y=0.98)
 
-    plt.tight_layout()
+    plt.tight_layout(rect=[0, 0, 1, 0.88])
     out_path = os.path.join(ASSETS_DIR, "fig12_bytes_distribution.png")
-    plt.savefig(out_path, dpi=300)
+    plt.savefig(out_path, dpi=300, facecolor='white', bbox_inches='tight')
     plt.close()
     print(f"  [+] Đã lưu: {out_path}")
 

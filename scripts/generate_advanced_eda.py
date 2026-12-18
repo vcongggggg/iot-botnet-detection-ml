@@ -113,12 +113,16 @@ def generate_fig18(test_df: pd.DataFrame):
     ct = pd.crosstab(sub_df['id.resp_p'], sub_df['conn_state'], values=sub_df['is_malicious'], aggfunc='mean') * 100.0
     ct = ct.reindex(index=top_ports, columns=top_states).fillna(0)
 
-    fig, ax = plt.subplots(figsize=(11, 6.5), dpi=300)
-    im = ax.imshow(ct.values, cmap='YlOrRd', vmin=0, vmax=100)
+    fig, ax = plt.subplots(figsize=(11.8, 6.8), dpi=300)
+    im = ax.imshow(ct.values, cmap='YlOrRd', vmin=0, vmax=100, aspect='auto')
     ax.set_xticks(range(len(top_states)))
     ax.set_yticks(range(len(top_ports)))
     ax.set_xticklabels(top_states, fontsize=10, fontweight='bold')
     ax.set_yticklabels([f"Port {p}" for p in top_ports], fontsize=10, fontweight='bold')
+    ax.set_xticks(np.arange(-0.5, len(top_states), 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(top_ports), 1), minor=True)
+    ax.grid(which='minor', color='white', linestyle='-', linewidth=1.2)
+    ax.tick_params(which='minor', bottom=False, left=False)
     ax.set_xlabel('Trạng thái kết nối Zeek (conn_state)', fontsize=11, fontweight='bold', labelpad=8)
     ax.set_ylabel('Cổng đích dịch vụ (id.resp_p)', fontsize=11, fontweight='bold', labelpad=8)
 
@@ -132,7 +136,7 @@ def generate_fig18(test_df: pd.DataFrame):
         for j in range(len(top_states)):
             val = ct.iloc[i, j]
             color = "white" if val > 60 else "black"
-            ax.text(j, i, f"{val:.1f}%", ha='center', va='center', color=color, fontsize=9, fontweight='bold')
+            ax.text(j, i, f"{val:.1f}%", ha='center', va='center', color=color, fontsize=8.4, fontweight='bold')
 
     cbar = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.04)
     cbar.set_label('Tỷ lệ Malicious (%)', fontsize=10, fontweight='bold')
@@ -414,6 +418,7 @@ def generate_fig22(train_df: pd.DataFrame):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="Generate advanced EDA figures fig17..fig22")
+    parser.add_argument("--only-fig18", action="store_true", help="Only regenerate fig18_port_connstate_heatmap.png")
     parser.add_argument("--only-fig21", action="store_true", help="Only regenerate fig21_scenario_sublabel_matrix.png")
     parser.add_argument("--only-fig22", action="store_true", help="Only regenerate fig22_threshold_tuning_pr.png")
     args = parser.parse_args()
@@ -422,7 +427,10 @@ if __name__ == "__main__":
     print(" BẮT ĐẦU TÁI SINH BIỂU ĐỒ EDA CHUYÊN SÂU (fig17..fig22) CHUẨN PHÂN TẦNG / TOÀN TẬP")
     print("=" * 84)
     train_df_full = load_active_split("train", base_dir=BASE_DIR)
-    if args.only_fig21:
+    if args.only_fig18:
+        test_df_full = load_active_split("test", base_dir=BASE_DIR)
+        generate_fig18(test_df_full)
+    elif args.only_fig21:
         test_df_full = load_active_split("test", base_dir=BASE_DIR)
         generate_fig21(train_df_full, test_df_full)
     elif args.only_fig22:

@@ -46,7 +46,7 @@ ax1.set_title(f'ĐỐI SÁNH ĐỊNH LƯỢNG HIỆU NĂNG 5 MÔ HÌNH MACHINE L
 ax1.set_xticks(x)
 ax1.set_xticklabels([m.replace(" ", "\n") for m in models], fontsize=10, fontweight='bold')
 ax1.set_ylim(97.0, 100.3)
-ax1.legend(loc='lower right', fontsize=10, frameon=True)
+ax1.legend(loc='upper center', bbox_to_anchor=(0.5, -0.13), ncol=4, fontsize=9.8, frameon=True)
 ax1.grid(axis='y', linestyle='--', alpha=0.5)
 
 plt.tight_layout()
@@ -63,10 +63,12 @@ b1 = ax1.bar(x - 0.2, train_time, 0.38, label='Thời gian huấn luyện (Giây
 b2 = ax2.bar(x + 0.2, infer_time, 0.38, label='Độ trễ suy luận toàn tập Test (Giây)', color='#10b981', edgecolor='#065f46', linewidth=0.8)
 
 lgbm_train_s = float(df.loc[df["Model"] == "LightGBM", "Train_Time_s"].iloc[0])
-ax1.set_title(f'ĐỐI SÁNH THỜI GIAN HUẤN LUYỆN VÀ SUY LUẬN 5 MÔ HÌNH MACHINE LEARNING\n(LightGBM đạt tốc độ train nhanh nhất trong nhóm boosting: {lgbm_train_s:.2f}s)',
-              fontsize=12, fontweight='bold', pad=15, color='#0f172a')
+ax1.set_title(f'ĐỐI SÁNH THỜI GIAN HUẤN LUYỆN VÀ SUY LUẬN 5 MÔ HÌNH MACHINE LEARNING\n(LightGBM 250 cây: train {lgbm_train_s:.2f}s | suy luận C++ Booster đơn luồng 0.1819 ms/luồng)',
+              fontsize=11.5, fontweight='bold', pad=14, color='#0f172a')
 ax1.set_xticks(x)
 ax1.set_xticklabels([m.replace(" ", "\n") for m in models], fontsize=10, fontweight='bold')
+ax1.set_ylim(0, max(train_time) * 1.18)
+ax2.set_ylim(0, max(infer_time) * 1.18)
 
 ax1.set_ylabel('Thời gian huấn luyện (Giây - thấp hơn là tốt hơn)', fontsize=11, fontweight='bold', color='#1e40af', labelpad=8)
 ax2.set_ylabel('Độ trễ suy luận toàn tập Test (Giây - thấp hơn là tốt hơn)', fontsize=11, fontweight='bold', color='#065f46', labelpad=8)
@@ -86,7 +88,7 @@ for bar in b2:
 
 lines1, labels1 = ax1.get_legend_handles_labels()
 lines2, labels2 = ax2.get_legend_handles_labels()
-ax1.legend(lines1 + lines2, labels1 + labels2, loc='upper right', frameon=True, facecolor='#ffffff', edgecolor='#cbd5e1', fontsize=10)
+ax1.legend(lines1 + lines2, labels1 + labels2, loc='upper center', bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=True, facecolor='#ffffff', edgecolor='#cbd5e1', fontsize=10)
 
 plt.tight_layout()
 plt.savefig(FIG16_PATH, dpi=300, bbox_inches='tight')
