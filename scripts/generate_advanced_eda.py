@@ -272,21 +272,29 @@ def generate_fig21(train_df: pd.DataFrame, test_df: pd.DataFrame):
             return f"{val / 1000:.1f}k"
         return f"{round(val / 1000):.0f}k"
 
+    def _short_row(tag: str) -> str:
+        s = str(tag)
+        m = re.search(r'Capture-(\d+-\d+)', s)
+        cap_id = m.group(1) if m else s
+        return f"Honeypot {cap_id}" if 'Honeypot' in s else f"Malware {cap_id}"
+
     def _short_col(col: str) -> str:
-        if col == '-':
-            return 'Benign (-)'
-        if col == 'C&C-PartOfAHorizontalPortScan':
-            return 'C&C-Horizontal\nPortScan'
-        if col == 'C&C-HeartBeat-FileDownload':
-            return 'C&C-HeartBeat-\nFileDownload'
-        if col == 'PartOfAHorizontalPortScan':
-            return 'Horizontal\nPortScan'
-        return str(col)
+        mapping = {
+            '-': 'Benign (-)',
+            'C&C-FileDownload': 'C&C-FileDL',
+            'C&C-HeartBeat': 'C&C-HB',
+            'C&C-HeartBeat-Attack': 'C&C-HB-Attack',
+            'C&C-HeartBeat-FileDownload': 'C&C-HB-FileDL',
+            'C&C-PartOfAHorizontalPortScan': 'C&C-PortScan',
+            'FileDownload': 'FileDL',
+            'PartOfAHorizontalPortScan': 'PortScan',
+        }
+        return mapping.get(str(col), str(col))
 
     vals = ct.values
     log_vals = np.log1p(vals)
 
-    fig, ax = plt.subplots(figsize=(12.4, 8.6), dpi=300)
+    fig, ax = plt.subplots(figsize=(10.6, 7.2), dpi=300)
     im = ax.imshow(log_vals, cmap='PuBu', aspect='auto', vmin=0, vmax=float(log_vals.max()) * 1.02)
 
     # Hiển thị số lượng thực tế trong từng ô > 0 để đọc trực tiếp mà không phải tự nhẩm thang Log
@@ -296,12 +304,12 @@ def generate_fig21(train_df: pd.DataFrame, test_df: pd.DataFrame):
             v = int(vals[i, j])
             if v > 0:
                 txt_color = 'white' if log_vals[i, j] >= vmax * 0.54 else '#0F172A'
-                ax.text(j, i, _fmt_count(v), ha='center', va='center', color=txt_color, fontsize=7.8, fontweight='bold')
+                ax.text(j, i, _fmt_count(v), ha='center', va='center', color=txt_color, fontsize=8.4, fontweight='bold')
 
     ax.set_xticks(range(len(ct.columns)))
     ax.set_yticks(range(len(ct.index)))
-    ax.set_xticklabels([_short_col(c) for c in ct.columns], rotation=32, ha='right', fontsize=9.0, fontweight='bold', color='#0F172A')
-    ax.set_yticklabels([f"{r} ({int(vals[idx].sum()):,})" for idx, r in enumerate(ct.index)], fontsize=8.8, fontweight='bold', color='#0F172A')
+    ax.set_xticklabels([_short_col(c) for c in ct.columns], rotation=28, ha='right', fontsize=9.2, fontweight='bold', color='#0F172A')
+    ax.set_yticklabels([_short_row(r) for r in ct.index], fontsize=9.2, fontweight='bold', color='#0F172A')
 
     # Đường phân tách từng ô và vạch phân cách Honeypot (sạch) vs Malware
     ax.set_xticks(np.arange(-0.5, len(ct.columns), 1), minor=True)
@@ -316,13 +324,13 @@ def generate_fig21(train_df: pd.DataFrame, test_df: pd.DataFrame):
     n_scen = full_meta['scenario_tag'].nunique()
     n_det = full_meta['detailed-label'].nunique()
     ax.set_title(
-        f"MA TRẬN {n_scen} KỊCH BẢN x {n_det} NHÃN CHI TIẾT TRÊN {len(full_meta):,} BẢN GHI IoT-23\n"
-        "(Số trong ô là số lượng luồng thực tế; vạch đỏ tách 3 Honeypot sạch và 20 Malware; Torii chỉ có 30 luồng)",
-        fontsize=11.0, fontweight='bold', pad=12, color='#0F172A'
+        f"MA TRẬN {n_scen} KỊCH BẢN x {n_det} NHÃN CHI TIẾT ({len(full_meta):,} BẢN GHI IoT-23)\n"
+        "(Số trong ô: số luồng thực tế | Vạch đỏ: tách 3 Honeypot sạch & 20 Malware | HB=HeartBeat, DL=FileDownload)",
+        fontsize=10.5, fontweight='bold', pad=10, color='#0F172A'
     )
 
-    cbar = fig.colorbar(im, ax=ax, fraction=0.028, pad=0.02)
-    cbar.set_label('Mức độ tập trung: Log(1 + Số lượng bản ghi)', fontsize=9.0, fontweight='bold')
+    cbar = fig.colorbar(im, ax=ax, fraction=0.026, pad=0.02)
+    cbar.set_label('Log(1 + Số luồng)', fontsize=9.0, fontweight='bold')
 
     plt.tight_layout()
     out_path = os.path.join(ASSETS_DIR, "fig21_scenario_sublabel_matrix.png")
