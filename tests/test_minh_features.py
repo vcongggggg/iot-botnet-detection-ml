@@ -17,8 +17,10 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+from blue_team import iot_network_sensor as blue_sensor
 from live_demo import attacker_botnet_console as attacker
 from nids_encoders import ALL_FEATURES
+from red_team import blackbox_attacker as red_box
 from scripts import evaluate_shap, generate_eda_figures
 
 SAMPLE_CSV = os.path.join(BASE_DIR, "sample_test_data", "sample_test_flows_5000.csv")
@@ -198,3 +200,17 @@ def test_eda_scenario_family_map_covers_all_23_scenarios(tmp_path):
     generate_eda_figures.plot_fig14_botnet_family_breakdown(df_eda, output_dir=str(tmp_path))
     fig14 = tmp_path / "fig14_botnet_family_breakdown.png"
     assert fig14.exists() and fig14.stat().st_size > 1000
+
+
+def test_red_team_blackbox_okiru_and_blue_team_port_52869(monkeypatch):
+    assert 52869 in blue_sensor.DEFAULT_SENSOR_PORTS
+
+    called = []
+    monkeypatch.setattr(
+        red_box,
+        "_tcp_port_scan",
+        lambda target_ip, ports, scenario: (called.append((target_ip, tuple(ports), scenario)) or [{"scenario": scenario}]),
+    )
+    out = red_box.run_scenario("okiru_scan", "127.0.0.1")
+    assert out == [{"scenario": "okiru_scan"}]
+    assert called == [("127.0.0.1", (2323, 37215, 52869, 8080, 8088), "okiru_scan")]

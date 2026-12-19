@@ -32,7 +32,7 @@ from live_demo.victim_iot_server import render_iot_portal_html  # noqa: E402
 
 MAX_BODY_BYTES = 1_048_576
 ALLOWED_USER_ACTIONS = {"sync_ntp", "send_mqtt", "toggle_lock"}
-DEFAULT_SENSOR_PORTS = (2222, 5555, 7547, 8080, 37215, 4444, 6667, 8443)
+DEFAULT_SENSOR_PORTS = (2222, 5555, 7547, 8080, 37215, 52869, 4444, 6667, 8443)
 CNC_PORTS = {4444, 6667, 8443}
 
 

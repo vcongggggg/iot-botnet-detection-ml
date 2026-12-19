@@ -191,10 +191,7 @@ def run_benign_user(target_ip: str, http_port: int = DEFAULT_HTTP_PORT) -> list:
     return results
 
 
-def run_mirai_port_scan(
-    target_ip: str,
-    ports=(2323, 2222, 5555, 7547, 8080, 37215, 8088),
-) -> list:
+def _tcp_port_scan(target_ip: str, ports, scenario: str) -> list:
     ip = validate_target_ip(target_ip)
     results = []
     for p in ports:
@@ -243,7 +240,7 @@ def run_mirai_port_scan(
         rtt = (time.perf_counter() - t0) * 1000.0
         results.append(
             _make_record(
-                scenario="mirai_port_scan",
+                scenario=scenario,
                 target=f"{ip}:{port}",
                 proto="TCP SYN",
                 bytes_sent=0,
@@ -258,6 +255,21 @@ def run_mirai_port_scan(
 
     _record_probes(results)
     return results
+
+
+def run_mirai_port_scan(
+    target_ip: str,
+    ports=(2323, 2222, 5555, 7547, 8080, 37215, 8088),
+) -> list:
+    return _tcp_port_scan(target_ip, ports=ports, scenario="mirai_port_scan")
+
+
+def run_okiru_scan(
+    target_ip: str,
+    ports=(2323, 37215, 52869, 8080, 8088),
+) -> list:
+    """Black-box TCP scan simulating Okiru botnet targeting Telnet and IoT router ports (incl. Realtek 52869)."""
+    return _tcp_port_scan(target_ip, ports=ports, scenario="okiru_scan")
 
 
 def run_mirai_telnet_bruteforce(
@@ -565,6 +577,8 @@ def run_scenario(
         return run_torii_cnc_beacon(target_ip)
     if scenario == "hajime_flood":
         return run_hajime_tcp_flood(target_ip, flood_port=flood_port)
+    if scenario == "okiru_scan":
+        return run_okiru_scan(target_ip)
     if scenario == "verify_isolation":
         return run_verify_isolation(target_ip, soc_port=5000)
     raise ValueError(f"Unknown campaign scenario: {scenario!r}")
@@ -706,7 +720,11 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
                 <button class="btn btn-atk" onclick="launch('hajime_flood')">Launch Hajime TCP Flood</button>
             </div>
             <div class="card">
-                <div><h3>6. Verify Isolation (:5000)</h3><p>Chứng minh Red Team không thể chạm tới cổng quản trị nội bộ :5000 trên Máy 1.</p></div>
+                <div><h3>6. Okiru Router &amp; Telnet Scan</h3><p>Quét TCP thật các cổng mục tiêu Okiru (2323, 37215, 52869 Realtek, 8080, 8088).</p></div>
+                <button class="btn btn-atk" onclick="launch('okiru_scan')">Launch Okiru Scan</button>
+            </div>
+            <div class="card" style="grid-column: span 3;">
+                <div><h3>7. Verify Isolation (:5000)</h3><p>Chứng minh Red Team không thể chạm tới cổng quản trị nội bộ :5000 trên Máy 1.</p></div>
                 <button class="btn btn-iso" onclick="launch('verify_isolation')">Probe Internal Port :5000</button>
             </div>
         </div>
@@ -891,6 +909,7 @@ def main() -> None:
             "mirai_bruteforce",
             "torii_cnc",
             "hajime_flood",
+            "okiru_scan",
         ):
             print(f"\n>>> Campaign: {sc}")
             rows = run_scenario(

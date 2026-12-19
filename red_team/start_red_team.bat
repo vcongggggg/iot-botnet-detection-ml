@@ -16,6 +16,17 @@ if errorlevel 1 (
 )
 
 echo [*] Khoi dong Red Team Console tai http://127.0.0.1:9091
+if not defined RED_CONSOLE_TOKEN (
+    set /p "RED_CONSOLE_TOKEN=Nhap RED_CONSOLE_TOKEN (Enter de tu sinh va luu vao %TEMP%\iot_nids_red_token.txt): "
+    if not defined RED_CONSOLE_TOKEN (
+        for /f "usebackq delims=" %%T in (`powershell -NoProfile -Command "$t=[Guid]::NewGuid().ToString('N'); Set-Content -Path (Join-Path $env:TEMP 'iot_nids_red_token.txt') -Value $t -Encoding ascii; Write-Output $t"`) do set "RED_CONSOLE_TOKEN=%%T"
+        echo [+] Da luu RED_CONSOLE_TOKEN vao: %TEMP%\iot_nids_red_token.txt ^(mo file nay de copy token vao :9091^).
+    ) else (
+        echo [+] RED_CONSOLE_TOKEN da duoc nhap thu cong ^(khong in ra man hinh^).
+    )
+) else (
+    echo [+] RED_CONSOLE_TOKEN da duoc nap tu bien moi truong ^(khong in ra man hinh^).
+)
 start "RED TEAM - BLACK-BOX CONSOLE (:9091)" cmd /k "python "%~dp0blackbox_attacker.py" --host 127.0.0.1 --port 9091"
 
 powershell -NoProfile -Command "for($i=0;$i -lt 30;$i++){try{$r=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:9091/api/history' -TimeoutSec 1; if($r.StatusCode -eq 200){exit 0}}catch{}; Start-Sleep -Milliseconds 300}; exit 1"
