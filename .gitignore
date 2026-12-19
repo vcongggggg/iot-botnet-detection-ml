@@ -8,6 +8,10 @@ iot23_sample.csv
 *.tar.gz
 *.pcap
 *.zip
+*.parquet
+data_23s/*.parquet
+experiments_23scenarios/
+
 
 # Python compiled files & cache
 __pycache__/
@@ -44,6 +48,8 @@ env/
 scratch/
 scratch_*.py
 *.log
+logs/
+TONG_HOP_TASK_NGO_VAN_CONG.md
 
 # Large model caches
 models/

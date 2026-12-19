@@ -506,11 +506,19 @@ class TestLiveDemoSecurityAndFixes:
         X = extract_features(df, bundle["ordinal_encoder"])
         assert X.shape == (1, 12)
         assert float(X[0, 2]) == 0.0
-        assert int(X[0, 11]) == 218  # history 'UNKNOWN' index khớp bundle đã huấn luyện
+        expected_unknown_idx = int(bundle["encoders"]["history"].transform(["UNKNOWN"])[0])
+        assert expected_unknown_idx >= 0
+        assert int(X[0, 11]) == expected_unknown_idx
+        assert int(guardian.encoder_maps["history"]["UNKNOWN"]) == expected_unknown_idx
+
+        X_parsed = extract_features(pd.DataFrame([parsed]), bundle["ordinal_encoder"])
+        offline_prob = float(bundle["model"].booster_.predict(X_parsed, num_threads=1)[0])
+        expected_pred = "Malicious" if offline_prob >= 0.5 else "Benign"
+        expected_action = "BLOCK" if offline_prob >= 0.5 else "ALLOW"
 
         res = guardian.inspect_single_flow(parsed)
-        assert res["action"] == "ALLOW"
-        assert res["ml_only_pred"] == "Benign"
+        assert res["ml_only_pred"] == expected_pred
+        assert res["action"] == expected_action
 
     def test_unseen_category_encodes_to_minus_one_both_paths(self, clean_soc_state):
         """Regression test (ponytail round-2 #18): an unseen categorical
@@ -1051,9 +1059,10 @@ class TestSecurityAndRegression:
         assert cat_df.loc[0, "conn_state"] == "UNKNOWN"
         assert cat_df.loc[0, "history"] == "UNKNOWN"
 
+        import train_pipeline
         assert os.path.exists(MULTI_BUNDLE_PATH)
         mb = joblib.load(MULTI_BUNDLE_PATH)
-        assert len(mb["target_encoder"].classes_) == 6
+        assert len(mb["target_encoder"].classes_) == len(train_pipeline.MULTICLASS_LABELS)
 
         from scripts.split_iot23 import split_iot23_dataset
         in_csv = tmp_path / "mini.csv"
@@ -1090,6 +1099,7 @@ class TestSecurityAndRegression:
         tr_df = pd.DataFrame([
             _row("tcp", "SF", "ShADadFf", "Benign", "-", "Benign-Pure1", orig_b=10),
             _row("tcp", "S0", "S", "Malicious", "PartOfAHorizontalPortScan", "Mirai-48", orig_b=20),
+            _row("tcp", "S0", "S", "Malicious", "Okiru", "Capture-36-1", orig_b=25),
             _row("tcp", "S0", "S", "Malicious", "DDoS", "Hajime", orig_b=30),
             _row("tcp", "SF", "ShADadFf", "Malicious", "C&C", "C&C/FileDownload", orig_b=40),
             _row("tcp", "RSTO", "ShADar", "Malicious", "Attack", "Mirai/Kenjiro", orig_b=50),
@@ -1104,6 +1114,7 @@ class TestSecurityAndRegression:
         assert mapped == [
             "Benign",
             "PortScan",
+            "Okiru",
             "DDoS",
             "C&C (Generic)",
             "Attack/BruteForce",
@@ -1114,7 +1125,7 @@ class TestSecurityAndRegression:
         X_tr_tree, X_te_tree, X_tr_scl, X_te_scl, scaler, oe, enc_dict = train_pipeline.prepare_features(tr_df, te_df)
         assert scaler.mean_.shape == (9,)
         assert X_tr_tree.shape == (len(tr_df), 12)
-        assert np.isclose(scaler.mean_[3], 40.0, atol=1e-4)  # Mean of train orig_bytes [10..70] without test 9999
+        assert np.isclose(scaler.mean_[3], 38.125, atol=1e-4)  # Mean of train orig_bytes without test 9999
         assert X_te_tree[0, 9] == -1.0 and X_te_tree[0, 11] == -1.0  # Unseen categories encoded as -1
 
         tiny_csv = tmp_path / "one_row_group.csv"

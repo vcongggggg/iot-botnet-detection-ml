@@ -26,7 +26,7 @@ from sklearn.metrics import roc_curve, roc_auc_score, precision_recall_curve, av
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import ALL_FEATURES, binary_label, extract_features, get_binary_model_specs
+from nids_encoders import ALL_FEATURES, binary_label, extract_features, get_binary_model_specs, load_active_split
 
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 BENCHMARK_CACHE_PATH = os.path.join(BASE_DIR, "models", "binary_benchmark_cache.joblib")
@@ -50,9 +50,9 @@ def compute_roc_curves():
     scaler = bundle["scaler"]
 
     usecols = ALL_FEATURES + ["label"]
-    print(f"[*] Nạp toàn bộ tập Test từ: {TEST_SET_CSV}...")
+    print("[*] Nạp toàn bộ tập Test hiện hành...")
     t0 = time.time()
-    test_df = pd.read_csv(TEST_SET_CSV, usecols=usecols, low_memory=False)
+    test_df = load_active_split("test", usecols=usecols, base_dir=BASE_DIR)
     print(f"[+] Đã nạp {len(test_df):,} dòng test trong {time.time() - t0:.2f}s.")
 
     y_test = binary_label(test_df["label"]).values
@@ -66,9 +66,9 @@ def compute_roc_curves():
 
     X_tr_tree = X_tr_scl = y_train = None
     if not all(name in cached_models for name in specs if name != "LightGBM"):
-        print(f"[*] Chưa có cache đầy đủ, nạp dữ liệu Train từ: {TRAIN_SET_CSV}...")
+        print("[*] Chưa có cache đầy đủ, nạp dữ liệu Train hiện hành...")
         t1 = time.time()
-        train_df = pd.read_csv(TRAIN_SET_CSV, usecols=usecols, low_memory=False)
+        train_df = load_active_split("train", usecols=usecols, base_dir=BASE_DIR)
         print(f"[+] Đã nạp {len(train_df):,} dòng train trong {time.time() - t1:.2f}s.")
         y_train = binary_label(train_df["label"]).values
         X_tr_tree, X_tr_scl = extract_features(train_df, ordinal_encoder, scaler=scaler)
@@ -162,7 +162,7 @@ def compute_roc_curves():
     ax2.legend(loc="lower left", fontsize=9.5)
     ax2.grid(True, linestyle="--", alpha=0.5)
 
-    plt.suptitle("ĐỐI SÁNH ĐƯỜNG CONG ROC VÀ PRECISION-RECALL TRÊN TOÀN BỘ 1.139.259 DÒNG TEST", fontsize=13, fontweight='bold', y=0.98)
+    plt.suptitle(f"ĐỐI SÁNH ĐƯỜNG CONG ROC VÀ PRECISION-RECALL TRÊN TOÀN BỘ {len(y_test):,} DÒNG TEST", fontsize=13, fontweight='bold', y=0.98)
     plt.tight_layout()
     os.makedirs(REPORT_ASSETS_DIR, exist_ok=True)
     plt.savefig(FIG15_PATH, dpi=300, bbox_inches='tight')

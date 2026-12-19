@@ -208,6 +208,8 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
     elif scenario_name == "benign_traffic":
         # Gửi lưu lượng thiết bị IoT hợp lệ để đối chứng
         for p in [443, 123, 53, 8088]:
+            rb = random.randint(1800, 2600) if p == 8088 else random.randint(160, 720)
+            rp = random.randint(4, 7) if p == 8088 else random.randint(3, 9)
             flow = {
                 "src_ip": "192.168.1.20 (SmartHome-User)",
                 "src_port": random.randint(45000, 60000),
@@ -216,11 +218,11 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
                 "proto": "udp" if p in [53, 123] else "tcp",
                 "duration": round(random.uniform(0.15, 2.50), 3),
                 "orig_bytes": random.randint(85, 340),
-                "resp_bytes": random.randint(160, 720),
+                "resp_bytes": rb,
                 "orig_pkts": random.randint(3, 8),
                 "orig_ip_bytes": random.randint(165, 520),
-                "resp_pkts": random.randint(3, 9),
-                "resp_ip_bytes": random.randint(240, 960),
+                "resp_pkts": rp,
+                "resp_ip_bytes": rb + rp * 52,
                 "conn_state": "SF",
                 "history": "ShADadFf" if p not in [53, 123] else "Dd"
             }

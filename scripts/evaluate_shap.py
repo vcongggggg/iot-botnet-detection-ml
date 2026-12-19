@@ -18,7 +18,7 @@ from sklearn.model_selection import train_test_split
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import ALL_FEATURES, binary_label, extract_features
+from nids_encoders import ALL_FEATURES, binary_label, extract_features, load_active_split
 
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TEST_SET_PATH = os.path.join(BASE_DIR, "test_set.csv")
@@ -29,7 +29,7 @@ OUTPUT_CSV = os.path.join(BASE_DIR, "shap_feature_importance.csv")
 
 def run_shap_analysis(sample_size: int = 10000):
     print("=" * 84)
-    print("  MỤC 4: NATIVE TREESHAP (STRATIFIED 10,000 SAMPLE FROM FULL TEST_SET)")
+    print("  MỤC 4: NATIVE TREESHAP (STRATIFIED 10,000 SAMPLE FROM FULL TEST SET)")
     print("=" * 84)
 
     assert os.path.exists(BUNDLE_PATH), f"Không tìm thấy bundle: {BUNDLE_PATH}"
@@ -39,8 +39,8 @@ def run_shap_analysis(sample_size: int = 10000):
     features = bundle["features"]
 
     usecols = ALL_FEATURES + ['label']
-    print(f"[*] Nạp toàn bộ {TEST_SET_PATH} để lấy mẫu phân tầng {sample_size:,} dòng...")
-    full_test_df = pd.read_csv(TEST_SET_PATH, usecols=usecols, low_memory=False)
+    print(f"[*] Nạp tập Test hiện hành để lấy mẫu phân tầng {sample_size:,} dòng...")
+    full_test_df = load_active_split("test", usecols=usecols, base_dir=BASE_DIR)
     y_all = binary_label(full_test_df['label']).values
     _, test_df = train_test_split(
         full_test_df, test_size=min(sample_size, len(full_test_df)),

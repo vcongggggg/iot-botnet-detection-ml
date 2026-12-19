@@ -45,7 +45,7 @@ def plot_per_family_recall():
     plt.yticks(y_pos, classes, fontsize=11, fontweight='bold', color='#1e293b')
     plt.xlabel('Tỷ lệ Phát hiện Recall / Specificity TNR (%)', fontsize=11.5, fontweight='bold', color='#0f172a', labelpad=10)
     plt.xlim(0, 128)
-    plt.title('TỶ LỆ PHÁT HIỆN THEO TỪNG HỌ MÃ ĐỘC TRÊN 1.14M LUỒNG TEST (BINARY BUNDLE MỚI)\n(Báo cáo trung thực Recall/TNR & Support; bỏ sót Torii C&C ở tầng ML đơn -> Hybrid L2 xử lý)',
+    plt.title('TỶ LỆ PHÁT HIỆN THEO TỪNG HỌ MÃ ĐỘC TRÊN FULL TEST SET (BINARY BUNDLE)\n(Báo cáo trung thực Recall/TNR & Support; điểm mù Torii C&C ở tầng ML đơn -> Hybrid L2 xử lý)',
               fontsize=11.5, fontweight='bold', color='#0f172a', pad=14)
     plt.gca().invert_yaxis()
 
@@ -89,9 +89,10 @@ def plot_ablation_study():
     bars = plt.barh(y_pos, f1_scores, color=colors, height=0.55, edgecolor='#0f172a', linewidth=0.6)
 
     plt.yticks(y_pos, scenarios, fontsize=10, fontweight='bold', color='#1e293b')
-    plt.xlabel('F1-Score trên 1.14M Test Set (%)', fontsize=11.5, fontweight='bold', color='#0f172a', labelpad=10)
+    plt.xlabel('F1-Score trên Full Test Set (%)', fontsize=11.5, fontweight='bold', color='#0f172a', labelpad=10)
     plt.xlim(98.5, 100.65)
-    plt.title('TRUE RETRAIN ABLATION STUDY (CHỈ BỎ ĐẶC TRƯNG & HUẤN LUYỆN LẠI LIGHTGBM)\n(Mất cả 2 cổng mạng vẫn đạt F1 = 99.5554% nhờ tương quan hành vi luồng & lưu lượng)',
+    min_f1 = float(min(f1_scores)) if f1_scores else 99.5
+    plt.title(f'TRUE RETRAIN ABLATION STUDY (BỎ ĐẶC TRƯNG & HUẤN LUYỆN LẠI LIGHTGBM)\n(Mất cả 2 cổng mạng vẫn đạt F1 = {min_f1:.4f}% nhờ tương quan hành vi luồng & lưu lượng)',
               fontsize=11.5, fontweight='bold', color='#0f172a', pad=14)
     plt.gca().invert_yaxis()
 

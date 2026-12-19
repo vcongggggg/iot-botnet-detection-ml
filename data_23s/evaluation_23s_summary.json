@@ -1,0 +1,307 @@
+{
+  "timestamp": "2026-12-16T06:42:36.119306",
+  "elapsed_s": 407.3,
+  "clean_test_23s": {
+    "Accuracy": 0.9999119131211698,
+    "Precision": 0.999932359084175,
+    "Recall": 0.9999752522619433,
+    "F1_Score": 0.9999538052130817,
+    "ROC_AUC": 0.9999983258653725,
+    "PR_AUC": 0.9999999177145134,
+    "FPR": 0.0013841998649561107,
+    "TN": 29579,
+    "FP": 41,
+    "FN": 15,
+    "TP": 606101
+  },
+  "subset_old11_clean": {
+    "Accuracy": 0.9997795044099118,
+    "Precision": 0.9998156172213515,
+    "Recall": 0.9999262387283557,
+    "F1_Score": 0.9998709249151793,
+    "ROC_AUC": 0.9999948075440588,
+    "PR_AUC": 0.9999991074910515,
+    "FPR": 0.0010794084841506855,
+    "TN": 27763,
+    "FP": 30,
+    "FN": 12,
+    "TP": 162675
+  },
+  "subset_new12_clean": {
+    "Accuracy": 0.9999685574141618,
+    "Precision": 0.9999751937704793,
+    "Recall": 0.9999932345426212,
+    "F1_Score": 0.9999842140751816,
+    "ROC_AUC": 0.9999997531305462,
+    "PR_AUC": 0.9999999989828414,
+    "FPR": 0.0060207991242474,
+    "TN": 1816,
+    "FP": 11,
+    "FN": 3,
+    "TP": 443426
+  },
+  "honeypot_3_tnr_pct": 99.23,
+  "raw_unfiltered_test_23s": {
+    "Accuracy": 0.9205375981278773,
+    "Precision": 0.917002416186178,
+    "Recall": 0.9999752522619433,
+    "F1_Score": 0.956693171280311,
+    "ROC_AUC": 0.8253525976719652,
+    "PR_AUC": 0.9661698655542384,
+    "FPR": 0.6496914859599465,
+    "TN": 29579,
+    "FP": 54858,
+    "FN": 15,
+    "TP": 606101
+  },
+  "legacy_test_set_1_14M": {
+    "Accuracy": 0.999863068889515,
+    "Precision": 0.9998624731558179,
+    "Recall": 0.9999874959963142,
+    "F1_Score": 0.9999249806680952,
+    "ROC_AUC": 0.9999928048300374,
+    "PR_AUC": 0.999999296854923,
+    "FPR": 0.0014358583018716363,
+    "TN": 99449,
+    "FP": 143,
+    "FN": 13,
+    "TP": 1039654
+  },
+  "latency_ms": {
+    "mean_ms": 0.1819,
+    "p95_ms": 0.1874
+  },
+  "live_demo_32_flows": {
+    "ml_blacklist": {
+      "ml_direct_atk": 23,
+      "sys_blocked_atk": 27,
+      "benign_fp_ml": 0,
+      "benign_blocked": 0,
+      "per_scenario": {
+        "benign_traffic": {
+          "total": 4,
+          "ml_det": 0,
+          "blocked": 0
+        },
+        "Mirai Port Scan (S0)": {
+          "total": 8,
+          "ml_det": 6,
+          "blocked": 8
+        },
+        "Credential Brute-Force": {
+          "total": 6,
+          "ml_det": 6,
+          "blocked": 6
+        },
+        "Torii C&C Reverse Shell": {
+          "total": 4,
+          "ml_det": 1,
+          "blocked": 3
+        },
+        "Hajime DDoS SYN Flood": {
+          "total": 10,
+          "ml_det": 10,
+          "blocked": 10
+        }
+      }
+    },
+    "hybrid_l2": {
+      "ml_direct_atk": 23,
+      "sys_blocked_atk": 28,
+      "benign_fp_ml": 0,
+      "benign_blocked": 0,
+      "per_scenario": {
+        "benign_traffic": {
+          "total": 4,
+          "ml_det": 0,
+          "blocked": 0
+        },
+        "Mirai Port Scan (S0)": {
+          "total": 8,
+          "ml_det": 6,
+          "blocked": 8
+        },
+        "Credential Brute-Force": {
+          "total": 6,
+          "ml_det": 6,
+          "blocked": 6
+        },
+        "Torii C&C Reverse Shell": {
+          "total": 4,
+          "ml_det": 1,
+          "blocked": 4
+        },
+        "Hajime DDoS SYN Flood": {
+          "total": 10,
+          "ml_det": 10,
+          "blocked": 10
+        }
+      }
+    }
+  },
+  "ablation_study": [
+    {
+      "Scenario": "Baseline (Full 12 Features)",
+      "Dropped_Features": "None",
+      "Remaining_Features_Count": 12,
+      "Accuracy": 0.9999119131211698,
+      "Precision": 0.999932359084175,
+      "Recall": 0.9999752522619433,
+      "F1_Score": 0.9999538052130817,
+      "PR_AUC": 0.9999999177145134,
+      "Delta_F1_Percent": 0.0
+    },
+    {
+      "Scenario": "Drop Both Ports (id.resp_p & id.orig_p)",
+      "Dropped_Features": "id.resp_p, id.orig_p",
+      "Remaining_Features_Count": 10,
+      "Accuracy": 0.9937238098833479,
+      "Precision": 0.993903779459871,
+      "Recall": 0.9995479413181635,
+      "F1_Score": 0.9967178700868818,
+      "PR_AUC": 0.9985793401240506,
+      "Delta_F1_Percent": -0.3235935126199907
+    },
+    {
+      "Scenario": "Drop Categorical Group (proto, conn_state, history)",
+      "Dropped_Features": "proto, conn_state, history",
+      "Remaining_Features_Count": 9,
+      "Accuracy": 0.9998411290221098,
+      "Precision": 0.9998597787804053,
+      "Recall": 0.9999736024127395,
+      "F1_Score": 0.9999166873573477,
+      "PR_AUC": 0.9999997862611476,
+      "Delta_F1_Percent": -0.0037117855734014604
+    },
+    {
+      "Scenario": "Drop Connection History (history)",
+      "Dropped_Features": "history",
+      "Remaining_Features_Count": 11,
+      "Accuracy": 0.999915059081128,
+      "Precision": 0.9999307097629944,
+      "Recall": 0.9999802018095546,
+      "F1_Score": 0.9999554551738815,
+      "PR_AUC": 0.9999999117699777,
+      "Delta_F1_Percent": 0.00016499607997655374
+    },
+    {
+      "Scenario": "Drop Flow Volume (6 metrics: bytes & packets)",
+      "Dropped_Features": "orig_bytes, resp_bytes, orig_pkts, resp_pkts, orig_ip_bytes, resp_ip_bytes",
+      "Remaining_Features_Count": 6,
+      "Accuracy": 0.9998788805416085,
+      "Precision": 0.9998944185348262,
+      "Recall": 0.9999785519603508,
+      "F1_Score": 0.9999364834778678,
+      "PR_AUC": 0.9999995205980233,
+      "Delta_F1_Percent": -0.0017321735213959855
+    },
+    {
+      "Scenario": "Drop Flow Duration (duration)",
+      "Dropped_Features": "duration",
+      "Remaining_Features_Count": 11,
+      "Accuracy": 0.999915059081128,
+      "Precision": 0.9999340088626097,
+      "Recall": 0.9999769021111471,
+      "F1_Score": 0.9999554550269002,
+      "PR_AUC": 0.9999999122522362,
+      "Delta_F1_Percent": 0.00016498138184495303
+    }
+  ],
+  "loso_5_ood": [
+    {
+      "Scenario": "LOSO_Hakai",
+      "Held_Out_Family": "Hakai",
+      "Train_Samples": 2534633,
+      "Malicious_Test_Samples": 1644,
+      "Benign_Test_Samples": 26599,
+      "TP": 361,
+      "TN": 26563,
+      "FP": 36,
+      "FN": 1283,
+      "Accuracy": 0.9532981623765181,
+      "Precision": 0.9093198992443325,
+      "Recall": 0.21958637469586376,
+      "F1_Score": 0.35374816266536013,
+      "ROC_AUC": 0.9972971790004728,
+      "PR_AUC": 0.8969368524052823,
+      "FPR": 0.0013534343396368284,
+      "FNR": 0.7804136253041363
+    },
+    {
+      "Scenario": "LOSO_Muhstik",
+      "Held_Out_Family": "Muhstik",
+      "Train_Samples": 2418074,
+      "Malicious_Test_Samples": 30314,
+      "Benign_Test_Samples": 26599,
+      "TP": 25087,
+      "TN": 26564,
+      "FP": 35,
+      "FN": 5227,
+      "Accuracy": 0.9075430920879237,
+      "Precision": 0.9986067988217499,
+      "Recall": 0.8275714191462691,
+      "F1_Score": 0.9050797315823652,
+      "ROC_AUC": 0.995429051164549,
+      "PR_AUC": 0.9955563142449865,
+      "FPR": 0.0013158389413135832,
+      "FNR": 0.17242858085373092
+    },
+    {
+      "Scenario": "LOSO_Mirai-Var",
+      "Held_Out_Family": "Mirai-Var",
+      "Train_Samples": 2524441,
+      "Malicious_Test_Samples": 4245,
+      "Benign_Test_Samples": 26599,
+      "TP": 2954,
+      "TN": 26571,
+      "FP": 28,
+      "FN": 1291,
+      "Accuracy": 0.9572364155103099,
+      "Precision": 0.9906103286384976,
+      "Recall": 0.6958775029446408,
+      "F1_Score": 0.8174899681748997,
+      "ROC_AUC": 0.9932746349161349,
+      "PR_AUC": 0.9626782420019576,
+      "FPR": 0.0010526711530508665,
+      "FNR": 0.3041224970553592
+    },
+    {
+      "Scenario": "LOSO_Torii",
+      "Held_Out_Family": "Torii",
+      "Train_Samples": 2537760,
+      "Malicious_Test_Samples": 6,
+      "Benign_Test_Samples": 26599,
+      "TP": 0,
+      "TN": 26570,
+      "FP": 29,
+      "FN": 6,
+      "Accuracy": 0.9986844578086825,
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1_Score": 0.0,
+      "ROC_AUC": 0.9428487286489468,
+      "PR_AUC": 0.011530636603597148,
+      "FPR": 0.0010902665513741118,
+      "FNR": 1.0
+    },
+    {
+      "Scenario": "LOSO_Okiru",
+      "Held_Out_Family": "Okiru",
+      "Train_Samples": 2019568,
+      "Malicious_Test_Samples": 130920,
+      "Benign_Test_Samples": 26599,
+      "TP": 65209,
+      "TN": 26559,
+      "FP": 40,
+      "FN": 65711,
+      "Accuracy": 0.5825836883169649,
+      "Precision": 0.9993869637848856,
+      "Recall": 0.49808279865566757,
+      "F1_Score": 0.6648247174630039,
+      "ROC_AUC": 0.9982543378548089,
+      "PR_AUC": 0.9994371502249836,
+      "FPR": 0.0015038159329298093,
+      "FNR": 0.5019172013443325
+    }
+  ]
+}

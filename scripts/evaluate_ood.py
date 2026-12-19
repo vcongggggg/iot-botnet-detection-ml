@@ -37,7 +37,7 @@ import lightgbm as lgb
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import CATEGORICAL_FEATURES, ALL_FEATURES, ZEEK_COLUMNS, binary_label, clean_categorical_frame, extract_features
+from nids_encoders import CATEGORICAL_FEATURES, ALL_FEATURES, ZEEK_COLUMNS, binary_label, clean_categorical_frame, extract_features, load_active_split
 BUNDLE_PATH = os.path.join(BASE_DIR, "iot_nids_bundle.joblib")
 TRAIN_SET_PATH = os.path.join(BASE_DIR, "train_set.csv")
 TEST_SET_PATH = os.path.join(BASE_DIR, "test_set.csv")
@@ -100,20 +100,23 @@ def run_ood_evaluation():
     deployed_model = bundle["model"]
     deployed_oe = bundle["ordinal_encoder"]
 
-    usecols = ALL_FEATURES + ['label', 'scenario_tag']
-    print(f"[*] Nạp tách biệt train_set.csv & test_set.csv (chỉ các cột cần thiết)...")
+    usecols = ALL_FEATURES + ['label', 'detailed-label', 'scenario_tag']
+    print("[*] Nạp tách biệt tập Train & Test hiện hành (chỉ các cột cần thiết)...")
     t0 = time.time()
-    train_df = pd.read_csv(TRAIN_SET_PATH, usecols=usecols, low_memory=False)
-    test_df = pd.read_csv(TEST_SET_PATH, usecols=usecols, low_memory=False)
+    train_df = load_active_split("train", usecols=usecols, base_dir=BASE_DIR)
+    test_df = load_active_split("test", usecols=usecols, base_dir=BASE_DIR)
     print(f"[+] Train: {len(train_df):,} dòng | Test: {len(test_df):,} dòng ({time.time() - t0:.2f}s).")
 
-    # Hold-out Benign Pool cố định 50.000 mẫu CHỈ từ test_set.csv, loại trừ toàn bộ 4 họ LOSO (seed=42)
+    # Hold-out Benign Pool cố định 50.000 mẫu CHỈ từ test set, loại trừ toàn bộ 5 họ LOSO (seed=42)
     is_test_benign = ~binary_label(test_df['label']).astype(bool)
+    okiru_mask_te = test_df['detailed-label'].astype(str).str.contains('Okiru', case=False, na=False) if 'detailed-label' in test_df.columns else pd.Series(False, index=test_df.index)
     non_target_benign = test_df[
-        is_test_benign & (~test_df['scenario_tag'].astype(str).str.contains('Hakai|Muhstik|Mirai-Var|Torii', case=False, na=False))
+        is_test_benign
+        & (~test_df['scenario_tag'].astype(str).str.contains('Hakai|Muhstik|Mirai-Var|Torii|Capture-8-1|Capture-3-1|Capture-34-1|Capture-20-1|Capture-21-1', case=False, na=False))
+        & (~okiru_mask_te)
     ]
     fixed_benign_pool = non_target_benign.sample(n=min(50000, len(non_target_benign)), random_state=42).copy()
-    print(f"[+] Đã khóa Fixed Benign Hold-out Pool: {len(fixed_benign_pool):,} dòng rút 100% từ test_set.csv (loại 4 họ LOSO, 0% giao cắt tập Train).")
+    print(f"[+] Đã khóa Fixed Benign Hold-out Pool: {len(fixed_benign_pool):,} dòng rút 100% từ tập Test (0% giao cắt tập Train).")
 
     # Nạp kịch bản Torii Capture 20-1 & 21-1 gốc (.labeled) để test đầy đủ 30 mẫu Torii & 6.465 Benign gốc
     df_torii_20 = load_zeek_labeled(TORII_20_PATH)
@@ -122,11 +125,13 @@ def run_ood_evaluation():
     y_torii_raw = binary_label(df_torii_raw['label']).values
 
     loso_targets = [
-        ("Hakai", "Hakai"),
-        ("Muhstik", "Muhstik"),
-        ("Mirai-Var", "Mirai-Var"),
-        ("Torii", "Torii")
+        ("Hakai", "Hakai|Capture-8-1"),
+        ("Muhstik", "Muhstik|Capture-3-1"),
+        ("Mirai-Var", "Mirai-Var|Capture-34-1"),
+        ("Torii", "Torii|Capture-20-1|Capture-21-1"),
     ]
+    if 'detailed-label' in train_df.columns and train_df['detailed-label'].astype(str).str.contains('Okiru', case=False, na=False).any():
+        loso_targets.append(("Okiru", "OKIRU_DETAIL"))
 
     loso_results = []
     strict_torii_model = None
@@ -138,14 +143,18 @@ def run_ood_evaluation():
     print("-" * 112)
 
     for target_name, match_pattern in loso_targets:
-        # Fold train = CHỈ train_set.csv trừ held-out family
-        train_held_out_mask = train_df['scenario_tag'].astype(str).str.contains(match_pattern, case=False, na=False)
+        if match_pattern == "OKIRU_DETAIL":
+            train_held_out_mask = train_df['detailed-label'].astype(str).str.contains('Okiru', case=False, na=False)
+        else:
+            train_held_out_mask = train_df['scenario_tag'].astype(str).str.contains(match_pattern, case=False, na=False)
         fold_train_df = train_df[~train_held_out_mask]
 
         if target_name == "Torii":
-            # Trên test_set.csv chỉ có 2 mẫu Torii; dùng đủ 30 mẫu Torii malicious từ raw Torii captures (0% overlap với fold_train_df)
             torii_mal_mask = binary_label(df_torii_raw['label']).astype(bool)
             fold_test_mal = df_torii_raw[torii_mal_mask][ALL_FEATURES + ['label']].copy()
+        elif match_pattern == "OKIRU_DETAIL":
+            test_mal_mask = test_df['detailed-label'].astype(str).str.contains('Okiru', case=False, na=False) & (~is_test_benign)
+            fold_test_mal = test_df[test_mal_mask].copy()
         else:
             test_mal_mask = (
                 test_df['scenario_tag'].astype(str).str.contains(match_pattern, case=False, na=False)
@@ -167,8 +176,8 @@ def run_ood_evaluation():
         X_te = extract_features(fold_test_df, fold_oe)
 
         clf_fold = lgb.LGBMClassifier(
-            n_estimators=100, max_depth=6, learning_rate=0.1,
-            random_state=42, n_jobs=-1, verbose=-1
+            n_estimators=250, max_depth=7, num_leaves=31, learning_rate=0.08,
+            colsample_bytree=0.7, reg_lambda=5.0, random_state=42, n_jobs=-1, verbose=-1
         )
         clf_fold.fit(X_tr, y_tr)
 
@@ -202,8 +211,8 @@ def run_ood_evaluation():
     dep_prob = deployed_model.predict_proba(X_torii_dep)[:, 1]
     row_dep = compute_metrics_row(
         "Deployed_Bundle_on_Torii_Raw",
-        "Deployed Bundle on Torii Raw (OOD Overlap Limitation: 28/30 Torii in train_set)",
-        4557036, int(np.sum(y_torii_raw == 1)), int(np.sum(y_torii_raw == 0)),
+        "Deployed Bundle on Torii Raw (OOD Overlap Limitation: 24/30 Torii in train_23s)",
+        len(train_df), int(np.sum(y_torii_raw == 1)), int(np.sum(y_torii_raw == 0)),
         y_torii_raw, dep_pred, dep_prob
     )
     loso_results.append(row_dep)
@@ -245,7 +254,8 @@ def run_ood_evaluation():
     ]).set_index("Scenario")
 
     sns.heatmap(plot_matrix_df, annot=True, fmt=".4f", cmap="YlGnBu", cbar=True, ax=ax, linewidths=0.5, vmin=0.0, vmax=1.0)
-    ax.set_title("MA TRẬN 4-SCENARIO LOSO (CLEAN HOLD-OUT BENIGN POOL FROM TEST_SET)\n(Báo cáo trung thực cả F1@0.5 và PR-AUC; chỉ ra độ trôi phân phối khi gặp Zero-Day)", fontsize=10.5, fontweight='bold', pad=12)
+    n_loso = len(loso_targets)
+    ax.set_title(f"MA TRẬN {n_loso}-SCENARIO LOSO (CLEAN HOLD-OUT BENIGN POOL FROM TEST SET)\n(Báo cáo trung thực cả F1@0.5 và PR-AUC; chỉ ra độ trôi phân phối khi gặp Zero-Day)", fontsize=10.5, fontweight='bold', pad=12)
     plt.tight_layout()
     os.makedirs(ASSETS_DIR, exist_ok=True)
     plt.savefig(OUTPUT_LOSO_FIG, dpi=300, facecolor='white', bbox_inches='tight')

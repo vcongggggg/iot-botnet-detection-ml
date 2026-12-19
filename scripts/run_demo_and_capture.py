@@ -36,7 +36,7 @@ os.makedirs(SLIDE_FIG_DIR, exist_ok=True)
 os.makedirs(LOGS_DIR, exist_ok=True)
 
 GUARDIAN_SCRIPT = os.path.join(BASE_DIR, "live_demo", "ai_nids_guardian_server.py")
-VICTIM_SCRIPT = os.path.join(BASE_DIR, "live_demo", "victim_iot_server.py")
+VICTIM_SCRIPT = os.path.join(BASE_DIR, "blue_team", "iot_network_sensor.py")
 ATTACKER_SCRIPT = os.path.join(BASE_DIR, "live_demo", "attacker_botnet_console.py")
 
 DASHBOARD_URL = "http://127.0.0.1:5000"
@@ -46,11 +46,13 @@ GUARDIAN_BASE = "http://127.0.0.1:5000"
 SOC_TOKEN = os.environ.get("SOC_ADMIN_TOKEN", "").strip()
 
 
-def start_server(script_path, port, log_name, extra_args=None, extra_env=None):
+def start_server(script_path, port, log_name, extra_args=None, extra_env=None, port_flag="--port"):
     """Khởi động tiến trình máy chủ và ghi toàn bộ stdout/stderr vào file log."""
     log_file = os.path.join(LOGS_DIR, f"{log_name}.log")
     f_log = open(log_file, "w", encoding="utf-8")
-    cmd = [sys.executable, script_path, "--port", str(port)]
+    cmd = [sys.executable, script_path]
+    if port is not None and port_flag:
+        cmd.extend([port_flag, str(port)])
     if extra_args:
         cmd.extend(extra_args)
     env = os.environ.copy()
@@ -201,9 +203,11 @@ def run_mode_suite(mode_name: str, l2_enabled: bool, n_runs: int = 3):
     for run_idx in range(1, n_runs + 1):
         # Reset HOÀN TOÀN logs và blocked_ips trước mỗi run để không lây nhiễm Blacklist!
         reset_guardian_state(clear_blacklist=True)
+        auto_env = dict(os.environ)
+        auto_env["VICTIM_TELNET_PORT"] = "59999"
         res = subprocess.run(
             [sys.executable, ATTACKER_SCRIPT, "--auto-demo", "--guardian-url", GUARDIAN_BASE],
-            capture_output=True, text=True, cwd=BASE_DIR
+            capture_output=True, text=True, cwd=BASE_DIR, env=auto_env
         )
         assert res.returncode == 0, f"Attacker auto-demo failed: {res.stderr}"
         sc_stats = parse_scenario_results_from_output(res.stdout)
@@ -296,8 +300,8 @@ def run_demo_and_capture():
     print("=" * 84)
 
     guardian_proc, f_g = start_server(GUARDIAN_SCRIPT, 5000, "guardian_server", extra_env={"SOC_ADMIN_TOKEN": SOC_TOKEN})
-    victim_proc, f_v = start_server(VICTIM_SCRIPT, 8088, "victim_server")
-    attacker_proc, f_a = start_server(ATTACKER_SCRIPT, 9090, "attacker_server")
+    victim_proc, f_v = start_server(VICTIM_SCRIPT, 8088, "victim_server", extra_args=["--telnet-port", "2323", "--guardian-url", GUARDIAN_BASE], port_flag="--http-port")
+    attacker_proc, f_a = start_server(ATTACKER_SCRIPT, 9090, "attacker_server", extra_env={"VICTIM_TELNET_PORT": "59999"})
 
     try:
         ready = False

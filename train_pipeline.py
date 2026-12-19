@@ -21,13 +21,17 @@ Design Principles:
 import os
 import sys
 import time
+import argparse
 import subprocess
 from datetime import datetime
 import joblib
 import numpy as np
 import pandas as pd
 from sklearn.preprocessing import OrdinalEncoder, StandardScaler, LabelEncoder
-from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score, f1_score,
+    roc_auc_score, average_precision_score, confusion_matrix,
+)
 import lightgbm as lgb
 from nids_encoders import (
     SingleColOrdinalWrapper, NUMERIC_FEATURES, CATEGORICAL_FEATURES, ALL_FEATURES,
@@ -35,24 +39,29 @@ from nids_encoders import (
     extract_features, get_binary_model_specs,
 )
 
-MULTICLASS_LABELS = ['Benign', 'PortScan', 'DDoS', 'C&C (Generic)', 'Attack/BruteForce', 'Torii (C&C)']
+MULTICLASS_LABELS = ['Benign', 'PortScan', 'DDoS', 'Okiru', 'C&C (Generic)', 'Attack/BruteForce', 'Torii (C&C)']
 
 
 def vectorize_attack_classes(df: pd.DataFrame, default: str = 'Other_Malicious', log_counts: bool = False) -> pd.Series:
-    """Gán 6 lớp hành vi mạng chuẩn xác từ label, detailed-label và scenario_tag."""
+    """Gán 7 lớp hành vi mạng chuẩn xác từ label, detailed-label và scenario_tag."""
     lbl = df['label'].fillna('').astype(str).str.lower()
     det = df['detailed-label'].fillna('').astype(str) if 'detailed-label' in df.columns else pd.Series('', index=df.index)
     tag = df['scenario_tag'].fillna('').astype(str) if 'scenario_tag' in df.columns else pd.Series('', index=df.index)
 
     is_benign = (~lbl.str.contains('malicious', regex=False)) & (lbl.str.contains('benign', regex=False) | (det == '-'))
-    is_torii = (~is_benign) & (tag.str.contains('Torii', case=False) | det.str.contains('Torii', case=False))
-    is_cnc = (~is_benign) & (~is_torii) & (det.str.contains('C&C', case=False) | tag.str.contains('C&C', case=False))
-    is_ddos = (~is_benign) & (~is_torii) & (~is_cnc) & det.str.contains('DDoS', case=False)
-    is_portscan = (~is_benign) & (~is_torii) & (~is_cnc) & (~is_ddos) & det.str.contains('PortScan', case=False)
-    is_attack = (~is_benign) & (~is_torii) & (~is_cnc) & (~is_ddos) & (~is_portscan) & det.str.contains('Attack', case=False)
+    is_torii = (~is_benign) & (tag.str.contains('Torii|Capture-20-1|Capture-21-1', case=False) | det.str.contains('Torii', case=False))
+    is_okiru = (~is_benign) & (~is_torii) & det.str.contains('Okiru', case=False)
+    is_cnc = (~is_benign) & (~is_torii) & (~is_okiru) & (
+        det.str.contains('C&C', case=False)
+        | det.str.contains('FileDownload', case=False)
+        | tag.str.contains('C&C|Capture-42-1|Capture-44-1', case=False)
+    )
+    is_ddos = (~is_benign) & (~is_torii) & (~is_okiru) & (~is_cnc) & det.str.contains('DDoS', case=False)
+    is_portscan = (~is_benign) & (~is_torii) & (~is_okiru) & (~is_cnc) & (~is_ddos) & det.str.contains('PortScan', case=False)
+    is_attack = (~is_benign) & (~is_torii) & (~is_okiru) & (~is_cnc) & (~is_ddos) & (~is_portscan) & det.str.contains('Attack', case=False)
 
-    conditions = [is_benign, is_torii, is_cnc, is_ddos, is_portscan, is_attack]
-    choices = ['Benign', 'Torii (C&C)', 'C&C (Generic)', 'DDoS', 'PortScan', 'Attack/BruteForce']
+    conditions = [is_benign, is_torii, is_okiru, is_cnc, is_ddos, is_portscan, is_attack]
+    choices = ['Benign', 'Torii (C&C)', 'Okiru', 'C&C (Generic)', 'DDoS', 'PortScan', 'Attack/BruteForce']
     mapped = pd.Series(np.select(conditions, choices, default=default), index=df.index)
     if log_counts:
         counts = mapped.value_counts(dropna=False).to_dict()
@@ -75,7 +84,12 @@ def load_dataset(file_path: str, max_rows: int = None) -> pd.DataFrame:
         raise FileNotFoundError(f"Không tìm thấy file: {file_path}")
     print(f"[*] Đang nạp dữ liệu từ: {file_path}...")
     t0 = time.time()
-    df = pd.read_csv(file_path, nrows=max_rows, low_memory=False)
+    if file_path.lower().endswith(".parquet"):
+        df = pd.read_parquet(file_path)
+        if max_rows is not None:
+            df = df.iloc[:max_rows].copy()
+    else:
+        df = pd.read_csv(file_path, nrows=max_rows, low_memory=False)
     print(f"[+] Đã nạp {len(df):,} dòng trong {time.time() - t0:.2f}s.")
     return df
 
@@ -160,12 +174,17 @@ def train_binary_benchmark(X_tr_tree, X_te_tree, X_tr_scl, X_te_scl, y_train, y_
 
         t1 = time.time()
         y_pred = clf.predict(X_te)
+        y_prob = clf.predict_proba(X_te)[:, 1]
         infer_time = time.time() - t1
 
         acc = accuracy_score(y_test, y_pred)
         prec = precision_score(y_test, y_pred, average='binary', zero_division=0)
         rec = recall_score(y_test, y_pred, average='binary', zero_division=0)
         f1 = f1_score(y_test, y_pred, average='binary', zero_division=0)
+        roc_auc = roc_auc_score(y_test, y_prob)
+        pr_auc = average_precision_score(y_test, y_prob)
+        tn, fp, fn, tp = confusion_matrix(y_test, y_pred, labels=[0, 1]).ravel()
+        fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
 
         results.append({
             "Model": name,
@@ -173,6 +192,13 @@ def train_binary_benchmark(X_tr_tree, X_te_tree, X_tr_scl, X_te_scl, y_train, y_
             "Precision": prec,
             "Recall": rec,
             "F1-Score": f1,
+            "ROC_AUC": roc_auc,
+            "PR_AUC": pr_auc,
+            "FPR": fpr,
+            "TN": int(tn),
+            "FP": int(fp),
+            "FN": int(fn),
+            "TP": int(tp),
             "Train_Time_s": train_time,
             "Inference_Time_s": infer_time
         })
@@ -185,9 +211,10 @@ def train_binary_benchmark(X_tr_tree, X_te_tree, X_tr_scl, X_te_scl, y_train, y_
 
 
 def train_multiclass_model(X_tr_tree, X_te_tree, train_df, test_df):
-    """Huấn luyện mô hình Multiclass LightGBM 6 lớp với trọng số mẫu cân bằng."""
+    """Huấn luyện mô hình Multiclass LightGBM với trọng số mẫu cân bằng."""
+    n_classes = len(MULTICLASS_LABELS)
     print("\n" + "=" * 84)
-    print(" HUẤN LUYỆN MÔ HÌNH MULTICLASS LIGHTGBM (6 LỚP HÀNH VI)")
+    print(f" HUẤN LUYỆN MÔ HÌNH MULTICLASS LIGHTGBM ({n_classes} LỚP HÀNH VI)")
     print("=" * 84)
 
     train_classes = vectorize_attack_classes(train_df, default='Other_Malicious', log_counts=True)
@@ -212,7 +239,7 @@ def train_multiclass_model(X_tr_tree, X_te_tree, train_df, test_df):
     class_weights = {cls: total_samples / (n_classes * count) for cls, count in class_counts.items()}
     sample_weight = np.array([class_weights[y] for y in y_train_m], dtype=np.float32)
 
-    print("[*] Phân bố nhãn huấn luyện 6 lớp:")
+    print(f"[*] Phân bố nhãn huấn luyện {n_classes} lớp:")
     for cls_name in MULTICLASS_LABELS:
         idx = target_encoder.transform([cls_name])[0]
         cnt = class_counts.get(idx, 0)
@@ -233,18 +260,26 @@ def train_multiclass_model(X_tr_tree, X_te_tree, train_df, test_df):
     y_pred_m = clf_multi.predict(X_te_tree)
     macro_f1 = f1_score(y_test_m, y_pred_m, average='macro', zero_division=0)
     acc = accuracy_score(y_test_m, y_pred_m)
-    print(f"[+] Đánh giá Multiclass trên Test Set (1.14M): Accuracy={acc*100:.2f}%, Macro F1={macro_f1*100:.2f}%")
+    print(f"[+] Đánh giá Multiclass trên Test Set ({len(y_test_m):,}): Accuracy={acc*100:.2f}%, Macro F1={macro_f1*100:.2f}%")
 
     return clf_multi, target_encoder, acc, macro_f1
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Canonical ML Training Pipeline for IoT Botnet NIDS")
+    parser.add_argument("--dataset-mode", choices=["23s", "11s"], default="23s", help="23s (Parquet 23 scenarios) hoac 11s (CSV 11 scenarios)")
+    args = parser.parse_args()
+
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    train_path = os.path.join(base_dir, "train_set.csv")
-    test_path = os.path.join(base_dir, "test_set.csv")
+    if args.dataset_mode == "23s":
+        train_path = os.path.join(base_dir, "data_23s", "train_23s.parquet")
+        test_path = os.path.join(base_dir, "data_23s", "test_23s.parquet")
+    else:
+        train_path = os.path.join(base_dir, "train_set.csv")
+        test_path = os.path.join(base_dir, "test_set.csv")
 
     print("=" * 80)
-    print(" CANONICAL RETRAINING PIPELINE - OPTION A (FULL 6 PHASES)")
+    print(f" CANONICAL RETRAINING PIPELINE - MODE={args.dataset_mode.upper()}")
     print("=" * 80)
 
     train_df = load_dataset(train_path)
@@ -269,10 +304,14 @@ def main():
         X_tr_tree, X_te_tree, X_tr_scl, X_te_scl, y_train_bin, y_test_bin
     )
 
-    # Lưu kết quả benchmark chuẩn mới
+    # Lưu kết quả benchmark & roc_auc chuẩn mới
     bench_path = os.path.join(base_dir, "benchmark_results.csv")
     results_df.to_csv(bench_path, index=False)
     print(f"\n[+] Đã lưu benchmark_results.csv mới vào: {bench_path}")
+
+    roc_path = os.path.join(base_dir, "roc_auc_results.csv")
+    results_df[["Model", "ROC_AUC", "PR_AUC"]].to_csv(roc_path, index=False)
+    print(f"[+] Đã lưu roc_auc_results.csv mới vào: {roc_path}")
 
     # Huấn luyện Multiclass Model
     clf_multi, target_encoder, multi_acc, multi_f1 = train_multiclass_model(
@@ -280,12 +319,22 @@ def main():
     )
 
     # Chuẩn bị Provenance Metadata
+    lgb_row = results_df[results_df["Model"] == "LightGBM"].iloc[0]
+    n_scens = int(train_df["scenario_tag"].nunique()) if "scenario_tag" in train_df.columns else (23 if args.dataset_mode == "23s" else 11)
     git_head = get_git_head(base_dir)
     provenance = {
-        "option": "A",
-        "pipeline_version": "V2.1-Canonical",
+        "option": "B-23s-Hygiene" if args.dataset_mode == "23s" else "A",
+        "dataset_mode": args.dataset_mode,
+        "num_scenarios": n_scens,
+        "pipeline_version": "V2.2-23Scenarios" if args.dataset_mode == "23s" else "V2.1-Canonical",
         "train_rows": len(train_df),
         "test_rows": len(test_df),
+        "binary_accuracy": float(lgb_row["Accuracy"]),
+        "binary_f1": float(lgb_row["F1-Score"]),
+        "binary_fpr": float(lgb_row["FPR"]),
+        "multiclass_accuracy": float(multi_acc),
+        "multiclass_macro_f1": float(multi_f1),
+        "hygiene_rule": "Drop (Capture-35-1 & Capture-43-1 TCP Port 23 S0 Benign); keep Capture-33-1" if args.dataset_mode == "23s" else "None",
         "encoder_type": 'OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)',
         "scaler_shape": list(scaler.mean_.shape),
         "git_head": git_head,

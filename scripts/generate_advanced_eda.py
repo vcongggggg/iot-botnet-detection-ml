@@ -27,7 +27,7 @@ from sklearn.model_selection import train_test_split
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import binary_label, extract_features
+from nids_encoders import binary_label, extract_features, load_active_split
 from train_pipeline import vectorize_attack_classes
 TRAIN_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
@@ -113,12 +113,16 @@ def generate_fig18(test_df: pd.DataFrame):
     ct = pd.crosstab(sub_df['id.resp_p'], sub_df['conn_state'], values=sub_df['is_malicious'], aggfunc='mean') * 100.0
     ct = ct.reindex(index=top_ports, columns=top_states).fillna(0)
 
-    fig, ax = plt.subplots(figsize=(11, 6.5), dpi=300)
-    im = ax.imshow(ct.values, cmap='YlOrRd', vmin=0, vmax=100)
+    fig, ax = plt.subplots(figsize=(11.8, 6.8), dpi=300)
+    im = ax.imshow(ct.values, cmap='YlOrRd', vmin=0, vmax=100, aspect='auto')
     ax.set_xticks(range(len(top_states)))
     ax.set_yticks(range(len(top_ports)))
     ax.set_xticklabels(top_states, fontsize=10, fontweight='bold')
     ax.set_yticklabels([f"Port {p}" for p in top_ports], fontsize=10, fontweight='bold')
+    ax.set_xticks(np.arange(-0.5, len(top_states), 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(top_ports), 1), minor=True)
+    ax.grid(which='minor', color='white', linestyle='-', linewidth=1.2)
+    ax.tick_params(which='minor', bottom=False, left=False)
     ax.set_xlabel('Trạng thái kết nối Zeek (conn_state)', fontsize=11, fontweight='bold', labelpad=8)
     ax.set_ylabel('Cổng đích dịch vụ (id.resp_p)', fontsize=11, fontweight='bold', labelpad=8)
 
@@ -132,7 +136,7 @@ def generate_fig18(test_df: pd.DataFrame):
         for j in range(len(top_states)):
             val = ct.iloc[i, j]
             color = "white" if val > 60 else "black"
-            ax.text(j, i, f"{val:.1f}%", ha='center', va='center', color=color, fontsize=9, fontweight='bold')
+            ax.text(j, i, f"{val:.1f}%", ha='center', va='center', color=color, fontsize=8.4, fontweight='bold')
 
     cbar = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.04)
     cbar.set_label('Tỷ lệ Malicious (%)', fontsize=10, fontweight='bold')
@@ -157,11 +161,13 @@ def generate_fig19(train_df: pd.DataFrame):
         'Benign': 'Benign (Sạch)',
         'PortScan': 'PortScan (Mirai/Hajime)',
         'DDoS': 'Hajime/Mirai (DDoS)',
+        'Okiru': 'Okiru (Botnet)',
         'Attack/BruteForce': 'Attack/BruteForce',
         'C&C (Generic)': 'C&C (Generic)',
         'Torii (C&C)': 'Torii (C&C)',
     }
-    classes = ['Benign (Sạch)', 'PortScan (Mirai/Hajime)', 'Hajime/Mirai (DDoS)', 'Attack/BruteForce', 'C&C (Generic)', 'Torii (C&C)']
+    classes = ['Benign (Sạch)', 'PortScan (Mirai/Hajime)', 'Okiru (Botnet)', 'Hajime/Mirai (DDoS)', 'Attack/BruteForce', 'C&C (Generic)', 'Torii (C&C)']
+    classes = [c for c in classes if c in set(canonical_classes[canonical_classes != 'Other_Malicious'].map(label_map).dropna())]
     df['behavior_class'] = canonical_classes[canonical_classes != 'Other_Malicious'].map(label_map)
 
     metrics = ['duration', 'orig_pkts', 'orig_ip_bytes', 'resp_bytes']
@@ -193,7 +199,7 @@ def generate_fig19(train_df: pd.DataFrame):
             ax.text(x_pos, bar.get_y() + bar.get_height() / 2, f"{val:.2f}", va='center', ha='left', fontsize=8.5, fontweight='bold', color='#0f172a')
 
     plt.suptitle(
-        "HỒ SƠ ĐẶC TRƯNG LƯU LƯỢNG 6 LỚP HÀNH VI TRÊN TOÀN BỘ 4.55M LUỒNG TRAIN (IoT-23)\n"
+        f"HỒ SƠ ĐẶC TRƯNG LƯU LƯỢNG {len(classes)} LỚP HÀNH VI TRÊN TOÀN BỘ {len(train_df):,} LUỒNG TRAIN (IoT-23)\n"
         "(Torii C&C có đặc trưng phiên tương tác kéo dài/beaconing, khác biệt rõ với bão quét cổng duration=0 của PortScan)",
         fontsize=12, fontweight='bold', y=1.01
     )
@@ -227,7 +233,7 @@ def generate_fig20(train_df: pd.DataFrame):
     rects2 = ax.bar(x + width / 2, m_miss, width, label='Malicious (Độc hại)', color='#ef4444', edgecolor='#b91c1c')
 
     ax.set_ylabel('Tỷ lệ giá trị khuyết / gạch ngang "-" (%)', fontsize=10, fontweight='bold')
-    ax.set_title('TỶ LỆ KHUYẾT THIẾU DỮ LIỆU TRÊN TOÀN BỘ 4.55M LUỒNG TRAIN (ZEEK CONN-LOG)\n(service, local_orig, local_resp khuyết >99% nên bị loại khỏi 12 đặc trưng chuẩn)', fontsize=11, fontweight='bold', pad=12)
+    ax.set_title(f'TỶ LỆ KHUYẾT THIẾU DỮ LIỆU TRÊN TOÀN BỘ {len(train_df):,} LUỒNG TRAIN (ZEEK CONN-LOG)\n(service, local_orig, local_resp khuyết >99% nên bị loại khỏi 12 đặc trưng chuẩn)', fontsize=11, fontweight='bold', pad=12)
     ax.set_xticks(x)
     ax.set_xticklabels(cols_exist, fontsize=10, fontweight='bold')
     ax.set_ylim(0, 118)
@@ -246,20 +252,89 @@ def generate_fig20(train_df: pd.DataFrame):
 
 
 def generate_fig21(train_df: pd.DataFrame, test_df: pd.DataFrame):
-    print("[5/6] Đang tạo fig21_scenario_sublabel_matrix.png (Full 5,696,295 flows)...")
+    print("[5/6] Đang tạo fig21_scenario_sublabel_matrix.png...")
+    import re
+
     full_meta = pd.concat([train_df[['scenario_tag', 'detailed-label']], test_df[['scenario_tag', 'detailed-label']]], ignore_index=True)
     ct = pd.crosstab(full_meta['scenario_tag'], full_meta['detailed-label'])
 
-    fig, ax = plt.subplots(figsize=(13, 6.8), dpi=300)
-    im = ax.imshow(np.log1p(ct.values), cmap='PuBu', aspect='auto')
+    def _row_sort_key(tag: str):
+        is_mal = 1 if 'Malware' in tag else 0
+        m = re.search(r'Capture-(\d+)-(\d+)', str(tag))
+        return (is_mal, int(m.group(1)) if m else 999, int(m.group(2)) if m else 999, str(tag))
+
+    ordered_rows = sorted(ct.index, key=_row_sort_key)
+    ordered_cols = ['-'] + sorted([c for c in ct.columns if c != '-'])
+    ct = ct.reindex(index=ordered_rows, columns=ordered_cols, fill_value=0)
+
+    def _fmt_count(val: int) -> str:
+        if val <= 0:
+            return ""
+        if val < 1000:
+            return str(val)
+        if val < 10000:
+            return f"{val / 1000:.1f}k"
+        return f"{round(val / 1000):.0f}k"
+
+    def _short_row(tag: str) -> str:
+        s = str(tag)
+        m = re.search(r'Capture-(\d+-\d+)', s)
+        cap_id = m.group(1) if m else s
+        return f"Honeypot {cap_id}" if 'Honeypot' in s else f"Malware {cap_id}"
+
+    def _short_col(col: str) -> str:
+        mapping = {
+            '-': 'Benign (-)',
+            'C&C-FileDownload': 'C&C-FileDL',
+            'C&C-HeartBeat': 'C&C-HB',
+            'C&C-HeartBeat-Attack': 'C&C-HB-Attack',
+            'C&C-HeartBeat-FileDownload': 'C&C-HB-FileDL',
+            'C&C-PartOfAHorizontalPortScan': 'C&C-PortScan',
+            'FileDownload': 'FileDL',
+            'PartOfAHorizontalPortScan': 'PortScan',
+        }
+        return mapping.get(str(col), str(col))
+
+    vals = ct.values
+    log_vals = np.log1p(vals)
+
+    fig, ax = plt.subplots(figsize=(10.6, 7.2), dpi=300)
+    im = ax.imshow(log_vals, cmap='PuBu', aspect='auto', vmin=0, vmax=float(log_vals.max()) * 1.02)
+
+    # Hiển thị số lượng thực tế trong từng ô > 0 để đọc trực tiếp mà không phải tự nhẩm thang Log
+    vmax = float(log_vals.max())
+    for i in range(vals.shape[0]):
+        for j in range(vals.shape[1]):
+            v = int(vals[i, j])
+            if v > 0:
+                txt_color = 'white' if log_vals[i, j] >= vmax * 0.54 else '#0F172A'
+                ax.text(j, i, _fmt_count(v), ha='center', va='center', color=txt_color, fontsize=8.4, fontweight='bold')
+
     ax.set_xticks(range(len(ct.columns)))
     ax.set_yticks(range(len(ct.index)))
-    ax.set_xticklabels([str(c)[:22] for c in ct.columns], rotation=38, ha='right', fontsize=8.8, fontweight='bold')
-    ax.set_yticklabels([str(r)[:22] for r in ct.index], fontsize=9.2, fontweight='bold')
-    ax.set_title("MA TRẬN 11 SCENARIO_TAG x 11 DETAILED-LABEL TRÊN TOÀN BỘ 5.696.295 BẢN GHI IoT-23\n(Minh họa mất cân bằng dữ liệu kép: >90% luồng độc hại thuộc PortScan; Torii chỉ có 30 luồng)", fontsize=11, fontweight='bold', pad=12)
+    ax.set_xticklabels([_short_col(c) for c in ct.columns], rotation=28, ha='right', fontsize=9.2, fontweight='bold', color='#0F172A')
+    ax.set_yticklabels([_short_row(r) for r in ct.index], fontsize=9.2, fontweight='bold', color='#0F172A')
 
-    cbar = fig.colorbar(im, ax=ax, fraction=0.03, pad=0.04)
-    cbar.set_label('Log(1 + Số lượng bản ghi)', fontsize=9, fontweight='bold')
+    # Đường phân tách từng ô và vạch phân cách Honeypot (sạch) vs Malware
+    ax.set_xticks(np.arange(-0.5, len(ct.columns), 1), minor=True)
+    ax.set_yticks(np.arange(-0.5, len(ct.index), 1), minor=True)
+    ax.grid(which='minor', color='white', linestyle='-', linewidth=1.2)
+    ax.tick_params(which='minor', bottom=False, left=False)
+
+    honeypot_cnt = sum(1 for r in ct.index if 'Honeypot' in str(r))
+    if 0 < honeypot_cnt < len(ct.index):
+        ax.axhline(honeypot_cnt - 0.5, color='#DC2626', linestyle='--', linewidth=1.5)
+
+    n_scen = full_meta['scenario_tag'].nunique()
+    n_det = full_meta['detailed-label'].nunique()
+    ax.set_title(
+        f"MA TRẬN {n_scen} KỊCH BẢN x {n_det} NHÃN CHI TIẾT ({len(full_meta):,} BẢN GHI IoT-23)\n"
+        "(Số trong ô: số luồng thực tế | Vạch đỏ: tách 3 Honeypot sạch & 20 Malware | HB=HeartBeat, DL=FileDownload)",
+        fontsize=10.5, fontweight='bold', pad=10, color='#0F172A'
+    )
+
+    cbar = fig.colorbar(im, ax=ax, fraction=0.026, pad=0.02)
+    cbar.set_label('Log(1 + Số luồng)', fontsize=9.0, fontweight='bold')
 
     plt.tight_layout()
     out_path = os.path.join(ASSETS_DIR, "fig21_scenario_sublabel_matrix.png")
@@ -343,17 +418,25 @@ def generate_fig22(train_df: pd.DataFrame):
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="Generate advanced EDA figures fig17..fig22")
+    parser.add_argument("--only-fig18", action="store_true", help="Only regenerate fig18_port_connstate_heatmap.png")
+    parser.add_argument("--only-fig21", action="store_true", help="Only regenerate fig21_scenario_sublabel_matrix.png")
     parser.add_argument("--only-fig22", action="store_true", help="Only regenerate fig22_threshold_tuning_pr.png")
     args = parser.parse_args()
 
     print("=" * 84)
     print(" BẮT ĐẦU TÁI SINH BIỂU ĐỒ EDA CHUYÊN SÂU (fig17..fig22) CHUẨN PHÂN TẦNG / TOÀN TẬP")
     print("=" * 84)
-    train_df_full = pd.read_csv(TRAIN_CSV, low_memory=False)
-    if args.only_fig22:
+    train_df_full = load_active_split("train", base_dir=BASE_DIR)
+    if args.only_fig18:
+        test_df_full = load_active_split("test", base_dir=BASE_DIR)
+        generate_fig18(test_df_full)
+    elif args.only_fig21:
+        test_df_full = load_active_split("test", base_dir=BASE_DIR)
+        generate_fig21(train_df_full, test_df_full)
+    elif args.only_fig22:
         generate_fig22(train_df_full)
     else:
-        test_df_full = pd.read_csv(TEST_CSV, low_memory=False)
+        test_df_full = load_active_split("test", base_dir=BASE_DIR)
         generate_fig17(train_df_full)
         generate_fig18(test_df_full)
         generate_fig19(train_df_full)

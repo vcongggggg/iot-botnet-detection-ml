@@ -18,7 +18,7 @@ from sklearn.model_selection import train_test_split
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
-from nids_encoders import binary_label
+from nids_encoders import binary_label, load_active_split
 TRAIN_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
 ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
@@ -32,14 +32,12 @@ plt.rcParams['axes.linewidth'] = 1.0
 
 
 def load_eda_sample(n_rows: int = 300000):
-    print(f"[*] Đang nạp tập train_set.csv để lấy mẫu phân tầng {n_rows:,} bản ghi EDA...")
+    print(f"[*] Đang nạp tập Train hiện hành để lấy mẫu phân tầng {n_rows:,} bản ghi EDA...")
     wanted = [
         'label', 'proto', 'id.resp_p', 'duration', 'orig_bytes',
         'resp_bytes', 'orig_pkts', 'resp_pkts', 'scenario_tag', 'detailed-label',
     ]
-    avail = set(pd.read_csv(TRAIN_CSV, nrows=0).columns)
-    usecols = [c for c in wanted if c in avail]
-    df_full = pd.read_csv(TRAIN_CSV, usecols=usecols, low_memory=False)
+    df_full = load_active_split("train", usecols=wanted, base_dir=BASE_DIR)
     y_all = binary_label(df_full['label']).values
     if len(df_full) > n_rows:
         _, df = train_test_split(df_full, test_size=n_rows, random_state=42, stratify=y_all)
@@ -178,11 +176,11 @@ def plot_fig12_bytes_distribution(df):
     ax2.legend()
 
     fig.suptitle('SO SÁNH TẢI TRỌNG TRUYỀN TẢI (BYTES) GIỮA LƯU LƯỢNG SẠCH VÀ MÃ ĐỘC BOTNET\n(Phần lớn luồng quét Botnet S0 có orig_bytes = 0 và resp_bytes = 0)',
-                 fontsize=13, fontweight='bold', color='#0F172A', y=1.03)
+                 fontsize=12.5, fontweight='bold', color='#0F172A', y=0.98)
 
-    plt.tight_layout()
+    plt.tight_layout(rect=[0, 0, 1, 0.88])
     out_path = os.path.join(ASSETS_DIR, "fig12_bytes_distribution.png")
-    plt.savefig(out_path, dpi=300)
+    plt.savefig(out_path, dpi=300, facecolor='white', bbox_inches='tight')
     plt.close()
     print(f"  [+] Đã lưu: {out_path}")
 
