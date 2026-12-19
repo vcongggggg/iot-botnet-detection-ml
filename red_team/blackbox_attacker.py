@@ -32,6 +32,9 @@ _history_lock = threading.Lock()
 _probe_history = []
 
 
+_RADMIN_VPN_NET = ipaddress.ip_network("26.0.0.0/8")
+
+
 def validate_target_ip(raw_ip: str) -> str:
     """Chỉ cho phép mục tiêu là localhost hoặc IP private/loopback hợp lệ trong phòng Lab."""
     text = (raw_ip or "").strip()
@@ -45,12 +48,14 @@ def validate_target_ip(raw_ip: str) -> str:
         raise ValueError(f"Only IP literals or 'localhost' are permitted (got {raw_ip!r})") from exc
 
     ip = getattr(ip_obj, "ipv4_mapped", None) or ip_obj
+    allow_radmin = os.environ.get("RED_ALLOW_RADMIN_VPN", "").strip().lower() in ("1", "true", "yes")
+    in_allowed_vpn = allow_radmin and isinstance(ip, ipaddress.IPv4Address) and ip in _RADMIN_VPN_NET
     if (
         ip.is_unspecified
         or ip.is_reserved
         or ip.is_multicast
         or ip.is_link_local
-        or not (ip.is_loopback or ip.is_private)
+        or not (ip.is_loopback or ip.is_private or in_allowed_vpn)
     ):
         raise ValueError(f"Disallowed target IP address outside private lab/loopback: {raw_ip}")
     return str(ip_obj)
