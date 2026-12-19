@@ -121,15 +121,21 @@ def test_red_team_strict_blackbox_static_isolation():
         assert tok not in src, f"Forbidden dynamic-import token in red_team: {tok}"
 
 
-def test_red_team_target_ip_guard():
+def test_red_team_target_ip_guard(monkeypatch):
+    monkeypatch.delenv("RED_ALLOW_RADMIN_VPN", raising=False)
     assert red_box.validate_target_ip("127.0.0.1") == "127.0.0.1"
     assert red_box.validate_target_ip("localhost") == "127.0.0.1"
     assert red_box.validate_target_ip("192.168.1.10") == "192.168.1.10"
     assert red_box.validate_target_ip("10.0.0.5") == "10.0.0.5"
 
-    for bad in ("8.8.8.8", "1.1.1.1", "0.0.0.0", "169.254.169.254", "evil.example.com", ""):
+    for bad in ("8.8.8.8", "1.1.1.1", "0.0.0.0", "169.254.169.254", "26.42.210.253", "evil.example.com", ""):
         with pytest.raises(ValueError):
             red_box.validate_target_ip(bad)
+
+    monkeypatch.setenv("RED_ALLOW_RADMIN_VPN", "1")
+    assert red_box.validate_target_ip("26.42.210.253") == "26.42.210.253"
+    with pytest.raises(ValueError):
+        red_box.validate_target_ip("8.8.8.8")
 
 
 def test_end_to_end_blackbox_attack_and_ips_enforcement(monkeypatch):

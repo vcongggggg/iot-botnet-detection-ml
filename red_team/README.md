@@ -17,6 +17,19 @@ Chạy toàn bộ chiến dịch tự động qua CLI:
 python red_team/blackbox_attacker.py --target-ip <IP_MAY_1> --auto-campaign
 ```
 
+## Chạy 2 máy khác mạng qua Radmin VPN (26.x.x.x)
+Mặc định `blackbox_attacker.py` chỉ cho phép loopback/IP private RFC1918. Để cho phép dải Radmin VPN `26.0.0.0/8` (opt-in, vẫn chặn Public IP), bật `RED_ALLOW_RADMIN_VPN=1` trên Máy 2 trước khi chạy:
+```powershell
+$env:RED_CONSOLE_TOKEN = "red-token-2026"
+$env:RED_ALLOW_RADMIN_VPN = "1"
+.\red_team\start_red_team.bat
+```
+Hoặc chạy CLI tự động qua Radmin VPN:
+```powershell
+$env:RED_ALLOW_RADMIN_VPN = "1"
+python red_team/blackbox_attacker.py --target-ip <IP_RADMIN_MAY_1> --auto-campaign
+```
+
 ## Lệnh Black-Box thô bằng công cụ ngoài (Kali Linux / Windows)
 Blue Team Sensor lắng nghe TCP/UDP thật nên cũng tương thích trực tiếp với các công cụ chuẩn:
 - Kiểm tra truy cập hợp lệ HTTP: `curl -i http://<IP_MAY_1>:8088/` (trả `200 OK`, sau khi bị IPS khóa trả `403 Forbidden`)
