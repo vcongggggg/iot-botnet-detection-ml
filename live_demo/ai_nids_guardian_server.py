@@ -499,123 +499,544 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>AI IoT-NIDS SOC Dashboard - Giao Diện Người Quản Trị (Admin)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI IoT-NIDS · SOC Console</title>
     <style>
+        :root {{
+            --bg: #0c0c0e;
+            --surface: #121215;
+            --surface-2: #18181c;
+            --border: #26262b;
+            --border-strong: #323239;
+            --text: #f4f4f5;
+            --text-muted: #9a9aa3;
+            --text-dim: #71717a;
+            --teal: #14b8a6;
+            --teal-soft: rgba(20, 184, 166, 0.12);
+            --crimson: #e11d48;
+            --crimson-soft: rgba(225, 29, 72, 0.12);
+            --amber: #f59e0b;
+            --amber-soft: rgba(245, 158, 11, 0.12);
+            --sans: 'Inter', 'SF Pro Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+        }}
         * {{ box-sizing: border-box; }}
-        body {{ font-family: 'Segoe UI', Tahoma, sans-serif; background: #090d16; color: #e2e8f0; margin: 0; padding: 20px; }}
-        .top-bar {{ background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }}
-        .title-box h1 {{ margin: 0; font-size: 22px; color: #38bdf8; display: flex; align-items: center; gap: 10px; }}
-        .title-box p {{ margin: 4px 0 0 0; font-size: 13px; color: #94a3b8; }}
-        .kpi-grid {{ display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 18px; }}
-        .kpi-card {{ background: #111827; border: 1px solid #1f2937; padding: 16px; border-radius: 10px; }}
-        .kpi-label {{ font-size: 12px; color: #94a3b8; text-transform: uppercase; font-weight: 600; }}
-        .kpi-val {{ font-size: 26px; font-weight: 800; margin-top: 6px; }}
-        .main-grid {{ display: grid; grid-template-columns: 2.3fr 1fr; gap: 18px; }}
-        .panel {{ background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 18px; }}
-        .panel-header {{ display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid #1f2937; padding-bottom: 10px; }}
-        .panel-header h2 {{ margin: 0; font-size: 16px; color: #f8fafc; }}
-        table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
-        th {{ text-align: left; padding: 10px 8px; background: #1e293b; color: #94a3b8; font-weight: 600; }}
-        td {{ padding: 9px 8px; border-bottom: 1px solid #1f2937; }}
-        .row-mal {{ background: rgba(239, 68, 68, 0.14); }}
-        .row-ben {{ background: rgba(16, 185, 129, 0.06); }}
-        .tag-mal {{ background: #ef4444; color: white; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }}
-        .tag-ben {{ background: #10b981; color: #052e16; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; }}
-        .tag-block {{ background: #dc2626; color: white; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11px; }}
-        .tag-allow {{ background: #0ea5e9; color: #082f49; padding: 3px 8px; border-radius: 4px; font-weight: 700; font-size: 11px; }}
-        .tag-l2 {{ background: #f59e0b; color: #000; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 10px; margin-left: 4px; }}
-        .btn {{ padding: 8px 14px; border-radius: 7px; border: none; font-weight: 600; cursor: pointer; font-size: 12px; transition: all 0.2s; }}
-        .btn-blue {{ background: #2563eb; color: white; }}
-        .btn-red {{ background: #dc2626; color: white; }}
-        .btn-green {{ background: #059669; color: white; }}
-        .btn-orange {{ background: #d97706; color: white; }}
-        .btn-gray {{ background: #374151; color: #e5e7eb; }}
-        .input-ip {{ background: #1f2937; border: 1px solid #374151; color: white; padding: 8px 10px; border-radius: 6px; width: 65%; }}
-        .blacklist-item {{ display: flex; justify-content: space-between; align-items: center; background: #1e293b; padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #ef4444; }}
+        html, body {{ margin: 0; padding: 0; }}
+        body {{
+            font-family: var(--sans);
+            background-color: var(--bg);
+            background-image: radial-gradient(#1f1f24 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: var(--text);
+            font-size: 13px;
+            line-height: 1.45;
+            -webkit-font-smoothing: antialiased;
+        }}
+        .shell {{
+            max-width: 1480px;
+            margin: 0 auto;
+            padding: 18px 22px 28px;
+        }}
+        .top-bar {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px 18px;
+            margin-bottom: 14px;
+        }}
+        .brand {{
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }}
+        .brand-mark {{
+            width: 34px;
+            height: 34px;
+            border-radius: 7px;
+            background: var(--surface-2);
+            border: 1px solid var(--border-strong);
+            display: grid;
+            place-items: center;
+            color: var(--teal);
+            flex-shrink: 0;
+        }}
+        .title-row {{
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }}
+        .title-box h1 {{
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            color: var(--text);
+        }}
+        .live-pill {{
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: var(--mono);
+            font-size: 10.5px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            color: var(--teal);
+            background: var(--teal-soft);
+            border: 1px solid rgba(20, 184, 166, 0.28);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }}
+        .live-dot {{
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--teal);
+            animation: pulse 2s ease-in-out infinite;
+        }}
+        @keyframes pulse {{
+            0%, 100% {{ opacity: 1; }}
+            50% {{ opacity: 0.35; }}
+        }}
+        .title-box p {{
+            margin: 3px 0 0 0;
+            font-size: 12px;
+            color: var(--text-muted);
+        }}
+        .title-box p b {{ color: #d4d4d8; font-weight: 500; }}
+        .controls {{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }}
+        .token-input {{
+            background: var(--bg);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            padding: 7px 10px;
+            border-radius: 6px;
+            width: 158px;
+            font-family: var(--mono);
+            font-size: 11.5px;
+            outline: none;
+            transition: border-color 0.15s;
+        }}
+        .token-input:focus, .input-ip:focus {{
+            border-color: var(--teal);
+        }}
+        .token-input::placeholder, .input-ip::placeholder {{ color: var(--text-dim); }}
+        .btn {{
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 32px;
+            padding: 0 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-strong);
+            background: var(--surface-2);
+            color: var(--text);
+            font-family: var(--sans);
+            font-weight: 500;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s, color 0.15s;
+            white-space: nowrap;
+        }}
+        .btn:hover {{ background: #222228; border-color: #3f3f46; }}
+        .btn:active {{ transform: translateY(1px); }}
+        .btn-on {{
+            background: var(--teal-soft);
+            border-color: rgba(20, 184, 166, 0.42);
+            color: #5eead4;
+        }}
+        .btn-on:hover {{ background: rgba(20, 184, 166, 0.2); border-color: var(--teal); }}
+        .btn-off {{
+            background: var(--crimson-soft);
+            border-color: rgba(225, 29, 72, 0.42);
+            color: #fda4af;
+        }}
+        .btn-off:hover {{ background: rgba(225, 29, 72, 0.2); border-color: var(--crimson); }}
+        .btn-amber {{
+            background: var(--amber-soft);
+            border-color: rgba(245, 158, 11, 0.42);
+            color: #fcd34d;
+        }}
+        .btn-amber:hover {{ background: rgba(245, 158, 11, 0.2); border-color: var(--amber); }}
+        .btn-danger {{
+            background: #be123c;
+            border-color: #e11d48;
+            color: #fff;
+            font-weight: 600;
+        }}
+        .btn-danger:hover {{ background: #e11d48; }}
+        .btn-sm {{ height: 26px; padding: 0 9px; font-size: 11px; }}
+
+        .toast {{
+            display: none;
+            margin-bottom: 12px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            border: 1px solid rgba(225, 29, 72, 0.4);
+            background: var(--crimson-soft);
+            color: #fda4af;
+        }}
+        .toast.ok {{
+            border-color: rgba(20, 184, 166, 0.4);
+            background: var(--teal-soft);
+            color: #5eead4;
+        }}
+
+        .kpi-strip {{
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 14px;
+        }}
+        .kpi-card {{
+            padding: 14px 16px;
+            border-right: 1px solid var(--border);
+            position: relative;
+        }}
+        .kpi-card:last-child {{ border-right: none; }}
+        .kpi-label {{
+            font-size: 10.5px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }}
+        .dot {{
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }}
+        .kpi-val {{
+            font-family: var(--mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 24px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            margin-top: 6px;
+            color: var(--text);
+        }}
+        .kpi-sub {{
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-top: 2px;
+        }}
+
+        .main-grid {{
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 340px;
+            gap: 14px;
+            align-items: start;
+        }}
+        .panel {{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }}
+        .panel-header {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface);
+        }}
+        .panel-header h2 {{
+            margin: 0;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }}
+        .mode-chip {{
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 500;
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid var(--border-strong);
+            background: var(--surface-2);
+            color: var(--teal);
+        }}
+        .mode-chip.hybrid {{
+            color: #fcd34d;
+            border-color: rgba(245, 158, 11, 0.35);
+            background: var(--amber-soft);
+        }}
+        .table-wrap {{
+            overflow-x: auto;
+            max-height: 620px;
+            overflow-y: auto;
+        }}
+        table {{
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }}
+        th {{
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            text-align: left;
+            padding: 9px 10px;
+            background: var(--surface-2);
+            color: var(--text-dim);
+            font-weight: 600;
+            font-size: 10.5px;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }}
+        td {{
+            padding: 8px 10px;
+            border-bottom: 1px solid #1c1c21;
+            font-variant-numeric: tabular-nums;
+            vertical-align: middle;
+        }}
+        tbody tr:hover {{ background: rgba(255, 255, 255, 0.025); }}
+        .row-mal td:first-child {{ box-shadow: inset 2px 0 0 var(--crimson); }}
+        .row-ben td:first-child {{ box-shadow: inset 2px 0 0 var(--teal); }}
+        .mono {{ font-family: var(--mono); font-size: 11.5px; }}
+        .muted {{ color: var(--text-muted); }}
+        .dim {{ color: var(--text-dim); }}
+        .code-chip {{
+            font-family: var(--mono);
+            font-size: 11px;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: #d4d4d8;
+            padding: 1px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }}
+        .pill {{
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-family: var(--mono);
+            font-weight: 600;
+            font-size: 10.5px;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+        }}
+        .pill-mal {{ background: var(--crimson-soft); color: #fda4af; border: 1px solid rgba(225, 29, 72, 0.35); }}
+        .pill-ben {{ background: var(--teal-soft); color: #5eead4; border: 1px solid rgba(20, 184, 166, 0.32); }}
+        .pill-blk {{ background: #9f1239; color: #fff; border: 1px solid #e11d48; }}
+        .pill-alw {{ background: var(--surface-2); color: #d4d4d8; border: 1px solid var(--border-strong); }}
+        .pill-l2 {{ background: var(--amber-soft); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); margin-left: 4px; padding: 1px 5px; font-size: 10px; }}
+        .empty-state {{
+            padding: 28px 16px;
+            text-align: center;
+            color: var(--text-dim);
+            font-size: 12px;
+        }}
+
+        .rail-body {{ padding: 14px; }}
+        .block-form {{
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }}
+        .input-ip {{
+            flex: 1;
+            min-width: 0;
+            background: var(--bg);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            padding: 0 10px;
+            height: 32px;
+            border-radius: 6px;
+            font-family: var(--mono);
+            font-size: 12px;
+            outline: none;
+        }}
+        .blacklist-item {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            background: var(--surface-2);
+            padding: 10px 12px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            border: 1px solid var(--border);
+            border-left: 2px solid var(--crimson);
+        }}
+        .blk-ip {{
+            font-family: var(--mono);
+            font-weight: 600;
+            color: #fda4af;
+            font-size: 12.5px;
+        }}
+        .blk-meta {{
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 2px;
+            word-break: break-word;
+        }}
+
+        @media (max-width: 1100px) {{
+            .kpi-strip {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
+            .kpi-card:nth-child(3n) {{ border-right: none; }}
+            .kpi-card:nth-child(-n+3) {{ border-bottom: 1px solid var(--border); }}
+            .main-grid {{ grid-template-columns: 1fr; }}
+        }}
+        @media (max-width: 640px) {{
+            .kpi-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+        }}
     </style>
 </head>
 <body>
-    <div class="top-bar">
-        <div class="title-box">
-            <h1>🛡️ TRUNG TÂM GIÁM SÁT AN NINH MẠNG AI IoT-NIDS (ADMIN SOC DASHBOARD)</h1>
-            <p>Mô hình: <b>{MODEL_SUMMARY_HTML}</b> | Nhóm 4: Nguyễn Công Minh & Ngô Văn Công</p>
-        </div>
-        <div style="display:flex; gap:10px; align-items:center;">
-            <input type="password" id="socTokenInput" placeholder="Nhập X-SOC-Token" style="background:#1f2937; border:1px solid #374151; color:#e2e8f0; padding:7px 10px; border-radius:6px; width:165px; font-size:12px;">
-            <button id="autoblockBtn" class="btn btn-green" onclick="toggleAutoBlock()">IPS Auto-Block: ĐANG BẬT</button>
-            <button id="l2Btn" class="btn btn-gray" onclick="toggleHybridL2()">Hybrid L2: ĐANG TẮT</button>
-            <button id="exportBtn" class="btn btn-blue" onclick="exportCsv()">📥 Xuất Báo Cáo CSV</button>
-            <button class="btn btn-gray" onclick="clearLogs()">🗑️ Xóa Nhật Ký</button>
-        </div>
-    </div>
-
-    <div class="kpi-grid">
-        <div class="kpi-card">
-            <div class="kpi-label">Tổng Luồng Kiểm Tra</div>
-            <div class="kpi-val" id="kpi-total" style="color:#38bdf8;">0</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-label">Lưu Lượng Sạch (Benign)</div>
-            <div class="kpi-val" id="kpi-ben" style="color:#4ade80;">0</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-label">Mã Độc Botnet (Malicious)</div>
-            <div class="kpi-val" id="kpi-mal" style="color:#f87171;">0</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-label">Yêu Cầu Đã Chặn (IPS)</div>
-            <div class="kpi-val" id="kpi-blk" style="color:#fb7185;">0</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-label">IP Đang Khóa (Blacklist)</div>
-            <div class="kpi-val" id="kpi-ips" style="color:#f43f5e;">0</div>
-        </div>
-        <div class="kpi-card">
-            <div class="kpi-label">Độ Trễ AI Trung Bình</div>
-            <div class="kpi-val" id="kpi-lat" style="color:#c084fc;">-- ms</div>
-        </div>
-    </div>
-
-    <div class="main-grid">
-        <div class="panel">
-            <div class="panel-header">
-                <h2>📡 Giám Sát Luồng Mạng Thời Gian Thực (Real-time Flow Inspection)</h2>
-                <div style="font-size:12px; color:#94a3b8;">
-                    Chế độ phòng thủ: <span id="defense-mode" style="font-weight:700; color:#38bdf8;">ML-Only</span>
+    <div class="shell">
+        <header class="top-bar">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                </div>
+                <div class="title-box">
+                    <div class="title-row">
+                        <h1>AI IoT-NIDS SOC Console</h1>
+                        <span class="live-pill"><span class="live-dot"></span>LIVE</span>
+                    </div>
+                    <p>Mô hình: <b>{MODEL_SUMMARY_HTML}</b> &middot; Nhóm 4: Nguyễn Công Minh &amp; Ngô Văn Công</p>
                 </div>
             </div>
-            <table>
-                <thead>
-                    <tr>
-                        <th>#ID</th>
-                        <th>Thời Gian</th>
-                        <th>IP Nguồn (Src IP)</th>
-                        <th>Giao Thức / Cổng</th>
-                        <th>Trạng Thái TCP</th>
-                        <th>Lưu Lượng</th>
-                        <th>Kết Luận AI</th>
-                        <th>Phân Loại Hành Vi</th>
-                        <th>Độ Tin Cậy</th>
-                        <th>Phản Ứng IPS</th>
-                    </tr>
-                </thead>
-                <tbody id="flow-tbody"></tbody>
-            </table>
-        </div>
+            <div class="controls">
+                <input type="password" id="socTokenInput" class="token-input" placeholder="X-SOC-Token" autocomplete="off">
+                <button id="autoblockBtn" class="btn btn-on" onclick="toggleAutoBlock()">Auto-Block: ON</button>
+                <button id="l2Btn" class="btn" onclick="toggleHybridL2()">Hybrid L2: OFF</button>
+                <button id="exportBtn" class="btn" onclick="exportCsv()">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    Export CSV
+                </button>
+                <button class="btn" onclick="clearLogs()">Clear</button>
+            </div>
+        </header>
 
-        <div class="panel">
-            <div class="panel-header">
-                <h2>🔒 Quản Trị Tường Lửa & Blacklist IP (Admin Control)</h2>
+        <div id="socToast" class="toast" role="alert"></div>
+
+        <section class="kpi-strip" aria-label="Security KPIs">
+            <div class="kpi-card">
+                <div class="kpi-label">Total Flows</div>
+                <div class="kpi-val" id="kpi-total">0</div>
+                <div class="kpi-sub">Inspected inline</div>
             </div>
-            <div style="margin-bottom: 14px; display:flex; gap:8px;">
-                <input type="text" id="manualIp" class="input-ip" placeholder="Nhập IP cần chặn (VD: 192.168.1.99)">
-                <button class="btn btn-red" onclick="manualBlock()">+ Chặn IP</button>
+            <div class="kpi-card">
+                <div class="kpi-label"><span class="dot" style="background:var(--teal);"></span>Benign</div>
+                <div class="kpi-val" id="kpi-ben">0</div>
+                <div class="kpi-sub">Allowed traffic</div>
             </div>
-            <div id="blacklist-box"></div>
-        </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><span class="dot" style="background:var(--crimson);"></span>Malicious</div>
+                <div class="kpi-val" id="kpi-mal">0</div>
+                <div class="kpi-sub">ML / L2 flagged</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><span class="dot" style="background:var(--crimson);"></span>Blocked</div>
+                <div class="kpi-val" id="kpi-blk">0</div>
+                <div class="kpi-sub">IPS drops &amp; RST</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><span class="dot" style="background:var(--amber);"></span>Blacklist IPs</div>
+                <div class="kpi-val" id="kpi-ips">0</div>
+                <div class="kpi-sub">Active rules</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Avg Latency</div>
+                <div class="kpi-val" id="kpi-lat">-- ms</div>
+                <div class="kpi-sub">C++ Booster EMA</div>
+            </div>
+        </section>
+
+        <main class="main-grid">
+            <section class="panel">
+                <div class="panel-header">
+                    <h2>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--teal);"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                        Real-time Flow Stream
+                    </h2>
+                    <span id="defense-mode" class="mode-chip">ML-Only</span>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Time</th>
+                                <th>Source IP</th>
+                                <th>Proto / Port</th>
+                                <th>TCP State</th>
+                                <th>Bytes</th>
+                                <th>Verdict</th>
+                                <th>Behavior Class</th>
+                                <th>Conf.</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="flow-tbody">
+                            <tr><td colspan="10" class="empty-state">Đang chờ luồng mạng tới /api/inspect_flow...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <aside class="panel">
+                <div class="panel-header">
+                    <h2>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--crimson);"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        IP Blacklist
+                    </h2>
+                    <span id="blk-badge" class="code-chip">0 active</span>
+                </div>
+                <div class="rail-body">
+                    <div class="block-form">
+                        <input type="text" id="manualIp" class="input-ip" placeholder="192.168.1.99" onkeydown="if(event.key==='Enter')manualBlock()">
+                        <button class="btn btn-danger" onclick="manualBlock()">Block IP</button>
+                    </div>
+                    <div id="blacklist-box"></div>
+                </div>
+            </aside>
+        </main>
     </div>
 
     <script>
+        let toastTimer = null;
+        function showToast(msg, ok = false) {{
+            const el = document.getElementById('socToast');
+            if (!el) return;
+            el.textContent = msg;
+            el.className = ok ? 'toast ok' : 'toast';
+            el.style.display = 'block';
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {{ el.style.display = 'none'; }}, 3600);
+        }}
+
         function getSocToken() {{
             const inp = document.getElementById('socTokenInput');
             let tok = (inp && inp.value.trim()) || sessionStorage.getItem('soc_token') || '';
@@ -632,6 +1053,11 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             const saved = sessionStorage.getItem('soc_token');
             const inp = document.getElementById('socTokenInput');
             if (saved && inp) inp.value = saved;
+            if (inp) {{
+                inp.addEventListener('change', () => {{
+                    if (inp.value.trim()) sessionStorage.setItem('soc_token', inp.value.trim());
+                }});
+            }}
         }});
 
         function escapeHtml(str) {{
@@ -648,69 +1074,72 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             try {{
                 const res = await fetch('/api/stats');
                 const d = await res.json();
+                const ips = Object.entries(d.blocked_ips || {{}});
                 document.getElementById('kpi-total').innerText = d.total_flows.toLocaleString();
                 document.getElementById('kpi-ben').innerText = d.benign_count.toLocaleString();
                 document.getElementById('kpi-mal').innerText = d.malicious_count.toLocaleString();
                 document.getElementById('kpi-blk').innerText = (d.blocked_requests || 0).toLocaleString();
-                document.getElementById('kpi-ips').innerText = Object.keys(d.blocked_ips || {{}}).length;
+                document.getElementById('kpi-ips').innerText = ips.length;
+                document.getElementById('blk-badge').innerText = ips.length + ' active';
                 document.getElementById('kpi-lat').innerText = d.total_flows > 0 ? (d.avg_inference_ms + ' ms') : '-- ms';
 
                 const abBtn = document.getElementById('autoblockBtn');
                 if (d.auto_block_enabled) {{
-                    abBtn.innerText = 'IPS Auto-Block: ĐANG BẬT';
-                    abBtn.className = 'btn btn-green';
+                    abBtn.innerText = 'Auto-Block: ON';
+                    abBtn.className = 'btn btn-on';
                 }} else {{
-                    abBtn.innerText = 'IPS Auto-Block: ĐANG TẮT';
-                    abBtn.className = 'btn btn-red';
+                    abBtn.innerText = 'Auto-Block: OFF';
+                    abBtn.className = 'btn btn-off';
                 }}
 
                 const l2Btn = document.getElementById('l2Btn');
                 const defMode = document.getElementById('defense-mode');
                 if (d.hybrid_l2_enabled) {{
-                    l2Btn.innerText = 'Hybrid L2: ĐANG BẬT';
-                    l2Btn.className = 'btn btn-orange';
-                    defMode.innerText = 'Hybrid ML + L2 Heuristic';
-                    defMode.style.color = '#f59e0b';
+                    l2Btn.innerText = 'Hybrid L2: ON';
+                    l2Btn.className = 'btn btn-amber';
+                    defMode.innerText = 'Hybrid ML + L2';
+                    defMode.className = 'mode-chip hybrid';
                 }} else {{
-                    l2Btn.innerText = 'Hybrid L2: ĐANG TẮT';
-                    l2Btn.className = 'btn btn-gray';
-                    defMode.innerText = 'ML-Only (Pure Model)';
-                    defMode.style.color = '#38bdf8';
+                    l2Btn.innerText = 'Hybrid L2: OFF';
+                    l2Btn.className = 'btn';
+                    defMode.innerText = 'ML-Only';
+                    defMode.className = 'mode-chip';
                 }}
 
-                // Render bảng luồng mạng với escapeHtml triệt để phòng chống XSS
                 const tbody = document.getElementById('flow-tbody');
-                tbody.innerHTML = (d.flow_logs || []).slice(0, 18).map(r => `
-                    <tr class="${{r.is_malicious ? 'row-mal' : 'row-ben'}}">
-                        <td>#${{r.id}}</td>
-                        <td>${{escapeHtml(r.time)}}</td>
-                        <td style="font-weight:600;">${{escapeHtml(r.src_ip)}}</td>
-                        <td>${{escapeHtml(r.proto)}}/${{r.dst_port}}</td>
-                        <td><code>${{escapeHtml(r.conn_state)}} (${{escapeHtml(r.history)}})</code></td>
-                        <td>${{r.orig_bytes}} B / ${{r.resp_bytes}} B</td>
-                        <td>
-                            <span class="${{r.is_malicious ? 'tag-mal' : 'tag-ben'}}">${{escapeHtml(r.prediction)}}</span>
-                            ${{r.l2_triggered ? '<span class="tag-l2">L2</span>' : ''}}
-                        </td>
-                        <td style="font-weight:600; color:${{r.is_malicious ? '#fca5a5' : '#86efac'}};">${{escapeHtml(r.behavior)}}</td>
-                        <td><b>${{escapeHtml(r.confidence)}}</b></td>
-                        <td><span class="${{r.action === 'BLOCK' ? 'tag-block' : 'tag-allow'}}">${{escapeHtml(r.action)}}</span></td>
-                    </tr>
-                `).join('');
+                const logs = (d.flow_logs || []).slice(0, 20);
+                if (logs.length === 0) {{
+                    tbody.innerHTML = '<tr><td colspan="10" class="empty-state">Chưa ghi nhận luồng mạng nào.</td></tr>';
+                }} else {{
+                    tbody.innerHTML = logs.map(r => `
+                        <tr class="${{r.is_malicious ? 'row-mal' : 'row-ben'}}">
+                            <td class="mono dim">#${{r.id}}</td>
+                            <td class="mono muted">${{escapeHtml(r.time)}}</td>
+                            <td class="mono" style="font-weight:600;">${{escapeHtml(r.src_ip)}}</td>
+                            <td class="mono">${{escapeHtml(r.proto)}}/${{r.dst_port}}</td>
+                            <td><span class="code-chip">${{escapeHtml(r.conn_state)}} (${{escapeHtml(r.history)}})</span></td>
+                            <td class="mono muted" style="white-space:nowrap;">${{r.orig_bytes}} / ${{r.resp_bytes}} B</td>
+                            <td style="white-space:nowrap;">
+                                <span style="display:inline-flex;align-items:center;gap:4px;"><span class="pill ${{r.is_malicious ? 'pill-mal' : 'pill-ben'}}">${{escapeHtml(r.prediction)}}</span>${{r.l2_triggered ? '<span class="pill pill-l2">L2</span>' : ''}}</span>
+                            </td>
+                            <td style="font-weight:500; color:${{r.is_malicious ? '#fda4af' : '#99f6e4'}};">${{escapeHtml(r.behavior)}}</td>
+                            <td class="mono">${{escapeHtml(r.confidence)}}</td>
+                            <td><span class="pill ${{r.action === 'BLOCK' ? 'pill-blk' : 'pill-alw'}}">${{escapeHtml(r.action)}}</span></td>
+                        </tr>
+                    `).join('');
+                }}
 
-                // Render danh sách Blacklist IP an toàn
                 const blkBox = document.getElementById('blacklist-box');
-                const ips = Object.entries(d.blocked_ips || {{}});
                 if (ips.length === 0) {{
-                    blkBox.innerHTML = '<p style="color:#64748b; font-size:13px;">Chưa có địa chỉ IP nào bị khóa.</p>';
+                    blkBox.innerHTML = '<div class="empty-state" style="padding:18px 8px;">Chưa có địa chỉ IP nào bị khóa.</div>';
                 }} else {{
                     blkBox.innerHTML = ips.map(([ip, info]) => `
                         <div class="blacklist-item">
-                            <div>
-                                <div style="font-weight:700; color:#f87171; font-size:14px;">🚫 ${{escapeHtml(ip)}} <span style="font-size:11px; color:#cbd5e1;">(${{info.count}} lần vi phạm)</span></div>
-                                <div style="font-size:12px; color:#94a3b8;">Lý do: ${{escapeHtml(info.reason)}} | Lúc: ${{escapeHtml(info.time)}}</div>
+                            <div style="min-width:0;">
+                                <div class="blk-ip">${{escapeHtml(ip)}} <span class="dim" style="font-weight:400; font-size:11px;">(${{info.count}}x)</span></div>
+                                <div class="blk-meta">${{escapeHtml(info.reason)}} &middot; ${{escapeHtml(info.time)}}</div>
                             </div>
-                            <button class="btn btn-gray btn-unblock" data-ip="${{escapeHtml(ip)}}">Mở khóa</button>
+                            <button class="btn btn-sm btn-unblock" data-ip="${{escapeHtml(ip)}}">Unblock</button>
                         </div>
                     `).join('');
 
@@ -723,50 +1152,50 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             }}
         }}
 
-        async function toggleAutoBlock() {{
-            await fetch('/api/admin/toggle_autoblock', {{
+        async function adminPost(path, body = {{}}) {{
+            const res = await fetch(path, {{
                 method: 'POST',
-                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}}
+                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}},
+                body: JSON.stringify(body)
             }});
-            fetchStats();
+            if (!res.ok) {{
+                const err = await res.json().catch(() => ({{}}));
+                showToast('HTTP ' + res.status + ': ' + (err.error || err.message || 'Từ chối truy cập'));
+                return null;
+            }}
+            return res.json();
+        }}
+
+        async function toggleAutoBlock() {{
+            if (await adminPost('/api/admin/toggle_autoblock')) fetchStats();
         }}
 
         async function toggleHybridL2() {{
-            await fetch('/api/admin/toggle_l2', {{
-                method: 'POST',
-                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}}
-            }});
-            fetchStats();
+            if (await adminPost('/api/admin/toggle_l2')) fetchStats();
         }}
 
         async function unblockIp(ip) {{
-            await fetch('/api/admin/unblock_ip', {{
-                method: 'POST',
-                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}},
-                body: JSON.stringify({{ip}})
-            }});
-            fetchStats();
+            if (await adminPost('/api/admin/unblock_ip', {{ip}})) {{
+                showToast('Đã mở khóa ' + ip, true);
+                fetchStats();
+            }}
         }}
 
         async function manualBlock() {{
             const ip = document.getElementById('manualIp').value.trim();
             if (!ip) return;
-            await fetch('/api/admin/block_ip', {{
-                method: 'POST',
-                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}},
-                body: JSON.stringify({{ip, reason: 'Quản trị viên (Admin) khóa thủ công'}})
-            }});
-            document.getElementById('manualIp').value = '';
-            fetchStats();
+            if (await adminPost('/api/admin/block_ip', {{ip, reason: 'Admin khóa thủ công'}})) {{
+                document.getElementById('manualIp').value = '';
+                showToast('Đã thêm ' + ip + ' vào blacklist', true);
+                fetchStats();
+            }}
         }}
 
         async function clearLogs() {{
-            await fetch('/api/admin/clear_logs', {{
-                method: 'POST',
-                headers: {{'X-SOC-Token': getSocToken(), 'Content-Type': 'application/json'}},
-                body: JSON.stringify({{clear_blacklist: true}})
-            }});
-            fetchStats();
+            if (await adminPost('/api/admin/clear_logs', {{clear_blacklist: true}})) {{
+                showToast('Đã xóa nhật ký & blacklist', true);
+                fetchStats();
+            }}
         }}
 
         async function exportCsv() {{
@@ -774,7 +1203,10 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
                 method: 'GET',
                 headers: {{'X-SOC-Token': getSocToken()}}
             }});
-            if (!res.ok) return;
+            if (!res.ok) {{
+                showToast('HTTP ' + res.status + ': Không thể xuất CSV (kiểm tra X-SOC-Token)');
+                return;
+            }}
             const blob = await res.blob();
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
