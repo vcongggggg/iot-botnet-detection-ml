@@ -521,7 +521,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             --mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
         }}
         * {{ box-sizing: border-box; }}
-        html, body {{ margin: 0; padding: 0; }}
+        html, body {{ margin: 0; padding: 0; scroll-behavior: smooth; }}
         body {{
             font-family: var(--sans);
             background-color: var(--bg);
@@ -532,27 +532,33 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             line-height: 1.45;
             -webkit-font-smoothing: antialiased;
         }}
-        .shell {{
-            max-width: 1480px;
-            margin: 0 auto;
-            padding: 18px 22px 28px;
+        .layout {{
+            display: grid;
+            grid-template-columns: 240px minmax(0, 1fr);
+            min-height: 100vh;
         }}
-        .top-bar {{
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 16px;
-            flex-wrap: wrap;
+        .sidebar {{
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
             background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 14px 18px;
-            margin-bottom: 14px;
+            border-right: 1px solid var(--border);
+            padding: 18px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }}
+        .content {{
+            padding: 20px 22px 28px;
+            min-width: 0;
+            max-width: 1600px;
+            width: 100%;
         }}
         .brand {{
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 10px;
             min-width: 0;
         }}
         .brand-mark {{
@@ -569,12 +575,12 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         .title-row {{
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             flex-wrap: wrap;
         }}
         .title-box h1 {{
             margin: 0;
-            font-size: 16px;
+            font-size: 14.5px;
             font-weight: 600;
             letter-spacing: -0.02em;
             color: var(--text);
@@ -582,20 +588,20 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         .live-pill {{
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
             font-family: var(--mono);
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 600;
             letter-spacing: 0.04em;
             color: var(--teal);
             background: var(--teal-soft);
             border: 1px solid rgba(20, 184, 166, 0.28);
-            padding: 2px 8px;
+            padding: 1px 7px;
             border-radius: 4px;
         }}
         .live-dot {{
-            width: 6px;
-            height: 6px;
+            width: 5px;
+            height: 5px;
             border-radius: 50%;
             background: var(--teal);
             animation: pulse 2s ease-in-out infinite;
@@ -604,17 +610,72 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             0%, 100% {{ opacity: 1; }}
             50% {{ opacity: 0.35; }}
         }}
-        .title-box p {{
-            margin: 3px 0 0 0;
-            font-size: 12px;
-            color: var(--text-muted);
+        .side-section {{
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
         }}
-        .title-box p b {{ color: #d4d4d8; font-weight: 500; }}
-        .controls {{
+        .side-label {{
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            padding: 0 2px;
+        }}
+        .nav-link {{
             display: flex;
             align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
+            gap: 9px;
+            padding: 7px 10px;
+            border-radius: 6px;
+            color: var(--text-muted);
+            text-decoration: none;
+            font-size: 12.5px;
+            font-weight: 500;
+            border: 1px solid transparent;
+            transition: background 0.15s, color 0.15s, border-color 0.15s;
+        }}
+        .nav-link:hover {{
+            background: var(--surface-2);
+            color: var(--text);
+        }}
+        .nav-link.active {{
+            background: var(--teal-soft);
+            color: #5eead4;
+            border-color: rgba(20, 184, 166, 0.25);
+        }}
+        .side-footer {{
+            margin-top: auto;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+            font-size: 11px;
+            line-height: 1.5;
+            color: var(--text-dim);
+        }}
+        .side-footer b {{
+            color: #d4d4d8;
+            font-weight: 500;
+        }}
+        .controls {{
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+        }}
+        .controls .btn {{
+            width: 100%;
+            justify-content: flex-start;
+        }}
+        .controls-row {{
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 7px;
+        }}
+        .controls-row .btn {{
+            justify-content: center;
+            padding: 0 8px;
         }}
         .token-input {{
             background: var(--bg);
@@ -622,7 +683,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             color: var(--text);
             padding: 7px 10px;
             border-radius: 6px;
-            width: 158px;
+            width: 100%;
             font-family: var(--mono);
             font-size: 11.5px;
             outline: none;
@@ -743,7 +804,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
 
         .main-grid {{
             display: grid;
-            grid-template-columns: minmax(0, 1fr) 340px;
+            grid-template-columns: 1fr;
             gap: 14px;
             align-items: start;
         }}
@@ -861,7 +922,13 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         .block-form {{
             display: flex;
             gap: 8px;
+            max-width: 420px;
             margin-bottom: 12px;
+        }}
+        #blacklist-box {{
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 8px;
         }}
         .input-ip {{
             flex: 1;
@@ -884,7 +951,6 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             background: var(--surface-2);
             padding: 10px 12px;
             border-radius: 6px;
-            margin-bottom: 8px;
             border: 1px solid var(--border);
             border-left: 2px solid var(--crimson);
         }}
@@ -901,47 +967,88 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
             word-break: break-word;
         }}
 
-        @media (max-width: 1100px) {{
+        @media (max-width: 1260px) {{
             .kpi-strip {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
             .kpi-card:nth-child(3n) {{ border-right: none; }}
             .kpi-card:nth-child(-n+3) {{ border-bottom: 1px solid var(--border); }}
             .main-grid {{ grid-template-columns: 1fr; }}
         }}
+        @media (max-width: 900px) {{
+            .layout {{ grid-template-columns: 1fr; }}
+            .sidebar {{
+                position: static;
+                height: auto;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+                gap: 12px;
+            }}
+            .side-footer {{ margin-top: 0; }}
+        }}
         @media (max-width: 640px) {{
             .kpi-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+            .content {{ padding: 14px; }}
         }}
     </style>
 </head>
 <body>
-    <div class="shell">
-        <header class="top-bar">
+    <div class="layout">
+        <aside class="sidebar" aria-label="SOC Navigation & Controls">
             <div class="brand">
                 <div class="brand-mark" aria-hidden="true">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                 </div>
                 <div class="title-box">
                     <div class="title-row">
-                        <h1>AI IoT-NIDS SOC Console</h1>
+                        <h1>AI IoT-NIDS SOC</h1>
                         <span class="live-pill"><span class="live-dot"></span>LIVE</span>
                     </div>
-                    <p>Mô hình: <b>{MODEL_SUMMARY_HTML}</b> &middot; Nhóm 4: Nguyễn Công Minh &amp; Ngô Văn Công</p>
                 </div>
             </div>
-            <div class="controls">
+
+            <nav class="side-section" aria-label="Sections">
+                <div class="side-label">Monitor</div>
+                <a href="#overview" class="nav-link active" onclick="setActiveNav(this)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                    Overview
+                </a>
+                <a href="#flows" class="nav-link" onclick="setActiveNav(this)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                    Flow Stream
+                </a>
+                <a href="#blacklist" class="nav-link" onclick="setActiveNav(this)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    IP Blacklist
+                </a>
+            </nav>
+
+            <div class="side-section">
+                <div class="side-label">Admin Auth</div>
                 <input type="password" id="socTokenInput" class="token-input" placeholder="X-SOC-Token" autocomplete="off">
+            </div>
+
+            <div class="side-section controls">
+                <div class="side-label">Defense Controls</div>
                 <button id="autoblockBtn" class="btn btn-on" onclick="toggleAutoBlock()">Auto-Block: ON</button>
                 <button id="l2Btn" class="btn" onclick="toggleHybridL2()">Hybrid L2: OFF</button>
-                <button id="exportBtn" class="btn" onclick="exportCsv()">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                    Export CSV
-                </button>
-                <button class="btn" onclick="clearLogs()">Clear</button>
+                <div class="controls-row">
+                    <button id="exportBtn" class="btn" onclick="exportCsv()">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        CSV
+                    </button>
+                    <button class="btn" onclick="clearLogs()">Clear</button>
+                </div>
             </div>
-        </header>
 
-        <div id="socToast" class="toast" role="alert"></div>
+            <div class="side-footer">
+                <div>Mô hình: <b>{MODEL_SUMMARY_HTML}</b></div>
+                <div style="margin-top:4px;">Nhóm 4: Nguyễn Công Minh &amp; Ngô Văn Công</div>
+            </div>
+        </aside>
 
-        <section class="kpi-strip" aria-label="Security KPIs">
+        <div class="content">
+            <div id="socToast" class="toast" role="alert"></div>
+
+            <section id="overview" class="kpi-strip" aria-label="Security KPIs">
             <div class="kpi-card">
                 <div class="kpi-label">Total Flows</div>
                 <div class="kpi-val" id="kpi-total">0</div>
@@ -975,7 +1082,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
         </section>
 
         <main class="main-grid">
-            <section class="panel">
+            <section id="flows" class="panel">
                 <div class="panel-header">
                     <h2>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--teal);"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
@@ -1006,7 +1113,7 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
                 </div>
             </section>
 
-            <aside class="panel">
+            <aside id="blacklist" class="panel">
                 <div class="panel-header">
                     <h2>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--crimson);"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
@@ -1023,9 +1130,14 @@ class GuardianSOCHandler(BaseHTTPRequestHandler):
                 </div>
             </aside>
         </main>
+        </div>
     </div>
 
     <script>
+        function setActiveNav(el) {{
+            document.querySelectorAll('.nav-link').forEach(a => a.classList.remove('active'));
+            if (el) el.classList.add('active');
+        }}
         let toastTimer = null;
         function showToast(msg, ok = false) {{
             const el = document.getElementById('socToast');
