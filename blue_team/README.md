@@ -6,7 +6,7 @@ Thư mục `blue_team/` triển khai kiến trúc tách biệt hoàn toàn trên
 2. **`iot_network_sensor.py`** — Cảm biến mạng thực TCP/UDP + Thiết bị IoT giả lập `DUT-SmartCam-Pro-X1` lắng nghe trên `0.0.0.0`:
    - HTTP Portal: `8088` (trả `200 OK` hoặc `403 Forbidden` / `503 Service Unavailable`, không rò rỉ điểm số AI ra ngoài).
    - Telnet IoT Service: `2323`.
-   - Các cổng cảm biến IoT & C&C: `2222, 5555, 7547, 8080, 37215, 4444, 6667, 8443` và UDP `1230`.
+   - Các cổng cảm biến IoT & C&C: `2222, 5555, 7547, 8080, 37215, 52869, 4444, 6667, 8443` và UDP `1230`.
    - Tự đo đặc trưng luồng mạng từ kết nối socket thật và chuyển nội bộ qua `http://127.0.0.1:5000/api/inspect_flow`; đồng bộ Blacklist mỗi `0.5s` để ngắt kết nối bằng TCP `RST` hoặc HTTP `403`.
 
 ## Khởi chạy nhanh trên Windows (Máy 1)
@@ -23,7 +23,7 @@ python blue_team/iot_network_sensor.py --host 0.0.0.0 --http-port 8088 --telnet-
 ## Mở Windows Firewall trên Máy 1 (khi demo 2 Laptop qua Wi-Fi/LAN)
 Chạy PowerShell với quyền Administrator để cho phép Red Team kết nối các cổng IoT (vẫn giữ `:5000` đóng trên LAN):
 ```powershell
-New-NetFirewallRule -DisplayName "IoT-NIDS Blue Team IoT Ports" -Direction Inbound -Protocol TCP -LocalPort 8088,2323,2222,5555,7547,8080,37215,4444,6667,8443 -Action Allow
+New-NetFirewallRule -DisplayName "IoT-NIDS Blue Team IoT Ports" -Direction Inbound -Protocol TCP -LocalPort 8088,2323,2222,5555,7547,8080,37215,52869,4444,6667,8443 -Action Allow
 New-NetFirewallRule -DisplayName "IoT-NIDS Blue Team UDP Sensor" -Direction Inbound -Protocol UDP -LocalPort 1230 -Action Allow
 ```
 

@@ -4,7 +4,7 @@ title BLUE TEAM (MAY 1) - AI IoT-NIDS SOC + INLINE SENSOR
 echo ============================================================================
 echo   KHOI DONG BLUE TEAM (MAY 1 - DEFENDER ^& PROTECTED IoT ZONE)
 echo   1. AI NIDS Admin SOC (Loopback Isolated): http://127.0.0.1:5000
-echo   2. IoT Network Sensor ^& Victim Portal   : http://0.0.0.0:8088 (Telnet :2323)
+echo   2. IoT Sensor bind LAN                   : 0.0.0.0:8088 (Telnet :2323)
 echo ============================================================================
 
 if not defined SOC_ADMIN_TOKEN (
@@ -21,6 +21,7 @@ if not defined SOC_ADMIN_TOKEN (
 
 for /f "usebackq delims=" %%I in (`powershell -NoProfile -Command "$ip=(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)' -and $_.PrefixOrigin -ne 'WellKnown' } | Select-Object -First 1 -ExpandProperty IPAddress); if(-not $ip){$ip='127.0.0.1'}; Write-Output $ip"`) do set "LAN_IP=%%I"
 echo [+] Dia chi IP LAN cua May 1 (giao cho Red Team nhap): %LAN_IP%
+echo [+] Victim Portal tren May 1: http://%LAN_IP%:8088
 
 start "BLUE TEAM - AI NIDS GUARDIAN (:5000 LOOPBACK)" cmd /k "python "%~dp0guardian_soc.py" --host 127.0.0.1 --port 5000"
 start "BLUE TEAM - INLINE IoT NETWORK SENSOR (:8088/:2323)" cmd /k "python "%~dp0iot_network_sensor.py" --host 0.0.0.0 --http-port 8088 --telnet-port 2323 --guardian-url http://127.0.0.1:5000"

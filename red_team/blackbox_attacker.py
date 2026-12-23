@@ -22,7 +22,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MAX_BODY_BYTES = 1_048_576
-DEFAULT_TARGET_IP = "127.0.0.1"
+DEFAULT_TARGET_IP = ""
 DEFAULT_HTTP_PORT = 8088
 DEFAULT_TELNET_PORT = 2323
 DEFAULT_FLOOD_PORT = 8080
@@ -196,10 +196,7 @@ def run_benign_user(target_ip: str, http_port: int = DEFAULT_HTTP_PORT) -> list:
     return results
 
 
-def run_mirai_port_scan(
-    target_ip: str,
-    ports=(2323, 2222, 5555, 7547, 8080, 37215, 8088),
-) -> list:
+def _tcp_port_scan(target_ip: str, ports, scenario: str) -> list:
     ip = validate_target_ip(target_ip)
     results = []
     for p in ports:
@@ -248,7 +245,7 @@ def run_mirai_port_scan(
         rtt = (time.perf_counter() - t0) * 1000.0
         results.append(
             _make_record(
-                scenario="mirai_port_scan",
+                scenario=scenario,
                 target=f"{ip}:{port}",
                 proto="TCP SYN",
                 bytes_sent=0,
@@ -263,6 +260,21 @@ def run_mirai_port_scan(
 
     _record_probes(results)
     return results
+
+
+def run_mirai_port_scan(
+    target_ip: str,
+    ports=(2323, 2222, 5555, 7547, 8080, 37215, 8088),
+) -> list:
+    return _tcp_port_scan(target_ip, ports=ports, scenario="mirai_port_scan")
+
+
+def run_okiru_scan(
+    target_ip: str,
+    ports=(2323, 37215, 52869, 8080, 8088),
+) -> list:
+    """Black-box TCP scan simulating Okiru botnet targeting Telnet and IoT router ports (incl. Realtek 52869)."""
+    return _tcp_port_scan(target_ip, ports=ports, scenario="okiru_scan")
 
 
 def run_mirai_telnet_bruteforce(
@@ -570,6 +582,8 @@ def run_scenario(
         return run_torii_cnc_beacon(target_ip)
     if scenario == "hajime_flood":
         return run_hajime_tcp_flood(target_ip, flood_port=flood_port)
+    if scenario == "okiru_scan":
+        return run_okiru_scan(target_ip)
     if scenario == "verify_isolation":
         return run_verify_isolation(target_ip, soc_port=5000)
     raise ValueError(f"Unknown campaign scenario: {scenario!r}")
@@ -917,7 +931,7 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
                 </div>
                 <div>
                     <h1>Red Team · Black-Box Probe Console</h1>
-                    <p>Pure TCP/UDP/HTTP probes &middot; Zero SOC telemetry &middot; Standalone stdlib client</p>
+                    <p>Máy 2 Red Team &middot; Probe qua LAN tới Máy 1 Blue Team &middot; Không truy cập SOC telemetry</p>
                 </div>
             </div>
             <span class="badge">BLIND BLACK-BOX</span>
@@ -932,7 +946,7 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
 
         <section class="target-bar">
             <div class="field">
-                <label for="targetIp">Target IP (Blue Team)</label>
+                <label for="targetIp">IP máy 1 — Blue Team</label>
                 <input type="text" id="targetIp" value="{default_target_ip}">
             </div>
             <div class="field">
@@ -969,6 +983,13 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
                     <p>Quét TCP thật trên 2323, 2222, 5555, 7547, 8080, 37215, 8088 để đo OPEN / RST.</p>
                 </div>
                 <button class="btn btn-atk" onclick="launch('mirai_port_scan', this)">Run Port Scan</button>
+            </div>
+            <div class="card">
+                <div>
+                    <div class="card-head"><h3>Okiru Router &amp; Telnet Scan</h3><span class="tag">5 Ports</span></div>
+                    <p>Quét TCP thật trên 2323, 37215, 52869, 8080 và 8088; chỉ ghi nhận OPEN / RST / timeout từ máy Blue Team.</p>
+                </div>
+                <button class="btn btn-atk" onclick="launch('okiru_scan', this)">Run Okiru Scan</button>
             </div>
             <div class="card">
                 <div>
@@ -1076,9 +1097,14 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
             try {{ sessionStorage.setItem('redConsoleToken', token); }} catch (e) {{}}
             if (btn) btn.disabled = true;
             try {{
+                const targetIp = document.getElementById('targetIp').value.trim();
+                if (!targetIp) {{
+                    showNotice('Nhập IP máy 1 Blue Team trước khi chạy probe.');
+                    return;
+                }}
                 const body = {{
                     scenario,
-                    target_ip: document.getElementById('targetIp').value.trim(),
+                    target_ip: targetIp,
                     http_port: Number(document.getElementById('httpPort').value),
                     telnet_port: Number(document.getElementById('telnetPort').value),
                     flood_port: Number(document.getElementById('floodPort').value),
@@ -1203,6 +1229,7 @@ def main() -> None:
             "mirai_bruteforce",
             "torii_cnc",
             "hajime_flood",
+            "okiru_scan",
         ):
             print(f"\n>>> Campaign: {sc}")
             rows = run_scenario(

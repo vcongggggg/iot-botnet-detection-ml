@@ -5,6 +5,7 @@ chạy trực tiếp trên tập dữ liệu THẬT (train_set.csv và test_set.
 Đạt chuẩn xuất bản khoa học: độ phân giải 300 DPI, tiếng Việt chuẩn, trục có đơn vị rõ ràng.
 """
 
+import argparse
 import os
 import sys
 import numpy as np
@@ -21,8 +22,71 @@ if BASE_DIR not in sys.path:
 from nids_encoders import binary_label, load_active_split
 TRAIN_CSV = os.path.join(BASE_DIR, "train_set.csv")
 TEST_CSV = os.path.join(BASE_DIR, "test_set.csv")
+INVENTORY_23_CSV = os.path.join(BASE_DIR, "data_23s", "scenario_inventory_23.csv")
 ASSETS_DIR = os.path.join(BASE_DIR, "report_assets")
 os.makedirs(ASSETS_DIR, exist_ok=True)
+
+# Ánh xạ fallback cho các nhãn rút gọn (11 kịch bản cũ)
+LEGACY_FAMILY_MAP = {
+    'Mirai-48': 'Mirai (Capture-48)',
+    'Hajime': 'Hajime (Capture-1/3/9)',
+    'Mirai/Kenjiro': 'Kenjiro / Okiru',
+    'Muhstik': 'Muhstik Botnet',
+    'Mirai-Var': 'Mirai Biến thể',
+    'Hakai': 'Hakai (Capture-8)',
+    'C&C/FileDownload': 'C&C File Download',
+    'Torii-1': 'Torii (Capture-20)',
+    'Torii-2': 'Torii (Capture-21)',
+    'Benign-Pure1': 'Benign Echo/Hue',
+    'Benign-Pure2': 'Benign Somfy Lock',
+}
+
+
+def load_scenario_family_map(inventory_csv: str = INVENTORY_23_CSV) -> dict:
+    """Xây dựng bảng ánh xạ đầy đủ 23 kịch bản từ scenario_inventory_23.csv (kèm fallback legacy)."""
+    mapping = dict(LEGACY_FAMILY_MAP)
+    if not os.path.exists(inventory_csv):
+        return mapping
+
+    inv = pd.read_csv(inventory_csv)
+    for _, row in inv.iterrows():
+        tag = str(row.get('Scenario_Tag', '')).strip()
+        if not tag:
+            continue
+        top_labels = str(row.get('Top_Detailed_Labels', '')).strip()
+        short_id = tag.replace('CTU-IoT-Malware-Capture-', 'Cap-').replace('CTU-Honeypot-Capture-', 'Honeypot-')
+
+        if tag.startswith('CTU-Honeypot-'):
+            mapping[tag] = f"Benign ({short_id})"
+            continue
+
+        # Chọn nhãn tấn công chủ đạo (bỏ qua '-')
+        dominant = None
+        for part in top_labels.split(';'):
+            part = part.strip()
+            if not part or ':' not in part:
+                continue
+            lbl_name = part.split(':', 1)[0].strip()
+            if lbl_name and lbl_name != '-':
+                dominant = lbl_name
+                break
+
+        if dominant == 'PartOfAHorizontalPortScan':
+            friendly = 'PortScan'
+        elif dominant == 'C&C-Torii':
+            friendly = 'Torii C&C'
+        elif dominant == 'C&C-FileDownload':
+            friendly = 'C&C Download'
+        elif dominant == 'C&C-HeartBeat':
+            friendly = 'C&C HeartBeat'
+        elif dominant:
+            friendly = dominant
+        else:
+            friendly = 'Malware'
+        mapping[tag] = f"{friendly} ({short_id})"
+
+    return mapping
+
 
 # Cấu hình font và style
 plt.style.use('seaborn-v0_8-whitegrid' if 'seaborn-v0_8-whitegrid' in plt.style.available else 'default')
@@ -31,16 +95,29 @@ plt.rcParams['axes.edgecolor'] = '#CBD5E1'
 plt.rcParams['axes.linewidth'] = 1.0
 
 
-def load_eda_sample(n_rows: int = 300000):
-    print(f"[*] Đang nạp tập Train hiện hành để lấy mẫu phân tầng {n_rows:,} bản ghi EDA...")
+def load_eda_sample(n_rows: int = 300000, input_csv: str = None):
     wanted = [
         'label', 'proto', 'id.resp_p', 'duration', 'orig_bytes',
         'resp_bytes', 'orig_pkts', 'resp_pkts', 'scenario_tag', 'detailed-label',
     ]
-    df_full = load_active_split("train", usecols=wanted, base_dir=BASE_DIR)
+    if input_csv:
+        if not os.path.exists(input_csv):
+            raise FileNotFoundError(f"Không tìm thấy tệp dữ liệu EDA: {input_csv}")
+        print(f"[*] Đang nạp dữ liệu EDA cục bộ từ: {input_csv}")
+        avail = set(pd.read_csv(input_csv, nrows=0).columns)
+        cols = [c for c in wanted if c in avail]
+        df_full = pd.read_csv(input_csv, usecols=cols, low_memory=False)
+    else:
+        print(f"[*] Đang nạp tập Train hiện hành để lấy mẫu phân tầng {n_rows:,} bản ghi EDA...")
+        df_full = load_active_split("train", usecols=wanted, base_dir=BASE_DIR)
+
     y_all = binary_label(df_full['label']).values
-    if len(df_full) > n_rows:
-        _, df = train_test_split(df_full, test_size=n_rows, random_state=42, stratify=y_all)
+    class_counts = np.bincount(y_all)
+    can_stratify = len(class_counts) >= 2 and np.all(class_counts >= 2)
+    if 0 < n_rows < len(df_full):
+        _, df = train_test_split(
+            df_full, test_size=n_rows, random_state=42, stratify=y_all if can_stratify else None
+        )
         df = df.copy()
     else:
         df = df_full.copy()
@@ -212,74 +289,79 @@ def plot_fig13_packets_distribution(df):
     print(f"  [+] Đã lưu: {out_path}")
 
 
-def plot_fig14_botnet_family_breakdown(df):
+def plot_fig14_botnet_family_breakdown(df, output_dir: str = None, top_n: int = 10):
     print("[*] Đang vẽ fig14_botnet_family_breakdown.png ...")
+    target_dir = output_dir or ASSETS_DIR
+    os.makedirs(target_dir, exist_ok=True)
     if 'scenario_tag' in df.columns:
         sc_counts = df['scenario_tag'].value_counts()
     else:
-        sc_counts = df['detailed-label'].value_counts().head(8)
+        sc_counts = df['detailed-label'].value_counts().head(top_n)
 
-    # Nhóm các họ mã độc chính
-    family_map = {
-        'Mirai-48': 'Mirai (Capture-48)',
-        'Hajime': 'Hajime (Capture-1/3/9)',
-        'Mirai/Kenjiro': 'Kenjiro / Okiru',
-        'Muhstik': 'Muhstik Botnet',
-        'Mirai-Var': 'Mirai Biến thể',
-        'Hakai': 'Hakai (Capture-8)',
-        'C&C/FileDownload': 'C&C File Download',
-        'Torii-1': 'Torii (Capture-20)',
-        'Torii-2': 'Torii (Capture-21)',
-        'Benign-Pure1': 'Benign Echo/Hue',
-        'Benign-Pure2': 'Benign Somfy Lock'
-    }
+    family_map = load_scenario_family_map()
     remapped = {}
     for k, v in sc_counts.items():
         name = family_map.get(str(k), str(k))
-        remapped[name] = remapped.get(name, 0) + v
+        remapped[name] = remapped.get(name, 0) + int(v)
 
-    s = pd.Series(remapped).sort_values(ascending=False).head(8)
+    s = pd.Series(remapped).sort_values(ascending=False).head(top_n)
 
-    fig, ax = plt.subplots(figsize=(9.5, 6), dpi=300)
-    colors = ['#DC2626', '#EA580C', '#D97706', '#CA8A04', '#65A30D', '#0D9488', '#0284C7', '#4F46E5']
-    bars = ax.bar(range(len(s)), s.values, color=colors[:len(s)], edgecolor='#0F172A', linewidth=0.8, width=0.65)
+    fig, ax = plt.subplots(figsize=(10.5, 6), dpi=300)
+    cmap = plt.cm.tab10(np.linspace(0, 1, max(len(s), 1)))
+    bars = ax.bar(range(len(s)), s.values, color=cmap[:len(s)], edgecolor='#0F172A', linewidth=0.8, width=0.65)
 
-    ax.set_title('TỶ LỆ PHÂN BỐ CÁC HỌ MÃ ĐỘC BOTNET IoT TRONG BỘ DỮ LIỆU IoT-23\n(Chiếm ưu thế bởi Mirai, Hajime và Torii)',
-                 fontsize=13, fontweight='bold', pad=14, color='#0F172A')
+    ax.set_title('TỶ LỆ PHÂN BỐ CÁC HỌ MÃ ĐỘC & KỊCH BẢN TRONG BỘ DỮ LIỆU IoT-23\n(Đồng bộ ánh xạ 23 kịch bản từ scenario_inventory_23.csv)',
+                 fontsize=12.5, fontweight='bold', pad=14, color='#0F172A')
     ax.set_xticks(range(len(s)))
-    ax.set_xticklabels(s.index, rotation=25, ha='right', fontsize=10, fontweight='bold')
+    ax.set_xticklabels(s.index, rotation=28, ha='right', fontsize=9.5, fontweight='bold')
     ax.set_ylabel('Số lượng bản ghi luồng mạng (Flows)', fontsize=11, fontweight='bold', labelpad=8)
     ax.yaxis.set_major_formatter(ticker.FuncFormatter(lambda x, p: f"{int(x):,}"))
     ax.grid(True, linestyle='--', alpha=0.5, axis='y')
 
+    total_top = float(s.sum()) if len(s) else 1.0
     for bar in bars:
         h = bar.get_height()
-        ax.annotate(f"{h:,}\n({h/s.sum()*100:.1f}%)",
+        ax.annotate(f"{int(h):,}\n({h/total_top*100:.1f}%)",
                     xy=(bar.get_x() + bar.get_width() / 2, h),
                     xytext=(0, 4), textcoords="offset points",
-                    ha='center', va='bottom', fontsize=8.5, fontweight='bold')
+                    ha='center', va='bottom', fontsize=8.0, fontweight='bold')
 
     plt.tight_layout()
-    out_path = os.path.join(ASSETS_DIR, "fig14_botnet_family_breakdown.png")
+    out_path = os.path.join(target_dir, "fig14_botnet_family_breakdown.png")
     plt.savefig(out_path, dpi=300)
     plt.close()
     print(f"  [+] Đã lưu: {out_path}")
 
 
 def main():
+    global ASSETS_DIR
+    parser = argparse.ArgumentParser(description="Sinh bộ biểu đồ EDA (fig09 - fig14) chuẩn 300 DPI")
+    parser.add_argument("--input-csv", type=str, default=None, help="Đường dẫn tệp CSV mẫu cục bộ thay cho split Train")
+    parser.add_argument("--n-rows", type=int, default=300000, help="Số dòng lấy mẫu phân tầng (mặc định: 300000)")
+    parser.add_argument("--output-dir", type=str, default=None, help="Thư mục xuất biểu đồ tùy chọn")
+    parser.add_argument("--only-fig14", action="store_true", help="Chỉ xuất lại fig14_botnet_family_breakdown.png")
+    args = parser.parse_args()
+
+    if args.output_dir:
+        ASSETS_DIR = args.output_dir
+        os.makedirs(ASSETS_DIR, exist_ok=True)
+
     print("=" * 76)
     print("  SINH BỘ BIỂU ĐỒ EDA KHOA HỌC BỔ SUNG (FIG09 - FIG14) CHUẨN 300 DPI")
     print("=" * 76)
 
-    df_sample = load_eda_sample(n_rows=300000)
-    plot_fig09_protocol_distribution(df_sample)
-    plot_fig10_top_ports(df_sample)
-    plot_fig11_duration_distribution(df_sample)
-    plot_fig12_bytes_distribution(df_sample)
-    plot_fig13_packets_distribution(df_sample)
-    plot_fig14_botnet_family_breakdown(df_sample)
+    df_sample = load_eda_sample(n_rows=args.n_rows, input_csv=args.input_csv)
+    if args.only_fig14:
+        plot_fig14_botnet_family_breakdown(df_sample, output_dir=ASSETS_DIR)
+    else:
+        plot_fig09_protocol_distribution(df_sample)
+        plot_fig10_top_ports(df_sample)
+        plot_fig11_duration_distribution(df_sample)
+        plot_fig12_bytes_distribution(df_sample)
+        plot_fig13_packets_distribution(df_sample)
+        plot_fig14_botnet_family_breakdown(df_sample, output_dir=ASSETS_DIR)
 
-    print("\n[+] HOÀN THÀNH 6 BIỂU ĐỒ EDA BỔ SUNG TẠI:", ASSETS_DIR)
+    print("\n[+] HOÀN THÀNH BIỂU ĐỒ EDA TẠI:", ASSETS_DIR)
 
 
 if __name__ == "__main__":

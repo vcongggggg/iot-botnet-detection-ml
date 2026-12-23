@@ -1,9 +1,9 @@
 """
 BÊN 1 (KẺ TẤN CÔNG - ATTACKER / RED TEAM BOTNET CONSOLE):
-Mô phỏng hành vi tấn công của 3 họ mã độc Botnet IoT (Mirai, Hajime, Torii) nhắm vào Thiết bị IoT Nạn nhân.
+Mô phỏng hành vi tấn công của 4 họ mã độc Botnet IoT (Mirai, Hajime, Okiru, Torii) nhắm vào Thiết bị IoT Nạn nhân.
 Hỗ trợ:
 1. Giao diện Web Red Team Attack Console tại cổng 9090 (hoặc chạy từ Laptop thứ 2 qua mạng LAN/Wi-Fi).
-2. Chế độ CLI tự động (--auto-demo) để thực thi tuần tự 4 kịch bản tấn công và ghi nhận kết quả phản hồi từ AI NIDS.
+2. Chế độ CLI tự động (--auto-demo [--include-okiru]) để thực thi tuần tự các kịch bản và ghi nhận phản hồi từ AI NIDS.
 """
 
 import os
@@ -45,6 +45,16 @@ ATTACKER_PORT = _parse_port(os.environ.get("ATTACKER_PORT", 9090))
 
 attack_history_lock = threading.Lock()
 attack_history = []
+
+# Canonical 5 scenarios preserve the published 23/28 -> 27/28 -> 28/28 demo benchmark.
+CANONICAL_SCENARIO_IDS = (
+    "mirai_port_scan",
+    "mirai_bruteforce",
+    "torii_cnc",
+    "hajime_ddos",
+    "benign_traffic",
+)
+SCENARIO_IDS = CANONICAL_SCENARIO_IDS + ("okiru_scan",)
 
 
 def _validate_guardian_url(url: str) -> str:
@@ -109,7 +119,7 @@ def _safe_send_flow(flow, guardian_url):
 
 
 def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", guardian_url=None):
-    """Thực thi 1 trong 4 kịch bản tấn công Botnet IoT hoặc gửi lưu lượng Benign."""
+    """Thực thi 1 trong 5 kịch bản tấn công Botnet IoT hoặc gửi lưu lượng Benign đối chứng."""
     results = []
     if scenario_name == "mirai_port_scan":
         # Kịch bản 1: Quét cổng ngang tìm kiếm thiết bị mở Telnet/SSH/ADB/HTTP
@@ -204,6 +214,30 @@ def launch_scenario(scenario_name, attacker_ip="192.168.1.105 (Attacker-Kali)", 
             }
             results.append(_safe_send_flow(flow, guardian_url))
             time.sleep(0.05)
+
+    elif scenario_name == "okiru_scan":
+        # Kịch bản 5: Biến thể Okiru quét cổng TCP SYN nhắm vào Telnet & lỗ hổng router IoT (Huawei/Realtek)
+        okiru_ports = [23, 2323, 37215, 52869, 80, 8080]
+        for p in okiru_ports:
+            pkt_len = random.choice([40, 44, 60])
+            flow = {
+                "src_ip": attacker_ip,
+                "src_port": random.randint(33000, 62000),
+                "dst_ip": "192.168.1.50",
+                "id.resp_p": p,
+                "proto": "tcp",
+                "duration": 0.0,
+                "orig_bytes": 0,
+                "resp_bytes": 0,
+                "orig_pkts": 1,
+                "orig_ip_bytes": pkt_len,
+                "resp_pkts": 0,
+                "resp_ip_bytes": 0,
+                "conn_state": "S0",
+                "history": "S"
+            }
+            results.append(_safe_send_flow(flow, guardian_url))
+            time.sleep(0.08)
 
     elif scenario_name == "benign_traffic":
         # Gửi lưu lượng thiết bị IoT hợp lệ để đối chứng
@@ -629,13 +663,7 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
         sc = body.get("scenario", "mirai_port_scan")
         # Unknown scenarios must fail loudly instead of returning an empty
         # success (ponytail round-2 #8).
-        if sc not in (
-            "mirai_port_scan",
-            "mirai_bruteforce",
-            "torii_cnc",
-            "hajime_ddos",
-            "benign_traffic",
-        ):
+        if sc not in SCENARIO_IDS:
             self._send_json(
                 {"status": "error", "message": f"Unknown scenario: {sc}", "results": []},
                 status=400,
@@ -665,7 +693,8 @@ if __name__ == "__main__":
     parser.add_argument("--guardian-url", type=str, default=GUARDIAN_URL, help="URL Trạm gác AI NIDS")
     parser.add_argument("--victim-ip", type=str, default=VICTIM_HOST, help="Địa chỉ IP của thiết bị IoT nạn nhân")
     parser.add_argument("--victim-telnet-port", type=_parse_port, default=VICTIM_TELNET_PORT, help="Cổng Telnet nạn nhân")
-    parser.add_argument("--auto-demo", action="store_true", help="Chạy tự động cả 5 kịch bản qua CLI và in bảng kết quả")
+    parser.add_argument("--auto-demo", action="store_true", help="Chạy tự động bộ 5 kịch bản canonical qua CLI và in bảng kết quả")
+    parser.add_argument("--include-okiru", action="store_true", help="Khi dùng --auto-demo, chạy thêm kịch bản 5: okiru_scan (lớp thứ 7)")
     args = parser.parse_args()
 
     ATTACKER_PORT = args.port
@@ -679,13 +708,18 @@ if __name__ == "__main__":
         print(f" - Trạm gác AI NIDS: {GUARDIAN_URL}")
         print(f" - Thiết bị IoT đích: {VICTIM_HOST}:{VICTIM_TELNET_PORT}")
         print("=" * 80)
-        for sc_id, title, ip in [
+        demo_scenarios = [
             ("benign_traffic", "KỊCH BẢN 0: LƯU LƯỢNG THIẾT BỊ IoT SẠCH (BENIGN)", "192.168.1.20 (SmartHome-User)"),
             ("mirai_port_scan", "KỊCH BẢN 1: MIRAI HORIZONTAL PORT SCAN (QUÉT CỔNG)", "192.168.1.105 (Attacker-Mirai)"),
             ("mirai_bruteforce", "KỊCH BẢN 2: MIRAI TELNET BRUTE-FORCE (DÒ MẬT KHẨU)", "192.168.1.106 (Attacker-Brute)"),
             ("torii_cnc", "KỊCH BẢN 3: TORII BOTNET C&C COMMUNICATION", "192.168.1.107 (Infected-Torii)"),
-            ("hajime_ddos", "KỊCH BẢN 4: HAJIME BOTNET DDoS SYN FLOOD", "192.168.1.108 (Attacker-DDoS)")
-        ]:
+            ("hajime_ddos", "KỊCH BẢN 4: HAJIME BOTNET DDoS SYN FLOOD", "192.168.1.108 (Attacker-DDoS)"),
+        ]
+        if args.include_okiru:
+            demo_scenarios.append(
+                ("okiru_scan", "KỊCH BẢN 5: OKIRU IOT ROUTER & TELNET SCAN", "192.168.1.109 (Attacker-Okiru)")
+            )
+        for sc_id, title, ip in demo_scenarios:
             print(f"\n>>> Đang chạy: {title}")
             out = launch_scenario(sc_id, attacker_ip=ip, guardian_url=GUARDIAN_URL)
             for r in out:
