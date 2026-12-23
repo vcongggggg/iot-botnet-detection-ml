@@ -1357,6 +1357,11 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         "và (6) Đường cong ngưỡng 0,01–0,95 (Hình 2.14) cho thấy ngưỡng 0,50 duy trì F1 > 99,99% với FPR = 0,14%."
     )
 
+    add_body_para(
+        doc,
+        "Để tránh việc tổng số luồng che khuất khác biệt giữa capture, Notebook 01 bổ sung bảng EDA theo từng scenario và split (Train/Clean Test), kèm số mẫu và tỷ lệ nhãn; bảng này giúp xác nhận độ phủ 23/23 kịch bản và nhận diện capture có thành phần nhãn lệch mạnh. Notebook cũng đo tỷ lệ thiếu trên 12 đặc trưng từ sentinel gốc (NaN, '-', '(empty)', chuỗi rỗng) trước khi chuẩn hóa, rồi đối chiếu median và phân vị 90 (P90) của duration, orig_pkts, orig_ip_bytes và resp_bytes giữa 7 lớp hành vi. Median mô tả mức điển hình, P90 cho thấy đuôi phân phối; hai thống kê được báo cùng support để không diễn giải quá mức lớp Torii rất hiếm (24 mẫu Train, 6 mẫu Clean Test). Đây là EDA mô tả trên split đã qua Data Hygiene; tập Clean Test chỉ dùng để mô tả/đánh giá theo thiết kế, không dùng để fit preprocessing hoặc chọn ngưỡng."
+    )
+
     add_figure_with_caption(doc, "fig3_conn_state_analysis.png", "Hình 2.2: Phân bố trạng thái kết nối Zeek (conn_state) theo nhãn Benign và Malicious", width_inches=5.7)
     add_figure_with_caption(doc, "fig09_protocol_distribution.png", "Hình 2.3: Phân bố giao thức tầng giao vận (TCP, UDP, ICMP) theo nhãn lưu lượng", width_inches=5.6)
     add_figure_with_caption(doc, "fig10_top_ports.png", "Hình 2.4: Top 10 cổng đích bị Botnet tấn công nhiều nhất trong Stratosphere IoT-23", width_inches=5.8)
