@@ -5,12 +5,16 @@ echo ===========================================================================
 echo   RED TEAM (MAY 2) - STRICT BLACK-BOX IoT ATTACK CONSOLE (100%% STANDALONE)
 echo ============================================================================
 set "RED_TARGET_IP="
-set /p "RED_TARGET_IP=Nhap IP May 1 Blue Team (Enter de dung mac dinh 127.0.0.1): "
-if not defined RED_TARGET_IP set "RED_TARGET_IP=127.0.0.1"
+set /p "RED_TARGET_IP=Nhap IPv4 LAN cua May 1 Blue Team (bat buoc, khong nhap localhost): "
+if not defined RED_TARGET_IP (
+    echo [!] Can nhap IP LAN cua May 1 de demo hai may.
+    pause
+    exit /b 1
+)
 
-powershell -NoProfile -Command "if ($env:RED_TARGET_IP -notmatch '^(localhost|[0-9a-fA-F.:]+)$') { exit 1 }"
+powershell -NoProfile -Command "if ($env:RED_TARGET_IP -notmatch '^[0-9.]+$') { exit 1 }; $parsed=$null; if(-not [System.Net.IPAddress]::TryParse($env:RED_TARGET_IP,[ref]$parsed) -or [System.Net.IPAddress]::IsLoopback($parsed) -or $parsed.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) { exit 1 }"
 if errorlevel 1 (
-    echo [!] Dia chi IP muc tieu khong hop le ^(chi cho phep localhost hoac ky tu IP^).
+    echo [!] Nhap IPv4 LAN hop le cua May 1; localhost va IPv6 khong duoc chap nhan cho demo hai may.
     pause
     exit /b 1
 )
@@ -27,7 +31,7 @@ if not defined RED_CONSOLE_TOKEN (
 ) else (
     echo [+] RED_CONSOLE_TOKEN da duoc nap tu bien moi truong ^(khong in ra man hinh^).
 )
-start "RED TEAM - BLACK-BOX CONSOLE (:9091)" cmd /k "python "%~dp0blackbox_attacker.py" --host 127.0.0.1 --port 9091"
+start "RED TEAM - BLACK-BOX CONSOLE (:9091)" cmd /k "python "%~dp0blackbox_attacker.py" --host 127.0.0.1 --port 9091 --target-ip %RED_TARGET_IP%"
 
 powershell -NoProfile -Command "for($i=0;$i -lt 30;$i++){try{$r=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:9091/api/history' -TimeoutSec 1; if($r.StatusCode -eq 200){exit 0}}catch{}; Start-Sleep -Milliseconds 300}; exit 1"
 if errorlevel 1 (
