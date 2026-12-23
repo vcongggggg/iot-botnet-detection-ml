@@ -27,68 +27,312 @@ def render_iot_portal_html(
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{title}</title>
     <style>
-        body {{ font-family: 'Segoe UI', Arial, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }}
-        .container {{ max-width: 960px; margin: 0 auto; }}
-        .header {{ background: #1e293b; padding: 20px 24px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; }}
-        .badge {{ background: #10b981; color: #052e16; padding: 6px 14px; border-radius: 20px; font-weight: 700; font-size: 13px; }}
-        .grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 20px; }}
-        .card {{ background: #1e293b; padding: 20px; border-radius: 12px; border: 1px solid #334155; }}
-        .card h3 {{ margin-top: 0; color: #94a3b8; font-size: 14px; text-transform: uppercase; }}
-        .val {{ font-size: 26px; font-weight: 700; color: #38bdf8; margin: 8px 0; }}
-        .btn {{ background: #2563eb; color: white; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; margin-right: 10px; }}
-        .btn:hover {{ background: #1d4ed8; }}
+        :root {{
+            --bg: #f5f5f2;
+            --surface: #ffffff;
+            --surface-2: #efefea;
+            --border: #dcdcd5;
+            --text: #18181b;
+            --muted: #62626b;
+            --dim: #8a8a93;
+            --accent: #0f766e;
+            --accent-soft: #ecfdf5;
+            --accent-border: #99f6e4;
+            --sans: 'Inter', 'SF Pro Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+        }}
+        * {{ box-sizing: border-box; }}
+        html, body {{ margin: 0; padding: 0; }}
+        body {{
+            font-family: var(--sans);
+            background: var(--bg);
+            color: var(--text);
+            padding: 32px 20px;
+            font-size: 13.5px;
+            line-height: 1.45;
+            -webkit-font-smoothing: antialiased;
+        }}
+        .container {{ max-width: 920px; margin: 0 auto; }}
+        .header {{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 18px 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }}
+        .brand {{ display: flex; align-items: center; gap: 14px; }}
+        .icon-box {{
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            display: grid;
+            place-items: center;
+            color: var(--text);
+            flex-shrink: 0;
+        }}
+        .header h1 {{
+            margin: 0;
+            font-size: 17px;
+            font-weight: 650;
+            letter-spacing: -0.02em;
+        }}
+        .meta {{
+            margin: 4px 0 0 0;
+            color: var(--muted);
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }}
+        .meta code {{
+            font-family: var(--mono);
+            font-size: 11px;
+            background: var(--surface-2);
+            padding: 1px 6px;
+            border-radius: 4px;
+            color: var(--text);
+        }}
+        .status-pill {{
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            border: 1px solid var(--accent-border);
+            padding: 5px 11px;
+            border-radius: 5px;
+            font-family: var(--mono);
+            font-weight: 600;
+            font-size: 11px;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+        }}
+        .status-dot {{
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+        }}
+        .telemetry-strip {{
+            margin-top: 16px;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }}
+        .metric {{
+            padding: 20px 22px;
+            border-right: 1px solid var(--border);
+        }}
+        .metric:last-child {{ border-right: none; }}
+        .metric-label {{
+            font-size: 11px;
+            color: var(--dim);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            font-weight: 600;
+        }}
+        .metric-val {{
+            font-family: var(--mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 26px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            color: var(--text);
+            margin: 8px 0 4px;
+        }}
+        .metric-val.state {{
+            font-size: 19px;
+            color: var(--accent);
+        }}
+        .metric-sub {{
+            font-size: 12px;
+            color: var(--muted);
+        }}
+        .panel {{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-top: 16px;
+            overflow: hidden;
+        }}
+        .panel-head {{
+            padding: 13px 22px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }}
+        .panel-head h2 {{
+            margin: 0;
+            font-size: 13px;
+            font-weight: 600;
+        }}
+        .panel-head span {{
+            font-size: 11.5px;
+            color: var(--dim);
+        }}
+        .panel-body {{
+            padding: 18px 22px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }}
+        .btn {{
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            height: 36px;
+            padding: 0 15px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 12.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }}
+        .btn:hover {{ background: var(--surface-2); border-color: #c2c2ba; }}
+        .btn:active {{ transform: translateY(1px); }}
+        .btn-primary {{
+            background: #18181b;
+            border-color: #18181b;
+            color: #fff;
+        }}
+        .btn-primary:hover {{ background: #27272a; border-color: #27272a; }}
+        .status-bar {{
+            padding: 10px 22px;
+            border-top: 1px solid var(--border);
+            background: #fafaf7;
+            font-family: var(--mono);
+            font-size: 11.5px;
+            color: var(--muted);
+            min-height: 38px;
+            display: flex;
+            align-items: center;
+        }}
+        .status-bar.ok {{ color: var(--accent); }}
+        .status-bar.err {{ color: #be123c; background: #fff1f2; }}
+        .footnote {{
+            margin-top: 14px;
+            font-size: 11.5px;
+            color: var(--dim);
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }}
+        @media (max-width: 720px) {{
+            .telemetry-strip {{ grid-template-columns: 1fr; }}
+            .metric {{ border-right: none; border-bottom: 1px solid var(--border); }}
+            .metric:last-child {{ border-bottom: none; }}
+        }}
     </style>
 </head>
 <body>
     <div class="container">
-        <div class="header">
-            <div>
-                <h2 style="margin:0;">📹 Thiết Bị IoT: {ds['device_name']} ({heading_suffix})</h2>
-                <p style="margin:4px 0 0 0; color:#94a3b8; font-size:14px;">Firmware: {ds['firmware']} | Cổng HTTP: {http_port} | Cổng Telnet: {telnet_port}</p>
+        <header class="header">
+            <div class="brand">
+                <div class="icon-box" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                </div>
+                <div>
+                    <h1>{ds['device_name']} &middot; {heading_suffix}</h1>
+                    <p class="meta">
+                        <span>Firmware <code>{ds['firmware']}</code></span>
+                        <span>HTTP <code>:{http_port}</code></span>
+                        <span>Telnet <code>:{telnet_port}</code></span>
+                    </p>
+                </div>
             </div>
-            <span class="badge">{badge_text}</span>
-        </div>
-        <div class="grid">
-            <div class="card">
-                <h3>Nhiệt độ & Độ ẩm cảm biến</h3>
-                <div class="val" id="temp">{ds['temperature']} °C / {ds['humidity']}%</div>
-                <p style="color:#64748b; font-size:13px;">Cập nhật lúc: <span id="time">{ds['last_update']}</span></p>
+            <span class="status-pill"><span class="status-dot"></span>{badge_text.lstrip("● ")}</span>
+        </header>
+
+        <section class="telemetry-strip" aria-label="Device Telemetry">
+            <div class="metric">
+                <div class="metric-label">Environment</div>
+                <div class="metric-val" id="temp">{ds['temperature']} &deg;C / {ds['humidity']}%</div>
+                <div class="metric-sub">Updated <span id="time" style="font-family:var(--mono);">{ds['last_update']}</span></div>
             </div>
-            <div class="card">
-                <h3>Trạng thái Camera & Cửa</h3>
-                <div class="val" style="color:#4ade80; font-size:20px;" id="lock">{ds['door_lock']}</div>
-                <p style="color:#94a3b8; font-size:13px;">Chế độ: {ds['camera_mode']}</p>
+            <div class="metric">
+                <div class="metric-label">Door Lock &amp; Camera</div>
+                <div class="metric-val state" id="lock">{ds['door_lock']}</div>
+                <div class="metric-sub">{ds['camera_mode']}</div>
             </div>
-            <div class="card">
-                <h3>Gói tin cảm biến đã gửi</h3>
-                <div class="val" id="cnt">{ds['telemetry_sent']}</div>
-                <p style="color:#64748b; font-size:13px;">{telemetry_note}</p>
+            <div class="metric">
+                <div class="metric-label">Telemetry Packets</div>
+                <div class="metric-val" id="cnt">{ds['telemetry_sent']}</div>
+                <div class="metric-sub">{telemetry_note}</div>
             </div>
-        </div>
-        <div class="card" style="margin-top:20px;">
-            <h3>Điều khiển thiết bị của Người sử dụng (Tạo luồng mạng Benign thực tế)</h3>
-            <button class="btn" onclick="sendNormalAction('sync_ntp')">🔄 Đồng bộ thời gian NTP (Port 123)</button>
-            <button class="btn" onclick="sendNormalAction('send_mqtt')">📡 Gửi gói tin cảm biến MQTT (Port 1883)</button>
-            <button class="btn" onclick="sendNormalAction('toggle_lock')">🔒 Đổi trạng thái Khóa cửa thông minh</button>
-            <span id="msg" style="margin-left:12px; color:#4ade80; font-weight:600;"></span>
+        </section>
+
+        <section class="panel">
+            <div class="panel-head">
+                <h2>Device Actions</h2>
+                <span>Generates normal device traffic</span>
+            </div>
+            <div class="panel-body">
+                <button class="btn btn-primary" onclick="sendNormalAction('sync_ntp')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    Sync NTP (UDP 123)
+                </button>
+                <button class="btn" onclick="sendNormalAction('send_mqtt')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+                    Publish MQTT (TCP 1883)
+                </button>
+                <button class="btn" onclick="sendNormalAction('toggle_lock')">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    Toggle Door Lock
+                </button>
+            </div>
+            <div class="status-bar" id="msg">Ready.</div>
+        </section>
+
+        <div class="footnote">
+            <span>Embedded Appliance Portal &middot; Fail-closed access control</span>
+            <span>Auto-refresh 2s</span>
         </div>
     </div>
     <script>
         async function sendNormalAction(act) {{
-            const res = await fetch('/api/user_action?act=' + encodeURIComponent(act), {{method: 'POST'}});
-            const data = await res.json();
-            document.getElementById('msg').innerText = data.message || data.error || ('HTTP ' + res.status);
-            refreshStatus();
+            const msgEl = document.getElementById('msg');
+            try {{
+                const res = await fetch('/api/user_action?act=' + encodeURIComponent(act), {{method: 'POST'}});
+                const data = await res.json().catch(() => ({{}}));
+                msgEl.innerText = data.message || data.error || ('HTTP ' + res.status);
+                msgEl.className = res.ok ? 'status-bar ok' : 'status-bar err';
+                if (res.ok) refreshStatus();
+            }} catch (e) {{
+                msgEl.innerText = 'Connection error: ' + e.message;
+                msgEl.className = 'status-bar err';
+            }}
         }}
         async function refreshStatus() {{
-            const res = await fetch('/api/status');
-            const d = await res.json();
-            document.getElementById('temp').innerText = d.temperature + ' °C / ' + d.humidity + '%';
-            document.getElementById('lock').innerText = d.door_lock;
-            document.getElementById('cnt').innerText = d.telemetry_sent;
-            document.getElementById('time').innerText = d.last_update;
+            try {{
+                const res = await fetch('/api/status');
+                if (!res.ok) return;
+                const d = await res.json();
+                document.getElementById('temp').innerText = d.temperature + ' °C / ' + d.humidity + '%';
+                document.getElementById('lock').innerText = d.door_lock;
+                document.getElementById('cnt').innerText = d.telemetry_sent;
+                document.getElementById('time').innerText = d.last_update;
+            }} catch (e) {{}}
         }}
         setInterval(refreshStatus, 2000);
     </script>

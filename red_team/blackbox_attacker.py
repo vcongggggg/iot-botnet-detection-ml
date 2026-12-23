@@ -643,120 +643,414 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>RED TEAM // STRICT BLACK-BOX IoT ATTACK CONSOLE</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Red Team · Black-Box Probe Console</title>
     <style>
+        :root {{
+            --bg: #0b0b0c;
+            --surface: #121214;
+            --surface-2: #18181b;
+            --border: #252529;
+            --border-strong: #34343b;
+            --text: #f4f4f5;
+            --muted: #9a9aa3;
+            --dim: #71717a;
+            --red: #ef4444;
+            --red-soft: rgba(239, 68, 68, 0.11);
+            --green: #10b981;
+            --green-soft: rgba(16, 185, 129, 0.11);
+            --sans: 'Inter', 'SF Pro Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            --mono: 'JetBrains Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+        }}
         * {{ box-sizing: border-box; }}
-        body {{ font-family: 'Consolas', 'Segoe UI', monospace; background: #09090b; color: #f4f4f5; margin: 0; padding: 22px; }}
-        .container {{ max-width: 1080px; margin: 0 auto; }}
-        .header {{ background: #18181b; border: 1px solid #dc2626; border-radius: 12px; padding: 16px 22px; display: flex; justify-content: space-between; align-items: center; }}
-        .header h1 {{ margin: 0; font-size: 20px; color: #f87171; }}
-        .header p {{ margin: 4px 0 0 0; font-size: 12px; color: #a1a1aa; }}
-        .badge {{ background: #991b1b; color: #fecaca; border: 1px solid #ef4444; padding: 6px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; }}
-        .kpi-strip {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 14px; }}
-        .kpi {{ background: #18181b; border: 1px solid #27272a; border-radius: 10px; padding: 12px 14px; }}
-        .kpi-label {{ font-size: 11px; color: #a1a1aa; text-transform: uppercase; }}
-        .kpi-val {{ font-size: 24px; font-weight: 800; margin-top: 4px; color: #38bdf8; }}
-        .target-bar {{ background: #18181b; border: 1px solid #27272a; border-radius: 10px; padding: 12px 16px; margin-top: 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }}
-        input {{ background: #09090b; border: 1px solid #3f3f46; color: #38bdf8; padding: 8px 12px; border-radius: 6px; font-family: monospace; }}
-        .grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }}
-        .card {{ background: #18181b; border: 1px solid #27272a; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }}
-        .card h3 {{ margin: 0 0 6px 0; font-size: 14px; color: #fca5a5; }}
-        .card p {{ margin: 0 0 10px 0; font-size: 12px; color: #a1a1aa; line-height: 1.45; }}
-        .btn {{ width: 100%; padding: 10px; border: none; border-radius: 7px; font-weight: 700; cursor: pointer; font-size: 12px; }}
-        .btn-atk {{ background: #dc2626; color: white; }}
-        .btn-atk:hover {{ background: #b91c1c; }}
-        .btn-ben {{ background: #059669; color: white; }}
-        .btn-iso {{ background: #0284c7; color: white; }}
-        .log-panel {{ background: #09090b; border: 1px solid #27272a; border-radius: 10px; padding: 14px; margin-top: 14px; }}
+        html, body {{ margin: 0; padding: 0; }}
+        body {{
+            font-family: var(--sans);
+            background-color: var(--bg);
+            background-image: linear-gradient(to right, rgba(255,255,255,0.025) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(255,255,255,0.025) 1px, transparent 1px);
+            background-size: 32px 32px;
+            color: var(--text);
+            padding: 20px 22px 30px;
+            font-size: 13px;
+            line-height: 1.45;
+            -webkit-font-smoothing: antialiased;
+        }}
+        .container {{ max-width: 1140px; margin: 0 auto; }}
+        .header {{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-top: 2px solid var(--red);
+            border-radius: 8px;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }}
+        .brand {{ display: flex; align-items: center; gap: 12px; }}
+        .mark {{
+            width: 34px;
+            height: 34px;
+            border-radius: 7px;
+            background: var(--red-soft);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            color: #f87171;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }}
+        .header h1 {{
+            margin: 0;
+            font-size: 15.5px;
+            font-weight: 600;
+            letter-spacing: -0.015em;
+        }}
+        .header p {{ margin: 2px 0 0 0; font-size: 12px; color: var(--muted); }}
+        .badge {{
+            font-family: var(--mono);
+            font-size: 10.5px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            color: #fca5a5;
+            background: var(--red-soft);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            padding: 4px 9px;
+            border-radius: 4px;
+        }}
+        .kpi-strip {{
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            margin-top: 14px;
+        }}
+        .kpi {{
+            padding: 13px 16px;
+            border-right: 1px solid var(--border);
+        }}
+        .kpi:last-child {{ border-right: none; }}
+        .kpi-label {{
+            font-size: 10.5px;
+            color: var(--dim);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }}
+        .dot {{ width: 6px; height: 6px; border-radius: 50%; }}
+        .kpi-val {{
+            font-family: var(--mono);
+            font-variant-numeric: tabular-nums;
+            font-size: 22px;
+            font-weight: 600;
+            margin-top: 5px;
+            color: var(--text);
+        }}
+        .target-bar {{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 16px;
+            margin-top: 14px;
+            display: grid;
+            grid-template-columns: 1.4fr 0.6fr 0.6fr 0.6fr 1.2fr;
+            gap: 10px;
+        }}
+        .field label {{
+            display: block;
+            font-size: 10.5px;
+            color: var(--dim);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }}
+        input {{
+            width: 100%;
+            height: 32px;
+            background: var(--bg);
+            border: 1px solid var(--border-strong);
+            color: var(--text);
+            padding: 0 10px;
+            border-radius: 5px;
+            font-family: var(--mono);
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.15s;
+        }}
+        input:focus {{ border-color: var(--red); }}
+        .notice {{
+            display: none;
+            margin-top: 12px;
+            padding: 9px 12px;
+            border-radius: 6px;
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            background: var(--red-soft);
+            color: #fca5a5;
+            font-size: 12px;
+            font-family: var(--mono);
+        }}
+        .grid {{
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 14px;
+        }}
+        .card {{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+            transition: border-color 0.15s;
+        }}
+        .card:hover {{ border-color: var(--border-strong); }}
+        .card-head {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+        }}
+        .card h3 {{ margin: 0; font-size: 13.5px; font-weight: 600; color: var(--text); }}
+        .tag {{
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--muted);
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            padding: 1px 6px;
+            border-radius: 4px;
+            white-space: nowrap;
+        }}
+        .card p {{ margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }}
+        .btn {{
+            width: 100%;
+            height: 32px;
+            border-radius: 5px;
+            border: 1px solid var(--border-strong);
+            background: var(--surface-2);
+            color: var(--text);
+            font-family: var(--sans);
+            font-weight: 500;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }}
+        .btn:hover {{ background: #232329; }}
+        .btn:disabled {{ opacity: 0.5; cursor: wait; }}
+        .btn-atk {{
+            background: #b91c1c;
+            border-color: #ef4444;
+            color: #fff;
+            font-weight: 600;
+        }}
+        .btn-atk:hover {{ background: #dc2626; }}
+        .btn-ben {{
+            background: var(--green-soft);
+            border-color: rgba(16, 185, 129, 0.4);
+            color: #6ee7b7;
+        }}
+        .btn-ben:hover {{ background: rgba(16, 185, 129, 0.2); }}
+        .log-panel {{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+            margin-top: 14px;
+        }}
+        .log-head {{
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }}
+        .log-head h2 {{ margin: 0; font-size: 12.5px; font-weight: 600; }}
+        .table-wrap {{ overflow-x: auto; max-height: 380px; overflow-y: auto; }}
         table {{ width: 100%; border-collapse: collapse; font-size: 12px; }}
-        th {{ text-align: left; padding: 8px; background: #18181b; color: #a1a1aa; border-bottom: 1px solid #27272a; }}
-        td {{ padding: 7px 8px; border-bottom: 1px solid #18181b; }}
+        th {{
+            position: sticky;
+            top: 0;
+            text-align: left;
+            padding: 8px 10px;
+            background: var(--surface-2);
+            color: var(--dim);
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }}
+        td {{
+            padding: 7px 10px;
+            border-bottom: 1px solid #1b1b20;
+            font-family: var(--mono);
+            font-size: 11.5px;
+            font-variant-numeric: tabular-nums;
+            vertical-align: middle;
+        }}
+        .row-blk td:first-child {{ box-shadow: inset 2px 0 0 var(--red); }}
+        .row-ok td:first-child {{ box-shadow: inset 2px 0 0 var(--green); }}
+        .pill {{
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 10.5px;
+            font-weight: 600;
+            white-space: nowrap;
+        }}
+        .pill-blk {{ background: var(--red-soft); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }}
+        .pill-ok {{ background: var(--green-soft); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }}
+        .empty {{ padding: 24px; text-align: center; color: var(--dim); font-family: var(--sans); }}
+        @media (max-width: 900px) {{
+            .target-bar {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+            .grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+            .kpi-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+        }}
+        @media (max-width: 600px) {{
+            .grid {{ grid-template-columns: 1fr; }}
+        }}
     </style>
 </head>
 <body>
     <div class="container">
-        <div class="header">
-            <div>
-                <h1>RED TEAM // STRICT BLACK-BOX IoT ATTACK CONSOLE</h1>
-                <p>Blind Network View (Pure TCP/HTTP &bull; Zero SOC Telemetry &bull; Standalone Machine 2)</p>
+        <header class="header">
+            <div class="brand">
+                <div class="mark" aria-hidden="true">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                </div>
+                <div>
+                    <h1>Red Team · Black-Box Probe Console</h1>
+                    <p>Pure TCP/UDP/HTTP probes &middot; Zero SOC telemetry &middot; Standalone stdlib client</p>
+                </div>
             </div>
-            <span class="badge">BLIND BLACK-BOX MODE</span>
-        </div>
+            <span class="badge">BLIND BLACK-BOX</span>
+        </header>
 
-        <div class="kpi-strip">
+        <section class="kpi-strip">
             <div class="kpi"><div class="kpi-label">Probes Sent</div><div class="kpi-val" id="k-sent">0</div></div>
-            <div class="kpi"><div class="kpi-label">Allowed / Open</div><div class="kpi-val" id="k-open" style="color:#4ade80;">0</div></div>
-            <div class="kpi"><div class="kpi-label">Blocked (403 / RST)</div><div class="kpi-val" id="k-blk" style="color:#f87171;">0</div></div>
-            <div class="kpi"><div class="kpi-label">Avg RTT</div><div class="kpi-val" id="k-rtt" style="color:#c084fc;">-- ms</div></div>
-        </div>
+            <div class="kpi"><div class="kpi-label"><span class="dot" style="background:var(--green);"></span>Allowed / Open</div><div class="kpi-val" id="k-open">0</div></div>
+            <div class="kpi"><div class="kpi-label"><span class="dot" style="background:var(--red);"></span>Blocked (403 / RST)</div><div class="kpi-val" id="k-blk">0</div></div>
+            <div class="kpi"><div class="kpi-label">Avg RTT</div><div class="kpi-val" id="k-rtt">-- ms</div></div>
+        </section>
 
-        <div class="target-bar">
-            <span>Target IoT IP (Máy 1):</span>
-            <input type="text" id="targetIp" value="{default_target_ip}" style="width:170px;">
-            <span>HTTP Port:</span>
-            <input type="number" id="httpPort" value="{http_port}" style="width:82px;">
-            <span>Telnet Port:</span>
-            <input type="number" id="telnetPort" value="{telnet_port}" style="width:82px;">
-            <span>Flood Port:</span>
-            <input type="number" id="floodPort" value="{flood_port}" style="width:82px;">
-            <span>Console Token:</span>
-            <input type="password" id="consoleToken" placeholder="RED_CONSOLE_TOKEN" style="width:150px;">
-        </div>
+        <section class="target-bar">
+            <div class="field">
+                <label for="targetIp">Target IP (Blue Team)</label>
+                <input type="text" id="targetIp" value="{default_target_ip}">
+            </div>
+            <div class="field">
+                <label for="httpPort">HTTP</label>
+                <input type="number" id="httpPort" value="{http_port}">
+            </div>
+            <div class="field">
+                <label for="telnetPort">Telnet</label>
+                <input type="number" id="telnetPort" value="{telnet_port}">
+            </div>
+            <div class="field">
+                <label for="floodPort">Flood</label>
+                <input type="number" id="floodPort" value="{flood_port}">
+            </div>
+            <div class="field">
+                <label for="consoleToken">Console Token</label>
+                <input type="password" id="consoleToken" placeholder="RED_CONSOLE_TOKEN" autocomplete="off">
+            </div>
+        </section>
 
-        <div class="grid">
-            <div class="card">
-                <div><h3>1. Benign User Traffic</h3><p>Gửi HTTP GET / và POST /api/user_action thật để kiểm chứng kết nối hợp lệ hoặc HTTP 403 khi IP bị chặn.</p></div>
-                <button class="btn btn-ben" onclick="launch('benign_user')">Run Benign HTTP User</button>
-            </div>
-            <div class="card">
-                <div><h3>2. Mirai TCP Port Scan</h3><p>Quét cổng TCP thật trên 2323, 2222, 5555, 7547, 8080, 37215, 8088 (không gửi payload, đo RST/OPEN).</p></div>
-                <button class="btn btn-atk" onclick="launch('mirai_port_scan')">Launch Mirai Port Scan</button>
-            </div>
-            <div class="card">
-                <div><h3>3. Mirai Telnet Brute-Force</h3><p>Mở 6 kết nối TCP thật vào cổng 2323, đọc banner và thử mật khẩu mặc định Mirai.</p></div>
-                <button class="btn btn-atk" onclick="launch('mirai_bruteforce')">Launch Telnet Brute-Force</button>
-            </div>
-            <div class="card">
-                <div><h3>4. Torii C&amp;C Beacon</h3><p>Gửi gói beacon thật qua TCP tới cổng 4444, 6667, 8443 và kiểm tra phản hồi ACK hoặc TCP RST.</p></div>
-                <button class="btn btn-atk" onclick="launch('torii_cnc')">Launch Torii C&amp;C Beacon</button>
-            </div>
-            <div class="card">
-                <div><h3>5. Hajime TCP Flood</h3><p>Bắn dồn dập 10 burst TCP payload 16 KB tới cổng 8080 để kiểm tra ngắt kết nối IPS.</p></div>
-                <button class="btn btn-atk" onclick="launch('hajime_flood')">Launch Hajime TCP Flood</button>
-            </div>
-            <div class="card">
-                <div><h3>6. Okiru Router &amp; Telnet Scan</h3><p>Quét TCP thật các cổng mục tiêu Okiru (2323, 37215, 52869 Realtek, 8080, 8088).</p></div>
-                <button class="btn btn-atk" onclick="launch('okiru_scan')">Launch Okiru Scan</button>
-            </div>
-            <div class="card" style="grid-column: span 3;">
-                <div><h3>7. Verify Isolation (:5000)</h3><p>Chứng minh Red Team không thể chạm tới cổng quản trị nội bộ :5000 trên Máy 1.</p></div>
-                <button class="btn btn-iso" onclick="launch('verify_isolation')">Probe Internal Port :5000</button>
-            </div>
-        </div>
+        <div id="noticeBox" class="notice" role="alert"></div>
 
-        <div class="log-panel">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Time</th>
-                        <th>Scenario</th>
-                        <th>Target</th>
-                        <th>Proto</th>
-                        <th>Sent / Recv</th>
-                        <th>RTT</th>
-                        <th>Network Outcome</th>
-                        <th>Detail</th>
-                    </tr>
-                </thead>
-                <tbody id="probeBody"></tbody>
-            </table>
-        </div>
+        <section class="grid">
+            <div class="card">
+                <div>
+                    <div class="card-head"><h3>Benign HTTP User</h3><span class="tag">HTTP GET/POST</span></div>
+                    <p>Gửi request hợp lệ tới cổng HTTP để kiểm chứng trạng thái cho phép (200) hoặc bị khóa (403).</p>
+                </div>
+                <button class="btn btn-ben" onclick="launch('benign_user', this)">Run Benign Probe</button>
+            </div>
+            <div class="card">
+                <div>
+                    <div class="card-head"><h3>Mirai TCP Port Scan</h3><span class="tag">7 Ports</span></div>
+                    <p>Quét TCP thật trên 2323, 2222, 5555, 7547, 8080, 37215, 8088 để đo OPEN / RST.</p>
+                </div>
+                <button class="btn btn-atk" onclick="launch('mirai_port_scan', this)">Run Port Scan</button>
+            </div>
+            <div class="card">
+                <div>
+                    <div class="card-head"><h3>Telnet Brute-Force</h3><span class="tag">TCP 2323</span></div>
+                    <p>Mở 6 phiên TCP thật, đọc banner và thử mật khẩu mặc định Mirai.</p>
+                </div>
+                <button class="btn btn-atk" onclick="launch('mirai_bruteforce', this)">Run Brute-Force</button>
+            </div>
+            <div class="card">
+                <div>
+                    <div class="card-head"><h3>Torii C&amp;C Beacon</h3><span class="tag">4444/6667/8443</span></div>
+                    <p>Gửi beacon TCP qua các cổng C&amp;C nhạy cảm và ghi nhận ACK hay TCP RST.</p>
+                </div>
+                <button class="btn btn-atk" onclick="launch('torii_cnc', this)">Run C&amp;C Beacon</button>
+            </div>
+            <div class="card">
+                <div>
+                    <div class="card-head"><h3>Hajime TCP Flood</h3><span class="tag">10 &times; 16 KB</span></div>
+                    <p>Bắn burst TCP payload dồn dập tới cổng Flood để kiểm tra ngắt kết nối IPS.</p>
+                </div>
+                <button class="btn btn-atk" onclick="launch('hajime_flood', this)">Run TCP Flood</button>
+            </div>
+            <div class="card">
+                <div>
+                    <div class="card-head"><h3>Verify Isolation</h3><span class="tag">TCP 5000</span></div>
+                    <p>Xác minh Red Team không thể chạm tới cổng quản trị nội bộ :5000 trên Máy 1.</p>
+                </div>
+                <button class="btn" onclick="launch('verify_isolation', this)">Probe Port :5000</button>
+            </div>
+        </section>
+
+        <section class="log-panel">
+            <div class="log-head">
+                <h2>Probe History</h2>
+                <span class="tag" id="probeCount">0 records</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Scenario</th>
+                            <th>Target</th>
+                            <th>Proto</th>
+                            <th>Tx / Rx</th>
+                            <th>RTT</th>
+                            <th>Outcome</th>
+                            <th>Detail</th>
+                        </tr>
+                    </thead>
+                    <tbody id="probeBody">
+                        <tr><td colspan="8" class="empty">Chưa có probe nào được gửi.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </div>
 
     <script>
         function escapeHtml(s) {{
             if (s === null || s === undefined) return '';
             return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+        }}
+        function showNotice(msg) {{
+            const el = document.getElementById('noticeBox');
+            el.textContent = msg;
+            el.style.display = 'block';
+            setTimeout(() => {{ el.style.display = 'none'; }}, 4500);
         }}
         async function refreshHistory() {{
             const res = await fetch('/api/history');
@@ -771,42 +1065,51 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
             document.getElementById('k-open').innerText = openCnt;
             document.getElementById('k-blk').innerText = blkCnt;
             document.getElementById('k-rtt').innerText = sent > 0 ? (rttSum / sent).toFixed(2) + ' ms' : '-- ms';
+            document.getElementById('probeCount').innerText = sent + ' records';
+            if (rows.length === 0) {{
+                document.getElementById('probeBody').innerHTML = '<tr><td colspan="8" class="empty">Chưa có probe nào được gửi.</td></tr>';
+                return;
+            }}
             document.getElementById('probeBody').innerHTML = rows.slice(0, 40).map(r => {{
                 const blk = String(r.outcome).includes('BLOCKED') || String(r.outcome).includes('EXPOSED');
-                const color = blk ? '#f87171' : '#4ade80';
-                return `<tr>
-                    <td>${{escapeHtml(r.time)}}</td>
+                return `<tr class="${{blk ? 'row-blk' : 'row-ok'}}">
+                    <td style="color:#9a9aa3;">${{escapeHtml(r.time)}}</td>
                     <td>${{escapeHtml(r.scenario)}}</td>
                     <td>${{escapeHtml(r.target)}}</td>
-                    <td>${{escapeHtml(r.proto)}}</td>
-                    <td>${{r.bytes_sent}}B / ${{r.bytes_recv}}B</td>
+                    <td style="color:#9a9aa3;">${{escapeHtml(r.proto)}}</td>
+                    <td style="color:#9a9aa3;">${{r.bytes_sent}} / ${{r.bytes_recv}} B</td>
                     <td>${{r.rtt_ms}} ms</td>
-                    <td style="font-weight:700; color:${{color}};">${{escapeHtml(r.outcome)}}</td>
-                    <td style="color:#a1a1aa;">${{escapeHtml(r.detail)}}</td>
+                    <td><span class="pill ${{blk ? 'pill-blk' : 'pill-ok'}}">${{escapeHtml(r.outcome)}}</span></td>
+                    <td style="color:#9a9aa3; font-family:var(--sans);">${{escapeHtml(r.detail)}}</td>
                 </tr>`;
             }}).join('');
         }}
-        async function launch(scenario) {{
+        async function launch(scenario, btn) {{
             const tokenEl = document.getElementById('consoleToken');
             const token = tokenEl.value;
             try {{ sessionStorage.setItem('redConsoleToken', token); }} catch (e) {{}}
-            const body = {{
-                scenario,
-                target_ip: document.getElementById('targetIp').value.trim(),
-                http_port: Number(document.getElementById('httpPort').value),
-                telnet_port: Number(document.getElementById('telnetPort').value),
-                flood_port: Number(document.getElementById('floodPort').value),
-            }};
-            const res = await fetch('/api/launch', {{
-                method: 'POST',
-                headers: {{'Content-Type': 'application/json', 'X-Red-Console-Token': token}},
-                body: JSON.stringify(body),
-            }});
-            const data = await res.json();
-            if (!res.ok) {{
-                alert('Error: ' + (data.message || res.status));
+            if (btn) btn.disabled = true;
+            try {{
+                const body = {{
+                    scenario,
+                    target_ip: document.getElementById('targetIp').value.trim(),
+                    http_port: Number(document.getElementById('httpPort').value),
+                    telnet_port: Number(document.getElementById('telnetPort').value),
+                    flood_port: Number(document.getElementById('floodPort').value),
+                }};
+                const res = await fetch('/api/launch', {{
+                    method: 'POST',
+                    headers: {{'Content-Type': 'application/json', 'X-Red-Console-Token': token}},
+                    body: JSON.stringify(body),
+                }});
+                const data = await res.json().catch(() => ({{}}));
+                if (!res.ok) {{
+                    showNotice('HTTP ' + res.status + ' · ' + (data.message || 'Request rejected'));
+                }}
+                await refreshHistory();
+            }} finally {{
+                if (btn) btn.disabled = false;
             }}
-            await refreshHistory();
         }}
         try {{
             const saved = sessionStorage.getItem('redConsoleToken');
