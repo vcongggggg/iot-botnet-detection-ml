@@ -661,7 +661,7 @@ def verify_pdfs(base_dir: str) -> List[str]:
     errors: List[str] = []
     min_bytes = 50 * 1024
     expected_pages = {
-        "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf": 55,
+        "Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf": 56,
         "Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf": 14,
     }
     for pdf_name, exp_pages in expected_pages.items():

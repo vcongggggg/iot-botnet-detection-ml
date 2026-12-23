@@ -995,7 +995,7 @@ def build_presentation() -> None:
     tx11d, ty11d, tw11d = add_card_shell(
         s11, 7.03, 3.82, 5.75, 3.00, fill=TINT_BLUE, border=BORDER_BLUE,
         badge_text="02", badge_color=NAVY,
-        title="6 lớp bảo vệ tự kiểm thử (36/36 PyTest)", title_size=15.5,
+        title="6 lớp bảo vệ tự kiểm thử (44/44 PyTest)", title_size=15.5,
     )
     add_bullets(s11, tx11d, ty11d + 0.04, tw11d, 2.30, [
         ("Chống lách & chèn mã", "Kiểm tra IP-Blacklist trước; lọc mã độc XSS trên giao diện SOC."),

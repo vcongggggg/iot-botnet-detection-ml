@@ -2,7 +2,7 @@
 
 - **Đề tài:** Phát hiện và Phân loại Hành vi Mã độc Botnet trên thiết bị IoT (Mirai, Hajime, Okiru, Torii) sử dụng Machine Learning
 - **Nhóm thực hiện:** Nhóm 4 — Nguyễn Công Minh (`102230306`) & Ngô Văn Công (`102230284`)
-- **Nhánh Git phát triển:** `feat/iot23-full-23-scenarios`
+- **Nhánh Git phát triển:** `main` (đã merge `feat/iot23-full-23-scenarios` và PR #2 của Minh)
 - **Bảo toàn phiên bản cũ (V1 — 11 kịch bản):** Toàn bộ nhánh `main` và `fix/iot-ponytail-001` giữ nguyên 100% tại commit `7f86fa0`; các tệp `train_set.csv`, `test_set.csv`, `IoT23_Diverse_Combined_1GB.csv` không bị ghi đè (`git checkout main` để quay về ngay bất kỳ lúc nào).
 
 ---
@@ -84,12 +84,12 @@
   - `report_assets/fig1_2_ml_pipeline_steps.png`: Quy trình 6 bước dữ liệu 23s, Data Hygiene & huấn luyện (`Hình 1.2` DOCX).
   - `report_assets/fig3_5_live_defense_flow.png`: Lưu đồ xử lý luồng thời gian thực & Fail-Closed `503` (`Hình 3.5` DOCX).
 - **Toàn bộ deliverables đã cập nhật & đồng bộ 100%:**
-  - `Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx` & `.pdf` (**55 trang**, 48 caption hội tụ, **29 ảnh** `report_assets/`).
+  - `Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx` & `.pdf` (**56 trang**, 48 caption hội tụ, **29 ảnh** `report_assets/`).
   - `Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx` & `.pdf` (**14 slide**).
   - `01_IoT23_EDA_and_Training.ipynb` & `02_IoT23_Model_Evaluation_and_Testing.ipynb` (đã chạy toàn bộ không lỗi).
   - Tất cả 9 file Markdown (0 LaTeX): `README.md`, `BAO_CAO_23_KICH_BAN_V2.md`, `BAO_CAO_DANH_GIA_NANG_CAO_OOD_ABLATION.md`, `TONG_QUAN_PROJECT_VA_PIPELINE_IOT_NIDS.md`, `KICH_BAN_THUYET_TRINH_IOT_NIDS.md`, `HUONG_DAN_DEMO_VA_BAO_VE.md`, `AUDIT_CHECKLIST.md`, `figures_slide/MANIFEST.md`, và `TONG_HOP_TASK_NGO_VAN_CONG.md` (trình tự 6 giai đoạn từ đầu tới cuối).
 - **Kiểm định tự động:**
-  - `pytest`: **36/36 PASSED** (`29` full-suite + `7` tách Blue/Red).
+  - `pytest`: **44/44 PASSED** (`29` full-suite + `7` tách Blue/Red + `8` `test_minh_features.py`).
   - `test_quick_audit.py`: **PASS**.
   - `scripts/verify_report_numbers.py --check-git-clean`: **7/7 PASS 100%**.
 - **Rollback nhanh về V1 (11 kịch bản):** `git checkout main` (nhánh `main` chưa bị chạm vào, giữ nguyên tại `7f86fa0`).

@@ -1034,7 +1034,7 @@ def build_complete_word_report(page_map: dict[str, str] | None = None) -> None:
         ("5", "Kiểm định ROC/PR-AUC toàn tập, True Retrain Ablation, Permutation Importance và 5-Scenario LOSO OOD (evaluate_ablation.py, evaluate_ood.py)", "Ngô Văn Công\nNguyễn Công Minh"),
         ("6", "Xây dựng phân hệ Blue Team Trạm gác AI NIDS / SOC Dashboard (:5000) tích hợp Hybrid-L2, bảo mật X-SOC-Token & cầu nối Zeek log", "Ngô Văn Công"),
         ("7", "Xây dựng phân hệ Red Team Botnet Console (:9090) với 5 kịch bản kiểm thử và Thiết bị IoT Nạn nhân (:8088/:2323) Fail-Closed", "Nguyễn Công Minh"),
-        ("8", "Chạy kiểm thử tự động PyTest (36/36: 29 full-suite + 7 tách Blue/Red), diễn tập đo lường thực chiến 3 vòng reset sạch (run_demo_and_capture.py) và hoàn thiện báo cáo/slide", "Nguyễn Công Minh\nNgô Văn Công"),
+        ("8", "Chạy kiểm thử tự động PyTest (44/44: 29 full-suite + 7 tách Blue/Red + 8 test_minh_features), diễn tập đo lường thực chiến 3 vòng reset sạch (run_demo_and_capture.py) và hoàn thiện báo cáo/slide", "Nguyễn Công Minh\nNgô Văn Công"),
     ]
     add_styled_table(
         doc,

@@ -1,7 +1,7 @@
 # BÁO CÁO ĐÁNH GIÁ NÂNG CAO MÔ HÌNH IoT-NIDS (23 SCENARIOS)
 ## ĐA LỚP 7 HÀNH VI, TRUE RETRAIN ABLATION, KIỂM THỬ NGOÀI MIỀN (5-SCENARIO LOSO OOD), SHAP VÀ PR-AUC
 
-- **Dự án:** Hệ thống Phát hiện & Phân loại Mã độc Botnet IoT (IoT-NIDS) dựa trên Học máy (Nhánh `feat/iot23-full-23-scenarios`)
+- **Dự án:** Hệ thống Phát hiện & Phân loại Mã độc Botnet IoT (IoT-NIDS) dựa trên Học máy (Nhánh `main`)
 - **Bộ dữ liệu chuẩn:** Toàn bộ **23/23 kịch bản Stratosphere IoT-23** (`20` Malware + `3` Honeypots, `3,452,765` luồng thô -> Data Hygiene loại `274,073` dòng xung đột nhãn Port `23` `S0` Benign -> **`3,178,692` luồng sạch**: `2,542,956` Train / `635,736` Clean Test)
 - **Tập kiểm thử:** `635,736` luồng mạng sạch (`data_23s/test_23s.parquet`) + `690,553` luồng chưa lọc (`test_23s_raw_unfiltered.parquet`) + Fixed `26,599` Benign Hold-out Pool + `6,495` luồng OOD Torii thô (Capture 20-1 & 21-1) + Legacy `test_set.csv` (`1,139,259` luồng)
 - **Chuẩn huấn luyện:** Quy trình chống rò rỉ dữ liệu (`StandardScaler` fit chỉ trên 9 cột số học, `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` fit chỉ trên 3 cột phân loại của `train_23s`: `proto=3`, `conn_state=13`, `history=185`)

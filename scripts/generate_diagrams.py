@@ -381,7 +381,7 @@ def generate_fig1_architecture(out_path: str) -> None:
       <ul>
         <li><b>Bảo mật SOC:</b> Header <span class="mono">X-SOC-Token (hmac)</span>, chống Stored XSS, giới hạn 10k IP.</li>
         <li><b>Kiểm định:</b> TreeSHAP, Ablation (<b>-0,32%</b>), <b>5-LOSO OOD</b>, 3 Honeypot (<b>99,23%</b> TNR).</li>
-        <li><b>Tự động hóa:</b> <b>36/36 PyTest</b>, Demo 3 vòng (<b>28/28, 0/4 FP</b>) &amp; Verifier 7/7.</li>
+        <li><b>Tự động hóa:</b> <b>44/44 PyTest</b>, Demo 3 vòng (<b>28/28, 0/4 FP</b>) &amp; Verifier 7/7.</li>
       </ul>
     </div>
   </div>

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Comprehensive Evaluation Suite for 23-Scenario IoT-NIDS Model (Branch feat/iot23-full-23-scenarios)
+Comprehensive Evaluation Suite for 23-Scenario IoT-NIDS Model (Branch main)
 - Evaluates trained 23s bundle on:
   1. test_23s.parquet (clean 23s test set + 7-class Multiclass -> multiclass_evaluation_results.csv)
   2. test_23s_raw_unfiltered.parquet (unfiltered 20% raw split, transparent dual reporting)

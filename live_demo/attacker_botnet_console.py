@@ -571,11 +571,23 @@ class AttackerWebHandler(BaseHTTPRequestHandler):
                 </div>
                 <button class="btn btn-atk" onclick="runAttack('hajime_ddos', this)">Run SYN Flood (10 flows)</button>
             </div>
+            <div class="card">
+                <div>
+                    <div class="card-head"><h3>OKIRU Router &amp; Telnet Scan</h3><span class="tag">6 flows</span></div>
+                    <p>Quét cổng TCP SYN nhắm Telnet &amp; lỗ hổng router IoT (Huawei 37215, Realtek 52869).</p>
+                    <code class="cmd">nmap -sS -p 23,2323,37215,52869,80,8080</code>
+                </div>
+                <button class="btn btn-atk" onclick="runAttack('okiru_scan')">Run OKIRU Scan (6 flows)</button>
+            </div>
+            <div class="card">
+                <div>
+                    <div class="card-head"><h3>Benign Control Traffic</h3><span class="tag">4 flows</span></div>
+                    <p>Gửi lưu lượng thiết bị IoT hợp lệ (443, 123, 53, 8088) để đối chứng báo động giả.</p>
+                    <code class="cmd">curl https / ntp / dns / :8088</code>
+                </div>
+                <button class="btn btn-ben" onclick="runAttack('benign_traffic', this)">Send Benign Control (4 flows)</button>
+            </div>
         </section>
-
-        <div style="margin-top:12px;">
-            <button class="btn btn-ben" onclick="runAttack('benign_traffic', this)">Send Benign Control Traffic (4 flows)</button>
-        </div>
 
         <section class="console-wrap">
             <div class="console-head">

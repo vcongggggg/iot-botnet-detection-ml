@@ -1,6 +1,6 @@
 # HƯỚNG DẪN CHI TIẾT KIẾN TRÚC & PIPELINE VẬN HÀNH HỆ THỐNG AI IoT-NIDS (NHÓM 4 - DUT)
 
-Tài liệu này giải thích từng bước vận hành thực tế của toàn bộ dự án **IoT_NIDS_Pipeline** (Nhóm 4 — Nguyễn Công Minh & Ngô Văn Công, Trường Đại học Bách khoa - ĐHĐN) trên **toàn bộ 23/23 kịch bản Stratosphere IoT-23 (`feat/iot23-full-23-scenarios`)**: từ khâu đọc streaming 23 tệp log mạng thô kèm Data Hygiene, chia dữ liệu `80/20`, trích xuất 12 đặc trưng chống rò rỉ, xử lý mất cân bằng `20.5:1`, huấn luyện 5 thuật toán + mô hình đa lớp 7 hành vi, kiểm định khoa học (SHAP, Ablation, 5-Scenario LOSO/OOD), cho tới Live Demo 3 bên và cầu nối Zeek `conn.log`.
+Tài liệu này giải thích từng bước vận hành thực tế của toàn bộ dự án **IoT_NIDS_Pipeline** (Nhóm 4 — Nguyễn Công Minh & Ngô Văn Công, Trường Đại học Bách khoa - ĐHĐN) trên **toàn bộ 23/23 kịch bản Stratosphere IoT-23 (nhánh `main`, đã merge PR #1 và PR #2)**: từ khâu đọc streaming 23 tệp log mạng thô kèm Data Hygiene, chia dữ liệu `80/20`, trích xuất 12 đặc trưng chống rò rỉ, xử lý mất cân bằng `20.5:1`, huấn luyện 5 thuật toán + mô hình đa lớp 7 hành vi, kiểm định khoa học (SHAP, Ablation, 5-Scenario LOSO/OOD), cho tới Live Demo 3 bên và cầu nối Zeek `conn.log`.
 
 ---
 
@@ -49,7 +49,7 @@ flowchart TD
     end
 
     subgraph S5["5. Kiểm thử & Tài liệu bàn giao"]
-        E1["tests/test_nids_full_suite.py + test_blue_red_separation.py (36 PyTest)"]
+        E1["tests/test_nids_full_suite.py + test_blue_red_separation.py + test_minh_features.py (44 PyTest)"]
         E2["test_quick_audit.py (5,000 mẫu mù + Provenance + Latency)"]
         E3["scripts/verify_report_numbers.py (7/7 kiểm tra khớp số liệu CSV/DOCX/PPTX/PDF/MD/Git)"]
     end
@@ -192,8 +192,8 @@ sequenceDiagram
 
 ## 8. Bước 7 & 8: Xuất Bản Tài Liệu, Kiểm Thử Tự Động & Lệnh Tái Lập
 
-- [build_full_docx_report.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_docx_report.py) & [build_full_pptx_slides.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_pptx_slides.py): Dựng [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) (**55 trang PDF**, 48 caption hội tụ chính xác) và [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) (**14 slide PDF**).
-- **36/36 PyTest PASSED** (`tests/test_nids_full_suite.py` + `tests/test_blue_red_separation.py`), `python test_quick_audit.py` **PASS**, và `python scripts/verify_report_numbers.py --check-git-clean` **7/7 PASS 100%**.
+- [build_full_docx_report.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_docx_report.py) & [build_full_pptx_slides.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_pptx_slides.py): Dựng [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) (**56 trang PDF**, 48 caption hội tụ chính xác) và [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) (**14 slide PDF**).
+- **44/44 PyTest PASSED** (`tests/test_nids_full_suite.py` + `tests/test_blue_red_separation.py` + `tests/test_minh_features.py`), `python test_quick_audit.py` **PASS**, và `python scripts/verify_report_numbers.py --check-git-clean` **7/7 PASS 100%**.
 
 ```powershell
 cd c:\Study\HocKy6\IoT_NIDS_Pipeline

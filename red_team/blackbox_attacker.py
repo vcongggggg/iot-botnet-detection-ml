@@ -1012,14 +1012,18 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
                 </div>
                 <button class="btn btn-atk" onclick="launch('hajime_flood', this)">Run TCP Flood</button>
             </div>
-            <div class="card">
-                <div>
-                    <div class="card-head"><h3>Verify Isolation</h3><span class="tag">TCP 5000</span></div>
-                    <p>Xác minh Red Team không thể chạm tới cổng quản trị nội bộ :5000 trên Máy 1.</p>
-                </div>
-                <button class="btn" onclick="launch('verify_isolation', this)">Probe Port :5000</button>
-            </div>
         </section>
+
+        <div class="card" style="margin-top:12px; flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap;">
+            <div>
+                <div class="card-head" style="justify-content:flex-start; gap:10px;">
+                    <h3>Verify Isolation</h3>
+                    <span class="tag">TCP 5000</span>
+                </div>
+                <p style="margin:4px 0 0 0;">Xác minh Red Team không thể chạm tới cổng quản trị nội bộ :5000 trên Máy 1.</p>
+            </div>
+            <button class="btn" style="width:auto; padding:0 18px;" onclick="launch('verify_isolation', this)">Probe Port :5000</button>
+        </div>
 
         <section class="log-panel">
             <div class="log-head">

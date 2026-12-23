@@ -4,7 +4,7 @@
 **Nhóm thực hiện:** Nhóm 4  
 - **Nguyễn Công Minh** — SĐT: `0825385889`  
 - **Ngô Văn Công** — SĐT: `0775745371`  
-**Nhánh mã nguồn:** `feat/iot23-full-23-scenarios` (Toàn bộ 23/23 kịch bản Stratosphere IoT-23)
+**Nhánh mã nguồn:** `main` (Toàn bộ 23/23 kịch bản Stratosphere IoT-23 — đã merge PR #1 và PR #2)
 
 ---
 
@@ -74,7 +74,7 @@ Giả sử **Laptop 1 (Blue Team & IoT)** có IP Wi-Fi `192.168.1.10` và **Lapt
   ```
 
 ### Cách 3: Chế độ Tách 2 Module Độc Lập (`blue_team/` vs `red_team/` — Strict Black-Box 2 Máy)
-- **Máy 1 (`blue_team/`):** Guardian `:5000` cô lập loopback `127.0.0.1`, Inline Sensor lắng nghe TCP/UDP thật trên `8088, 2323, 2222, 5555, 7547, 8080, 37215, 4444, 6667, 8443` và UDP `1230`.
+- **Máy 1 (`blue_team/`):** Guardian `:5000` (UI sidebar trái `240px`) cô lập loopback `127.0.0.1`, Inline Sensor lắng nghe TCP/UDP thật trên `8088, 2323, 2222, 5555, 7547, 8080, 37215, 52869, 4444, 6667, 8443` và UDP `1230`.
 - **Máy 2 (`red_team/`):** Copy riêng `red_team/` (thuần Python stdlib), đặt `$env:RED_CONSOLE_TOKEN` và chạy `red_team/blackbox_attacker.py --host 127.0.0.1 --port 9091 --target-ip 192.168.1.10`.
 
 ---

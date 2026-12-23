@@ -1,6 +1,6 @@
 # BÁO CÁO KỸ THUẬT V2.2 — MỞ RỘNG TOÀN BỘ 23 KỊCH BẢN STRATOSPHERE IoT-23, DATA HYGIENE, ĐIỀU CHUẨN LIGHTGBM & XỬ LÝ MẤT CÂN BẰNG `20.5:1`
 
-- **Nhánh Git triển khai:** `feat/iot23-full-23-scenarios` (tách từ `main` commit `7f86fa0`)
+- **Nhánh Git triển khai:** `main` (đã merge từ `feat/iot23-full-23-scenarios` qua PR #1 và `feat/minh-23s-eda-shap-redteam-qa` qua PR #2)
 - **Nguyên tắc cô lập an toàn:** Toàn bộ hệ thống Baseline 11 kịch bản V1 (`main`, `fix/iot-ponytail-001`, `train_set.csv`, `test_set.csv`, `IoT23_Diverse_Combined_1GB.csv`) được **giữ nguyên vẹn 100%** không ghi đè. Khi cần quay về V1: `git checkout main`.
 - **Nguồn dữ liệu kiểm chứng:** `data_23s/scenario_inventory_23.csv`, `data_23s/hygiene_audit.json`, `data_23s/evaluation_23s_summary.json`, `data_23s/imbalance_comparison.json`.
 
@@ -79,7 +79,7 @@ Trên tập `train_23s` sau làm sạch: **`2,424,455` luồng Malicious (`95.34
 
 ## 5. ĐỐI SÁNH TỔNG THỂ PHIÊN BẢN V1 (11 KỊCH BẢN) VS V2.2 (23 KỊCH BẢN)
 
-| Hạng mục Đánh giá | Phiên bản V1 (11 Kịch bản — nhánh `main`) | Phiên bản V2.2 (23 Kịch bản — `feat/iot23-full-23-scenarios`) | Nhận Xét Chuyên Môn |
+| Hạng mục Đánh giá | Phiên bản V1 (11 Kịch bản — nhánh cũ) | Phiên bản V2.2 (23 Kịch bản — `main`) | Nhận Xét Chuyên Môn |
 |---|---|---|---|
 | **Độ phủ IoT-23** | 11/23 kịch bản (`9` Mal + `2` Honeypot) | **23/23 kịch bản (`20` Mal + `3` Honeypot)** | Phủ 100% họ botnet chuẩn IoT-23 (thêm `Okiru`, `44-1`, `7-1`...) |
 | **Quy mô tập Train / Test sạch** | `4,557,036` / `1,139,259` | **`2,542,956` / `635,736`** (sau loại `274,073` nhiễu) | Cân bằng giữa các kịch bản nhờ trần `250k`, sạch xung đột nhãn |

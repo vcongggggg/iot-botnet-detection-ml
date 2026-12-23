@@ -4,7 +4,7 @@
 > **Nhóm thực hiện:** Nhóm 4  
 > - **Nguyễn Công Minh** — SĐT: `0825385889`  
 > - **Ngô Văn Công** — SĐT: `0775745371`  
-> **Nhánh triển khai:** `feat/iot23-full-23-scenarios` (Toàn bộ 23/23 kịch bản Stratosphere IoT-23)  
+> **Nhánh triển khai:** `main` (Toàn bộ 23/23 kịch bản Stratosphere IoT-23 — đã merge PR #1 và PR #2)  
 > **Repository:** `https://github.com/vcongggggg/iot-botnet-detection-ml`
 
 ---
@@ -13,7 +13,7 @@
 
 Hệ sinh thái Internet vạn vật (IoT) bùng nổ với hàng tỷ thiết bị camera IP, router thông minh, cảm biến công nghiệp nhưng thường có cấu hình phần cứng yếu và thiếu cơ chế bảo mật cơ bản (mật khẩu mặc định cứng, mở dịch vụ Telnet/SSH không mã hóa). Điều này biến thiết bị IoT thành mục tiêu lây nhiễm của các mạng máy tính ma (Botnet) như **Mirai**, **Hajime**, **Okiru** và **Torii**.
 
-Trên nhánh `feat/iot23-full-23-scenarios`, đề tài nâng cấp hệ thống phòng vệ mạng cấp độ cổng biên (**AI NIDS/IPS**) lên **100% phổ 23/23 kịch bản của Stratosphere IoT-23** (`20` kịch bản mã độc + `3` Honeypot sạch):
+Trên nhánh `main`, đề tài nâng cấp hệ thống phòng vệ mạng cấp độ cổng biên (**AI NIDS/IPS**) lên **100% phổ 23/23 kịch bản của Stratosphere IoT-23** (`20` kịch bản mã độc + `3` Honeypot sạch):
 1. **Dữ liệu 23 Kịch bản Streaming (Kịch bản B + Data Hygiene):** [build_23scenarios_dataset.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_23scenarios_dataset.py) đọc streaming trực tiếp từ tệp nén `iot_23_datasets_small.tar.gz` với trần **250.000 dòng/kịch bản lớn** (`3.452.765` luồng thô), áp dụng 1 quy tắc **Data Hygiene** minh bạch loại bỏ **274.073 dòng nhiễu xung đột nhãn** (TCP Port `23` trạng thái `S0` bị gán nhầm `Benign` trong `Capture-35-1` và `Capture-43-1`, giữ nguyên `Capture-33-1` để bảo toàn neo Benign cổng cao), thu được **3.178.692 luồng sạch**.
 2. **Quy trình chuẩn chống Data Leakage & Xử lý Mất cân bằng (`20.5:1`):** Chia phân tầng **Stratified Train-Test Split 80/20** (`2.542.956` dòng Train: `95.34%` Malicious / `4.66%` Benign; `635.736` dòng Clean Test + lưu song song `690.553` dòng Raw Unfiltered Test). `OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)` (`proto=3`, `conn_state=13`, `history=185`) và `StandardScaler` (`scaler.mean_.shape == (9,)`) **chỉ được `fit` trên tập Train**. Giữ phân phối tự nhiên + Threshold Tuning cho mô hình Nhị phân, và dùng trọng số nghịch đảo tần suất cho Đa lớp 7 hành vi (`data_23s/imbalance_comparison.json`).
 3. **Đối sánh 5 Thuật toán ML + Đa lớp 7 Hành vi:** LightGBM điều chuẩn (`n_estimators=250, max_depth=7, num_leaves=31, lr=0.08, colsample_bytree=0.7, reg_lambda=5.0`) triệt tiêu **0/50** báo nhầm ngẫu nhiên trên cổng HTTP `8088`, đạt **Accuracy 99.99% (99.9912%)**, **F1-Score 99.9954%**, **ROC-AUC 0.999998**, **PR-AUC 1.000000**, độ trễ đơn luồng C++ Booster **0.1819 ms/flow** (`p95 = 0.1874 ms`), kèm **Multiclass LightGBM (7 lớp)** đạt Macro F1 **98.59%** và Overall Accuracy **99.98%** (`Okiru` F1 `100.00%`, `Torii` Recall `6/6 = 100.00%`).
@@ -111,7 +111,7 @@ $env:RED_CONSOLE_TOKEN = "red-token-2026"
 ├── nids_encoders.py                             # Helper đóng gói OrdinalEncoder, load_active_split & LightGBM specs
 ├── test_quick_audit.py                          # Script tự động audit toàn bộ hệ thống & đo latency C++ Booster
 ├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx     # Báo cáo Word chuẩn PBL6 ĐHBK-ĐHĐN
-├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf      # Bản xuất PDF Báo cáo (55 trang)
+├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf      # Bản xuất PDF Báo cáo (56 trang)
 ├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx  # Slide PowerPoint Widescreen 16:9 (14 slides)
 ├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf   # Bản xuất PDF của bộ Slide (14 trang)
 ├── BAO_CAO_23_KICH_BAN_V2.md                    # Báo cáo kỹ thuật: 23 kịch bản, Data Hygiene, Port 8088 & Lệch dữ liệu 20.5:1

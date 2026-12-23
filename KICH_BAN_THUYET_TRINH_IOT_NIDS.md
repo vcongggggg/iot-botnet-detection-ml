@@ -111,11 +111,11 @@
 ## Phần E — Hệ Thống Live Demo 3 Bên, Đối Chứng & Kết Luận (Slide 11 -> Slide 14)
 
 ### Slide 11 — Môi Trường Diễn Tập Thực Chiến & 6 Lớp Bảo Vệ (`~40s`)
-- **Mục tiêu:** Giới thiệu cấu trúc 3 bên chạy thực tế (Red/Blue/Victim + Zeek) và 36/36 PyTest tự động.
+- **Mục tiêu:** Giới thiệu cấu trúc 3 bên chạy thực tế (Red/Blue/Victim + Zeek) và 44/44 PyTest tự động.
 - **Lời thoại:**
   > **[Chỉ vào 2 ảnh bên trái]** Nhóm hiện thực hóa kiến trúc trên thành môi trường diễn tập gồm 3 tiến trình độc lập: bảng điều khiển **Red Team** giả lập 5 kịch bản bắn traffic TCP/HTTP thật (`4` luồng sạch và `28` luồng tấn công); **Thiết bị SmartCam IoT** ở cổng `:8088` / `:2323` và **Trạm gác AI SOC** ở cổng `:5000`, kèm cầu nối đọc trực tiếp log **Zeek thật**.
   >
-  > **[Chỉ Thẻ 02 bên phải]** Toàn bộ hệ thống đã vượt qua **`36/36 PyTest`** (`29` bài test toàn diện + `7` bài kiểm thử tách module `blue_team/` và `red_team/`) với 6 lớp gia cố an toàn phần mềm: `IP-Blacklist` kiểm trước mọi luồng, chống XSS, xác thực `X-SOC-Token`, chặn SSRF, giới hạn RAM 10.000 IP và cơ chế đóng an toàn Fail-Closed.
+  > **[Chỉ Thẻ 02 bên phải]** Toàn bộ hệ thống đã vượt qua **`44/44 PyTest`** (`29` bài test toàn diện + `7` bài kiểm thử tách module `blue_team/` và `red_team/` + `8` bài test `okiru_scan`, cổng `52869` và SHAP mở rộng) với 6 lớp gia cố an toàn phần mềm: `IP-Blacklist` kiểm trước mọi luồng, chống XSS, xác thực `X-SOC-Token`, chặn SSRF, giới hạn RAM 10.000 IP và cơ chế đóng an toàn Fail-Closed.
 
 ### Slide 12 — Giao Diện SOC Dashboard & Độ Trễ Thực Tế (`~30s`)
 - **Mục tiêu:** Chứng minh hệ thống chạy mượt mà với độ trễ siêu thấp và 0 báo động giả.
@@ -177,4 +177,4 @@
 7. **Tại sao phải thêm lớp `Hybrid-L2` khi mô hình LightGBM đạt tới `99,9912%` Accuracy?**  
    -> Dù mô hình đạt `99,99%` trên tập Test và bắt tốt `LOSO_Muhstik` (`90,51%`) hay `LOSO_Mirai-Var` (`81,75%`), với dòng C&C siêu kín gửi cực ít gói như `LOSO_Torii`, mô hình thuần ML vẫn `0/30` ở ngưỡng `0,5` dù `ROC-AUC = 0,9665`. Lớp `Hybrid-L2` bọc lót đúng điểm mù đó (`23/28 -> 28/28`, `0/4` FP).
 8. **Nếu triển khai tách 2 máy thật (1 máy nạn nhân/Blue Team, 1 máy tấn công/Red Team) thì chạy như thế nào?**  
-   -> Máy 1 chỉ cần chạy `blue_team\start_blue_team.bat` để khóa chặt trang SOC `:5000` trên loopback `127.0.0.1` và mở Inline Sensor trên `0.0.0.0` (`:8088/:2323`); Máy 2 chỉ cần copy độc lập thư mục `red_team/` (100% Python stdlib, không chạm `iot_nids_bundle.joblib`) và chạy `red_team\start_red_team.bat` trỏ tới IP Máy 1, hoặc dùng trực tiếp `nmap`/`curl`, toàn bộ quy trình tách biệt đã được kiểm chứng tự động qua **36/36 PyTest**.
+   -> Máy 1 chỉ cần chạy `blue_team\start_blue_team.bat` để khóa chặt trang SOC `:5000` (sidebar trái `240px`) trên loopback `127.0.0.1` và mở Inline Sensor trên `0.0.0.0` (`:8088/:2323`, cổng cảm biến gồm `52869`); Máy 2 chỉ cần copy độc lập thư mục `red_team/` (100% Python stdlib, hỗ trợ tùy chọn Radmin VPN qua `RED_ALLOW_RADMIN_VPN=1`) và chạy `red_team\start_red_team.bat` trỏ tới IP LAN Máy 1 (hoặc dùng trực tiếp `nmap`/`curl`), toàn bộ quy trình tách biệt đã được kiểm chứng tự động qua **44/44 PyTest**.

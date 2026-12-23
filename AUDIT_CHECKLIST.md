@@ -2,7 +2,7 @@
 **Đề tài:** Phát hiện và phân loại hành vi mã độc Botnet trên thiết bị IoT (Mirai, Hajime, Okiru, Torii) sử dụng Machine Learning  
 **Học phần:** Kiểm thử xâm nhập (Penetration Testing) — ĐH Bách Khoa, ĐH Đà Nẵng  
 **Nhóm thực hiện:** Nhóm 4 — Nguyễn Công Minh (`0825385889`) & Ngô Văn Công (`0775745371`)  
-**Nhánh triển khai:** `feat/iot23-full-23-scenarios` (Toàn bộ 23/23 kịch bản Stratosphere IoT-23)  
+**Nhánh triển khai:** `main` (Toàn bộ 23/23 kịch bản Stratosphere IoT-23 — đã merge PR #1 và PR #2)  
 **Repository:** `https://github.com/vcongggggg/iot-botnet-detection-ml`
 
 ---
@@ -16,10 +16,10 @@ python -m pytest tests/test_nids_full_suite.py tests/test_blue_red_separation.py
 python scripts/verify_report_numbers.py --check-git-clean
 ```
 Script `test_quick_audit.py` và `verify_report_numbers.py` sẽ tự động kiểm tra:
-1. Tính toàn vẹn của Báo cáo Word (`Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx`, 55 trang PDF), Slide PowerPoint (`Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx`, 14 trang PDF), 7 tệp CSV/JSON thực nghiệm và 29 biểu đồ & sơ đồ khoa học 300 DPI trong `report_assets/`.
+1. Tính toàn vẹn của Báo cáo Word (`Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx`, 56 trang PDF), Slide PowerPoint (`Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx`, 14 trang PDF), 7 tệp CSV/JSON thực nghiệm và 29 biểu đồ & sơ đồ khoa học 300 DPI trong `report_assets/`.
 2. Kiểm tra bộ đôi mô hình `iot_nids_bundle.joblib` (Binary LightGBM, `provenance['option'] == 'B-23s-Hygiene'`) và `iot_nids_multiclass_bundle.joblib` (Multiclass **7 lớp**), đúng 12 đặc trưng hành vi (không có `service`, `missed_bytes`, `id.orig_h`, `id.resp_h`), và `StandardScaler.mean_.shape == (9,)`.
 3. Đánh giá kiểm thử mù trên `sample_test_data/sample_test_flows_5000.csv` và đo độ trễ suy luận đơn luồng C++ Booster (`< 0.5 ms/flow`).
-4. Xác minh sự sẵn sàng của hệ thống giả lập Tấn công - Phòng thủ 3 bên (**36/36 PyTest**: kiểm tra xác thực `X-SOC-Token`, chống XSS, Fail-Closed, tách độc lập `blue_team/` và `red_team/`).
+4. Xác minh sự sẵn sàng của hệ thống giả lập Tấn công - Phòng thủ 3 bên (**44/44 PyTest**: `29` full-suite + `7` tách độc lập `blue_team/` và `red_team/` + `8` trong `test_minh_features.py` kiểm tra `okiru_scan`, cổng `52869`, SHAP beeswarm/multiclass; giao diện SOC `:5000` sidebar trái `240px`, SmartCam `:8088` light mode, Red Team `:9090` / `:9091`).
 
 ---
 
@@ -59,7 +59,7 @@ Hệ thống chạy linh hoạt trên 1 Laptop hoặc phân tán qua Wi-Fi/LAN:
 - **Zeek Bridge (`live_demo/live_pcap_bridge.py`):** Hỗ trợ đọc real-time `conn.log` (`--dry-run` / `tail -f`) chuyển tiếp sang `/api/inspect_flow`.
 
 ### Tiêu chí 4: Chuẩn mực Học thuật & Báo cáo
-- Báo cáo Word [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) và bản PDF **55 trang** kèm 29 biểu đồ & sơ đồ khoa học 300 DPI trong `report_assets/` (bao gồm `fig1_system_architecture.png`, `fig1_2_ml_pipeline_steps.png`, `fig3_5_live_defense_flow.png` và `fig18` minh chứng `84.21%` S0 Benign trên Test Set).
+- Báo cáo Word [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) và bản PDF **56 trang** kèm 29 biểu đồ & sơ đồ khoa học 300 DPI trong `report_assets/` (bao gồm `fig1_system_architecture.png`, `fig1_2_ml_pipeline_steps.png`, `fig3_5_live_defense_flow.png` và `fig18` minh chứng `84.21%` S0 Benign trên Test Set).
 - Slide Thuyết trình [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) và bản PDF **14 trang** chuẩn Widescreen 16:9.
 - Tài liệu kỹ thuật [BAO_CAO_23_KICH_BAN_V2.md](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/BAO_CAO_23_KICH_BAN_V2.md) phân tích chi tiết 23 kịch bản, Data Hygiene và mất cân bằng `20.5:1`.
 
@@ -79,7 +79,7 @@ python blue_team/iot_network_sensor.py --host 0.0.0.0 --http-port 8088 --telnet-
 python live_demo/attacker_botnet_console.py --auto-demo
 python red_team/blackbox_attacker.py --target-ip 127.0.0.1 --auto-campaign
 
-# Chạy toàn bộ 36/36 PyTest, Quick Audit & Consistency Verifier:
+# Chạy toàn bộ 44/44 PyTest, Quick Audit & Consistency Verifier:
 python -m pytest tests/test_nids_full_suite.py tests/test_blue_red_separation.py -v --junitxml=tests/pytest_results.xml
 python test_quick_audit.py
 python scripts/verify_report_numbers.py --check-git-clean
