@@ -111,9 +111,9 @@ $env:RED_CONSOLE_TOKEN = "red-token-2026"
 ├── nids_encoders.py                             # Helper đóng gói OrdinalEncoder, load_active_split & LightGBM specs
 ├── test_quick_audit.py                          # Script tự động audit toàn bộ hệ thống & đo latency C++ Booster
 ├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx     # Báo cáo Word chuẩn PBL6 ĐHBK-ĐHĐN
-├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf      # Bản xuất PDF Báo cáo (56 trang)
-├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx  # Slide PowerPoint Widescreen 16:9 (14 slides)
-├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf   # Bản xuất PDF của bộ Slide (14 trang)
+├── Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf      # Bản xuất PDF Báo cáo (62 trang)
+├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx  # Slide PowerPoint Widescreen 16:9 (17 slide chính + 3 phụ lục)
+├── Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf   # Bản xuất PDF của bộ Slide (20 trang)
 ├── BAO_CAO_23_KICH_BAN_V2.md                    # Báo cáo kỹ thuật: 23 kịch bản, Data Hygiene, Port 8088 & Lệch dữ liệu 20.5:1
 ├── BAO_CAO_DANH_GIA_NANG_CAO_OOD_ABLATION.md    # Báo cáo Multiclass 7 lớp, Ablation, SHAP & 5-Scenario LOSO OOD
 ├── TONG_QUAN_PROJECT_VA_PIPELINE_IOT_NIDS.md    # Tài liệu kiến trúc toàn trình (Bước 1 -> Bước 8)
