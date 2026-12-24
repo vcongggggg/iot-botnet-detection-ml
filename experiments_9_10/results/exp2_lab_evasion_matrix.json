@@ -1,0 +1,93 @@
+{
+  "timestamp": "2026-12-24T07:03:14.682651",
+  "matrix": [
+    {
+      "scenario": "1. Baseline (gốc, IP cố định/kịch bản)",
+      "total_flows": 28,
+      "ml_only_det": 23,
+      "ml_only_pct": 82.1,
+      "ml_blacklist_blk": 27,
+      "ml_blacklist_pct": 96.4,
+      "hybrid_l2_blk": 28,
+      "hybrid_l2_pct": 100.0,
+      "bypass_reason": "Cơ sở đối chứng"
+    },
+    {
+      "scenario": "2. Đổi cổng đích -> 443 (IP cố định)",
+      "total_flows": 28,
+      "ml_only_det": 10,
+      "ml_only_pct": 35.7,
+      "ml_blacklist_blk": 10,
+      "ml_blacklist_pct": 35.7,
+      "hybrid_l2_blk": 10,
+      "hybrid_l2_pct": 35.7,
+      "bypass_reason": "Thoát luật cổng L2; ML giảm mạnh ở luồng S0/SF"
+    },
+    {
+      "scenario": "3. Đổi cổng đích -> 8443 (trùng luật L2)",
+      "total_flows": 28,
+      "ml_only_det": 9,
+      "ml_only_pct": 32.1,
+      "ml_blacklist_blk": 10,
+      "ml_blacklist_pct": 35.7,
+      "hybrid_l2_blk": 28,
+      "hybrid_l2_pct": 100.0,
+      "bypass_reason": "Bị luật L2 bắt cổng 8443 rồi khóa IP"
+    },
+    {
+      "scenario": "4. Đổi cổng đích -> 8444 (ngoài luật L2)",
+      "total_flows": 28,
+      "ml_only_det": 9,
+      "ml_only_pct": 32.1,
+      "ml_blacklist_blk": 10,
+      "ml_blacklist_pct": 35.7,
+      "hybrid_l2_blk": 10,
+      "hybrid_l2_pct": 35.7,
+      "bypass_reason": "Lọt cả ML lẫn luật cổng L2 (4444/6667/8443)"
+    },
+    {
+      "scenario": "5. Quét chậm (4 cổng/60s, dưới ngưỡng L2)",
+      "total_flows": 4,
+      "ml_only_det": 0,
+      "ml_only_pct": 0.0,
+      "ml_blacklist_blk": 0,
+      "ml_blacklist_pct": 0.0,
+      "hybrid_l2_blk": 0,
+      "hybrid_l2_pct": 0.0,
+      "bypass_reason": "Dưới ngưỡng >=5 cổng/60s của L2; chỉ ML bắt 1 phần"
+    },
+    {
+      "scenario": "6. Đệm +512 B & bắt tay SF/ShADadFf",
+      "total_flows": 28,
+      "ml_only_det": 23,
+      "ml_only_pct": 82.1,
+      "ml_blacklist_blk": 27,
+      "ml_blacklist_pct": 96.4,
+      "hybrid_l2_blk": 28,
+      "hybrid_l2_pct": 100.0,
+      "bypass_reason": "Giả dạng phiên hoàn tất nhưng IP cố định bị khóa"
+    },
+    {
+      "scenario": "7. Đổi IP nguồn mỗi luồng (IP rotation)",
+      "total_flows": 28,
+      "ml_only_det": 23,
+      "ml_only_pct": 82.1,
+      "ml_blacklist_blk": 23,
+      "ml_blacklist_pct": 82.1,
+      "hybrid_l2_blk": 26,
+      "hybrid_l2_pct": 92.9,
+      "bypass_reason": "Vô hiệu hóa hoàn toàn IP-Blacklist & cửa sổ L2"
+    },
+    {
+      "scenario": "8. Kết hợp (443 + 512 B + SF + đổi IP)",
+      "total_flows": 28,
+      "ml_only_det": 18,
+      "ml_only_pct": 64.3,
+      "ml_blacklist_blk": 18,
+      "ml_blacklist_pct": 64.3,
+      "hybrid_l2_blk": 18,
+      "hybrid_l2_pct": 64.3,
+      "bypass_reason": "Phá cả phụ thuộc cổng, IP-Blacklist và cửa sổ L2"
+    }
+  ]
+}

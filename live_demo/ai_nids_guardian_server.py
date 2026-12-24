@@ -3,7 +3,7 @@ BÊN 2 (TRẠM GÁC AI NIDS - ADMIN SOC DASHBOARD): HỆ THỐNG PHÁT HIỆN V�
 Phục vụ Chương 3 (Mục 3.2.1 - Chức năng Người Quản Trị Admin):
 - Nạp trực tiếp mô hình Machine Learning LightGBM (iot_nids_bundle.joblib) đã huấn luyện trên 4.55 triệu dòng IoT-23.
 - Phân tích từng luồng mạng theo thời gian thực (Real-time Flow Inspection).
-- Phân loại chi tiết hành vi Botnet (Mirai Port Scan, Telnet Brute-Force, Torii C&C, Hajime DDoS Flood).
+- Phân loại chi tiết hành vi Botnet (Mirai Port Scan, Telnet Brute-Force, C&C mô phỏng, SYN Flood mô phỏng).
 - Cung cấp Giao diện Quản trị viên (Admin SOC Dashboard) tại cổng 5000 với cơ chế IPS tự động khóa IP kẻ tấn công.
 - Hỗ trợ phòng thủ Hybrid 2 tầng (ML-Only vs Hybrid-L2) có báo cáo đối sánh riêng biệt.
 - Bảo mật xác thực lớp học X-SOC-Token cho các endpoint quản trị /api/admin/*.
@@ -251,15 +251,15 @@ def classify_botnet_behavior(flow_dict, pred_label):
     orig_pkts = _safe_int(flow_dict.get("orig_pkts", 1), default=1)
     orig_bytes = _safe_int(flow_dict.get("orig_bytes", 0))
 
-    # Căn cứ dữ liệu IoT-23: C&C Torii cổng 4444, 8443; IRC Botnet cổng 6667
+    # Luật L2 do nhóm chọn cổng đáng ngờ 4444, 6667, 8443 (không phải dấu hiệu đặc trưng Torii trên IoT-23 — Torii thực tế dùng TCP 443)
     if dst_port in [4444, 6667, 8443]:
-        return "Torii Botnet - C&C Beaconing & Reverse Shell"
+        return "C&C mô phỏng - Kênh điều khiển (cổng luật L2)"
     if orig_pkts > 20 or orig_bytes > 5000:
-        return "Hajime/Mirai - DDoS SYN/UDP Flood"
+        return "SYN Flood mô phỏng - Lưu lượng lớn"
     if dst_port in [23, 2323, 22] and (orig_pkts >= 3 or conn_state in ["REJ", "RSTO", "RSTR"]):
         return "Mirai - Telnet/SSH Credential Brute-Force"
     if conn_state == "S0" and orig_pkts <= 2:
-        return "Mirai/Hajime - Horizontal Port Scan (S0)"
+        return "Horizontal Port Scan (S0)"
     return "Malicious Botnet Activity (Anomalous Flow)"
 
 

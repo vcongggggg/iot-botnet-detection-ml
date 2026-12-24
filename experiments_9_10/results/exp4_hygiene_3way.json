@@ -1,0 +1,106 @@
+{
+  "timestamp": "2026-12-24T07:07:36.826532",
+  "seed": 42,
+  "lgb_params": {
+    "n_estimators": 250,
+    "max_depth": 7,
+    "num_leaves": 31,
+    "learning_rate": 0.08,
+    "colsample_bytree": 0.7,
+    "reg_lambda": 5.0,
+    "random_state": 42,
+    "n_jobs": -1,
+    "verbose": -1
+  },
+  "split_sizes": {
+    "raw_train": 2762212,
+    "raw_test": 690553,
+    "clean_train": 2542956,
+    "clean_test": 635736,
+    "noise_in_train": 219256,
+    "noise_in_test": 54817
+  },
+  "train_times_s": {
+    "raw_train": 20.48,
+    "clean_train": 23.73
+  },
+  "regimes": {
+    "no_filter_eval_raw": {
+      "n_rows": 690553,
+      "accuracy_pct": 98.3956,
+      "precision_pct": 99.9877,
+      "recall_pct": 98.1842,
+      "f1_pct": 99.0777,
+      "roc_auc": 0.997148,
+      "pr_auc": 0.999595,
+      "fpr_pct": 0.0865,
+      "tnr_pct": 99.9135,
+      "TN": 84364,
+      "FP": 73,
+      "FN": 11006,
+      "TP": 595110,
+      "honeypot_test_n": 391,
+      "honeypot_tn": 388,
+      "honeypot_tnr_pct": 99.23
+    },
+    "no_filter_eval_clean": {
+      "n_rows": 635736,
+      "accuracy_pct": 98.2589,
+      "precision_pct": 99.9894,
+      "recall_pct": 98.1842,
+      "f1_pct": 99.0786,
+      "roc_auc": 0.999919,
+      "pr_auc": 0.999996,
+      "fpr_pct": 0.2127,
+      "tnr_pct": 99.7873,
+      "TN": 29557,
+      "FP": 63,
+      "FN": 11006,
+      "TP": 595110,
+      "honeypot_test_n": 391,
+      "honeypot_tn": 388,
+      "honeypot_tnr_pct": 99.23
+    },
+    "filter_train_only_eval_raw": {
+      "n_rows": 690553,
+      "accuracy_pct": 92.0538,
+      "precision_pct": 91.7002,
+      "recall_pct": 99.9975,
+      "f1_pct": 95.6693,
+      "roc_auc": 0.825353,
+      "pr_auc": 0.96617,
+      "fpr_pct": 64.9691,
+      "tnr_pct": 35.0309,
+      "TN": 29579,
+      "FP": 54858,
+      "FN": 15,
+      "TP": 606101,
+      "honeypot_test_n": 391,
+      "honeypot_tn": 388,
+      "honeypot_tnr_pct": 99.23
+    },
+    "filter_both_eval_clean": {
+      "n_rows": 635736,
+      "accuracy_pct": 99.9912,
+      "precision_pct": 99.9932,
+      "recall_pct": 99.9975,
+      "f1_pct": 99.9954,
+      "roc_auc": 0.999998,
+      "pr_auc": 1.0,
+      "fpr_pct": 0.1384,
+      "tnr_pct": 99.8616,
+      "TN": 29579,
+      "FP": 41,
+      "FN": 15,
+      "TP": 606101,
+      "honeypot_test_n": 391,
+      "honeypot_tn": 388,
+      "honeypot_tnr_pct": 99.23
+    }
+  },
+  "conflict_rows_flagged_malicious_pct": {
+    "unfiltered_model": 0.02,
+    "filtered_model": 100.0
+  },
+  "elapsed_s": 191.54
+}

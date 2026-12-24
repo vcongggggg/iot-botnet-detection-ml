@@ -11,6 +11,7 @@ iot23_sample.csv
 *.parquet
 data_23s/*.parquet
 experiments_23scenarios/
+experiments_9_10/lab_pcap/suricata_out/eve.json
 
 
 # Python compiled files & cache

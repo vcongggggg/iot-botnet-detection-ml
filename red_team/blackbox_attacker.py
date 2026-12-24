@@ -1000,17 +1000,17 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
             </div>
             <div class="card">
                 <div>
-                    <div class="card-head"><h3>Torii C&amp;C Beacon</h3><span class="tag">4444/6667/8443</span></div>
-                    <p>Gửi beacon TCP qua các cổng C&amp;C nhạy cảm và ghi nhận ACK hay TCP RST.</p>
+                    <div class="card-head"><h3>C&amp;C mô phỏng</h3><span class="tag">4444/6667/8443</span></div>
+                    <p>Gửi beacon TCP qua các cổng đáng ngờ do nhóm chọn cho luật L2 và ghi nhận ACK hay TCP RST.</p>
                 </div>
-                <button class="btn btn-atk" onclick="launch('torii_cnc', this)">Run C&amp;C Beacon</button>
+                <button class="btn btn-atk" onclick="launch('torii_cnc', this)">Run C&amp;C mô phỏng</button>
             </div>
             <div class="card">
                 <div>
-                    <div class="card-head"><h3>Hajime TCP Flood</h3><span class="tag">10 &times; 16 KB</span></div>
+                    <div class="card-head"><h3>SYN Flood mô phỏng</h3><span class="tag">10 &times; 16 KB</span></div>
                     <p>Bắn burst TCP payload dồn dập tới cổng Flood để kiểm tra ngắt kết nối IPS.</p>
                 </div>
-                <button class="btn btn-atk" onclick="launch('hajime_flood', this)">Run TCP Flood</button>
+                <button class="btn btn-atk" onclick="launch('hajime_flood', this)">Run SYN Flood mô phỏng</button>
             </div>
         </section>
 

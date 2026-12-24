@@ -1,0 +1,260 @@
+{
+  "timestamp": "2026-12-24T07:18:27.222683",
+  "pcap_file": "experiments_9_10/lab_pcap/iot_lab_real.pcap",
+  "zeek_conn_log": "experiments_9_10/lab_pcap/conn.log",
+  "ips": {
+    "victim": "172.30.99.10",
+    "benign": "172.30.99.20",
+    "attacker": "172.30.99.30"
+  },
+  "http_bridge_parity_check": {
+    "checked_flows": 50,
+    "exact_matches": 50,
+    "parity_pct": 100.0
+  },
+  "total_flows": 2771,
+  "n_benign": 2247,
+  "n_attack": 524,
+  "modes": {
+    "ml_only": {
+      "mode": "ML-Only",
+      "total_flows": 2771,
+      "n_attack": 524,
+      "n_benign": 2247,
+      "TP": 46,
+      "FN": 478,
+      "FP": 240,
+      "TN": 2007,
+      "tpr_pct": 8.78,
+      "fpr_pct": 10.68,
+      "fpr_wilson95_ci_pct": [
+        9.47,
+        12.026
+      ],
+      "precision_pct": 16.08,
+      "f1_pct": 11.36,
+      "by_category": {
+        "atk_cnc_custom_443": {
+          "flagged": 0,
+          "total": 11,
+          "rate_pct": 0.0
+        },
+        "atk_cnc_l2_ports": {
+          "flagged": 11,
+          "total": 18,
+          "rate_pct": 61.11
+        },
+        "atk_hping3_syn_flood_80": {
+          "flagged": 0,
+          "total": 301,
+          "rate_pct": 0.0
+        },
+        "atk_nmap_syn_scan": {
+          "flagged": 4,
+          "total": 163,
+          "rate_pct": 2.45
+        },
+        "atk_telnet_bruteforce_2323": {
+          "flagged": 31,
+          "total": 31,
+          "rate_pct": 100.0
+        },
+        "benign_dns_53": {
+          "flagged": 0,
+          "total": 447,
+          "rate_pct": 0.0
+        },
+        "benign_http_80": {
+          "flagged": 0,
+          "total": 350,
+          "rate_pct": 0.0
+        },
+        "benign_http_8088": {
+          "flagged": 140,
+          "total": 350,
+          "rate_pct": 40.0
+        },
+        "benign_https_443": {
+          "flagged": 0,
+          "total": 450,
+          "rate_pct": 0.0
+        },
+        "benign_mqtt_1883": {
+          "flagged": 0,
+          "total": 250,
+          "rate_pct": 0.0
+        },
+        "benign_ntp_123": {
+          "flagged": 0,
+          "total": 300,
+          "rate_pct": 0.0
+        },
+        "benign_ssh_22": {
+          "flagged": 100,
+          "total": 100,
+          "rate_pct": 100.0
+        }
+      }
+    },
+    "ml_blacklist": {
+      "mode": "ML+Blacklist",
+      "total_flows": 2771,
+      "n_attack": 524,
+      "n_benign": 2247,
+      "TP": 524,
+      "FN": 0,
+      "FP": 2247,
+      "TN": 0,
+      "tpr_pct": 100.0,
+      "fpr_pct": 100.0,
+      "fpr_wilson95_ci_pct": [
+        99.829,
+        100.0
+      ],
+      "precision_pct": 18.91,
+      "f1_pct": 31.81,
+      "by_category": {
+        "atk_cnc_custom_443": {
+          "flagged": 11,
+          "total": 11,
+          "rate_pct": 100.0
+        },
+        "atk_cnc_l2_ports": {
+          "flagged": 18,
+          "total": 18,
+          "rate_pct": 100.0
+        },
+        "atk_hping3_syn_flood_80": {
+          "flagged": 301,
+          "total": 301,
+          "rate_pct": 100.0
+        },
+        "atk_nmap_syn_scan": {
+          "flagged": 163,
+          "total": 163,
+          "rate_pct": 100.0
+        },
+        "atk_telnet_bruteforce_2323": {
+          "flagged": 31,
+          "total": 31,
+          "rate_pct": 100.0
+        },
+        "benign_dns_53": {
+          "flagged": 447,
+          "total": 447,
+          "rate_pct": 100.0
+        },
+        "benign_http_80": {
+          "flagged": 350,
+          "total": 350,
+          "rate_pct": 100.0
+        },
+        "benign_http_8088": {
+          "flagged": 350,
+          "total": 350,
+          "rate_pct": 100.0
+        },
+        "benign_https_443": {
+          "flagged": 450,
+          "total": 450,
+          "rate_pct": 100.0
+        },
+        "benign_mqtt_1883": {
+          "flagged": 250,
+          "total": 250,
+          "rate_pct": 100.0
+        },
+        "benign_ntp_123": {
+          "flagged": 300,
+          "total": 300,
+          "rate_pct": 100.0
+        },
+        "benign_ssh_22": {
+          "flagged": 100,
+          "total": 100,
+          "rate_pct": 100.0
+        }
+      }
+    },
+    "hybrid_l2": {
+      "mode": "Hybrid-L2",
+      "total_flows": 2771,
+      "n_attack": 524,
+      "n_benign": 2247,
+      "TP": 524,
+      "FN": 0,
+      "FP": 2247,
+      "TN": 0,
+      "tpr_pct": 100.0,
+      "fpr_pct": 100.0,
+      "fpr_wilson95_ci_pct": [
+        99.829,
+        100.0
+      ],
+      "precision_pct": 18.91,
+      "f1_pct": 31.81,
+      "by_category": {
+        "atk_cnc_custom_443": {
+          "flagged": 11,
+          "total": 11,
+          "rate_pct": 100.0
+        },
+        "atk_cnc_l2_ports": {
+          "flagged": 18,
+          "total": 18,
+          "rate_pct": 100.0
+        },
+        "atk_hping3_syn_flood_80": {
+          "flagged": 301,
+          "total": 301,
+          "rate_pct": 100.0
+        },
+        "atk_nmap_syn_scan": {
+          "flagged": 163,
+          "total": 163,
+          "rate_pct": 100.0
+        },
+        "atk_telnet_bruteforce_2323": {
+          "flagged": 31,
+          "total": 31,
+          "rate_pct": 100.0
+        },
+        "benign_dns_53": {
+          "flagged": 447,
+          "total": 447,
+          "rate_pct": 100.0
+        },
+        "benign_http_80": {
+          "flagged": 350,
+          "total": 350,
+          "rate_pct": 100.0
+        },
+        "benign_http_8088": {
+          "flagged": 350,
+          "total": 350,
+          "rate_pct": 100.0
+        },
+        "benign_https_443": {
+          "flagged": 450,
+          "total": 450,
+          "rate_pct": 100.0
+        },
+        "benign_mqtt_1883": {
+          "flagged": 250,
+          "total": 250,
+          "rate_pct": 100.0
+        },
+        "benign_ntp_123": {
+          "flagged": 300,
+          "total": 300,
+          "rate_pct": 100.0
+        },
+        "benign_ssh_22": {
+          "flagged": 100,
+          "total": 100,
+          "rate_pct": 100.0
+        }
+      }
+    }
+  }
+}

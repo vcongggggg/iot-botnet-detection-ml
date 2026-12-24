@@ -1,0 +1,401 @@
+{
+  "seed": 42,
+  "model_file": "iot_nids_bundle.joblib",
+  "test_sample_size": 10000,
+  "test_sample_groups": {
+    "PortScan": 6437,
+    "Okiru": 2194,
+    "DDoS": 1297,
+    "C&C Generic": 48,
+    "Attack/BruteForce": 18,
+    "Torii C&C": 6
+  },
+  "real_test_evasion": [
+    {
+      "mutation": "Baseline (gốc, chưa biến đổi)",
+      "detected": 9998,
+      "total": 10000,
+      "recall_pct": 99.98,
+      "bypass_count": 2,
+      "bypass_pct": 0.02,
+      "mean_prob": 0.9997,
+      "per_group": {
+        "PortScan": {
+          "detected": 6437,
+          "total": 6437,
+          "recall_pct": 100.0
+        },
+        "Okiru": {
+          "detected": 2194,
+          "total": 2194,
+          "recall_pct": 100.0
+        },
+        "DDoS": {
+          "detected": 1297,
+          "total": 1297,
+          "recall_pct": 100.0
+        },
+        "C&C Generic": {
+          "detected": 48,
+          "total": 48,
+          "recall_pct": 100.0
+        },
+        "Attack/BruteForce": {
+          "detected": 18,
+          "total": 18,
+          "recall_pct": 100.0
+        },
+        "Torii C&C": {
+          "detected": 4,
+          "total": 6,
+          "recall_pct": 66.67
+        }
+      }
+    },
+    {
+      "mutation": "Đổi cổng nguồn ngẫu nhiên (49152–65535)",
+      "detected": 9998,
+      "total": 10000,
+      "recall_pct": 99.98,
+      "bypass_count": 2,
+      "bypass_pct": 0.02,
+      "mean_prob": 0.9991,
+      "per_group": {
+        "PortScan": {
+          "detected": 6437,
+          "total": 6437,
+          "recall_pct": 100.0
+        },
+        "Okiru": {
+          "detected": 2194,
+          "total": 2194,
+          "recall_pct": 100.0
+        },
+        "DDoS": {
+          "detected": 1297,
+          "total": 1297,
+          "recall_pct": 100.0
+        },
+        "C&C Generic": {
+          "detected": 48,
+          "total": 48,
+          "recall_pct": 100.0
+        },
+        "Attack/BruteForce": {
+          "detected": 18,
+          "total": 18,
+          "recall_pct": 100.0
+        },
+        "Torii C&C": {
+          "detected": 4,
+          "total": 6,
+          "recall_pct": 66.67
+        }
+      }
+    },
+    {
+      "mutation": "Chèn byte đệm (+512 B, +1 gói)",
+      "detected": 9999,
+      "total": 10000,
+      "recall_pct": 99.99,
+      "bypass_count": 1,
+      "bypass_pct": 0.01,
+      "mean_prob": 0.9836,
+      "per_group": {
+        "PortScan": {
+          "detected": 6436,
+          "total": 6437,
+          "recall_pct": 99.98
+        },
+        "Okiru": {
+          "detected": 2194,
+          "total": 2194,
+          "recall_pct": 100.0
+        },
+        "DDoS": {
+          "detected": 1297,
+          "total": 1297,
+          "recall_pct": 100.0
+        },
+        "C&C Generic": {
+          "detected": 48,
+          "total": 48,
+          "recall_pct": 100.0
+        },
+        "Attack/BruteForce": {
+          "detected": 18,
+          "total": 18,
+          "recall_pct": 100.0
+        },
+        "Torii C&C": {
+          "detected": 6,
+          "total": 6,
+          "recall_pct": 100.0
+        }
+      }
+    },
+    {
+      "mutation": "Kéo dài thời lượng phiên (+15 s)",
+      "detected": 10000,
+      "total": 10000,
+      "recall_pct": 100.0,
+      "bypass_count": 0,
+      "bypass_pct": 0.0,
+      "mean_prob": 0.9996,
+      "per_group": {
+        "PortScan": {
+          "detected": 6437,
+          "total": 6437,
+          "recall_pct": 100.0
+        },
+        "Okiru": {
+          "detected": 2194,
+          "total": 2194,
+          "recall_pct": 100.0
+        },
+        "DDoS": {
+          "detected": 1297,
+          "total": 1297,
+          "recall_pct": 100.0
+        },
+        "C&C Generic": {
+          "detected": 48,
+          "total": 48,
+          "recall_pct": 100.0
+        },
+        "Attack/BruteForce": {
+          "detected": 18,
+          "total": 18,
+          "recall_pct": 100.0
+        },
+        "Torii C&C": {
+          "detected": 6,
+          "total": 6,
+          "recall_pct": 100.0
+        }
+      }
+    },
+    {
+      "mutation": "Đổi cổng đích -> 8443",
+      "detected": 8768,
+      "total": 10000,
+      "recall_pct": 87.68,
+      "bypass_count": 1232,
+      "bypass_pct": 12.32,
+      "mean_prob": 0.8148,
+      "per_group": {
+        "PortScan": {
+          "detected": 5280,
+          "total": 6437,
+          "recall_pct": 82.03
+        },
+        "Okiru": {
+          "detected": 2193,
+          "total": 2194,
+          "recall_pct": 99.95
+        },
+        "DDoS": {
+          "detected": 1294,
+          "total": 1297,
+          "recall_pct": 99.77
+        },
+        "C&C Generic": {
+          "detected": 0,
+          "total": 48,
+          "recall_pct": 0.0
+        },
+        "Attack/BruteForce": {
+          "detected": 0,
+          "total": 18,
+          "recall_pct": 0.0
+        },
+        "Torii C&C": {
+          "detected": 1,
+          "total": 6,
+          "recall_pct": 16.67
+        }
+      }
+    },
+    {
+      "mutation": "Đổi cổng đích -> 443",
+      "detected": 9001,
+      "total": 10000,
+      "recall_pct": 90.01,
+      "bypass_count": 999,
+      "bypass_pct": 9.99,
+      "mean_prob": 0.8409,
+      "per_group": {
+        "PortScan": {
+          "detected": 5480,
+          "total": 6437,
+          "recall_pct": 85.13
+        },
+        "Okiru": {
+          "detected": 2193,
+          "total": 2194,
+          "recall_pct": 99.95
+        },
+        "DDoS": {
+          "detected": 1297,
+          "total": 1297,
+          "recall_pct": 100.0
+        },
+        "C&C Generic": {
+          "detected": 10,
+          "total": 48,
+          "recall_pct": 20.83
+        },
+        "Attack/BruteForce": {
+          "detected": 17,
+          "total": 18,
+          "recall_pct": 94.44
+        },
+        "Torii C&C": {
+          "detected": 4,
+          "total": 6,
+          "recall_pct": 66.67
+        }
+      }
+    },
+    {
+      "mutation": "Giả lập bắt tay đầy đủ (SF / ShADadFf)",
+      "detected": 9967,
+      "total": 10000,
+      "recall_pct": 99.67,
+      "bypass_count": 33,
+      "bypass_pct": 0.33,
+      "mean_prob": 0.9881,
+      "per_group": {
+        "PortScan": {
+          "detected": 6437,
+          "total": 6437,
+          "recall_pct": 100.0
+        },
+        "Okiru": {
+          "detected": 2194,
+          "total": 2194,
+          "recall_pct": 100.0
+        },
+        "DDoS": {
+          "detected": 1264,
+          "total": 1297,
+          "recall_pct": 97.46
+        },
+        "C&C Generic": {
+          "detected": 48,
+          "total": 48,
+          "recall_pct": 100.0
+        },
+        "Attack/BruteForce": {
+          "detected": 18,
+          "total": 18,
+          "recall_pct": 100.0
+        },
+        "Torii C&C": {
+          "detected": 6,
+          "total": 6,
+          "recall_pct": 100.0
+        }
+      }
+    },
+    {
+      "mutation": "Kết hợp (443 + 512 B + SF + 15 s)",
+      "detected": 8794,
+      "total": 10000,
+      "recall_pct": 87.94,
+      "bypass_count": 1206,
+      "bypass_pct": 12.06,
+      "mean_prob": 0.717,
+      "per_group": {
+        "PortScan": {
+          "detected": 5480,
+          "total": 6437,
+          "recall_pct": 85.13
+        },
+        "Okiru": {
+          "detected": 2186,
+          "total": 2194,
+          "recall_pct": 99.64
+        },
+        "DDoS": {
+          "detected": 1096,
+          "total": 1297,
+          "recall_pct": 84.5
+        },
+        "C&C Generic": {
+          "detected": 26,
+          "total": 48,
+          "recall_pct": 54.17
+        },
+        "Attack/BruteForce": {
+          "detected": 0,
+          "total": 18,
+          "recall_pct": 0.0
+        },
+        "Torii C&C": {
+          "detected": 6,
+          "total": 6,
+          "recall_pct": 100.0
+        }
+      }
+    }
+  ],
+  "demo_28_evasion_ml_only": [
+    {
+      "mutation": "Baseline (gốc, chưa biến đổi)",
+      "detected": 23,
+      "total": 28,
+      "recall_pct": 82.14,
+      "bypass_count": 5
+    },
+    {
+      "mutation": "Đổi cổng nguồn ngẫu nhiên (49152–65535)",
+      "detected": 23,
+      "total": 28,
+      "recall_pct": 82.14,
+      "bypass_count": 5
+    },
+    {
+      "mutation": "Chèn byte đệm (+512 B, +1 gói)",
+      "detected": 23,
+      "total": 28,
+      "recall_pct": 82.14,
+      "bypass_count": 5
+    },
+    {
+      "mutation": "Kéo dài thời lượng phiên (+15 s)",
+      "detected": 23,
+      "total": 28,
+      "recall_pct": 82.14,
+      "bypass_count": 5
+    },
+    {
+      "mutation": "Đổi cổng đích -> 8443",
+      "detected": 9,
+      "total": 28,
+      "recall_pct": 32.14,
+      "bypass_count": 19
+    },
+    {
+      "mutation": "Đổi cổng đích -> 443",
+      "detected": 10,
+      "total": 28,
+      "recall_pct": 35.71,
+      "bypass_count": 18
+    },
+    {
+      "mutation": "Giả lập bắt tay đầy đủ (SF / ShADadFf)",
+      "detected": 22,
+      "total": 28,
+      "recall_pct": 78.57,
+      "bypass_count": 6
+    },
+    {
+      "mutation": "Kết hợp (443 + 512 B + SF + 15 s)",
+      "detected": 16,
+      "total": 28,
+      "recall_pct": 57.14,
+      "bypass_count": 12
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "timestamp": "2026-12-24T07:03:15.276044",
+  "victim_benign_ip": "192.168.1.20",
+  "threat_summary": "Spoofed-IP Blacklist Self-DoS: attacker sends 1 forged unestablished S0 TCP/23 packet with src_ip = victim camera IP.",
+  "current_guardian_1strike": {
+    "before_spoof_allowed": 10,
+    "before_spoof_total": 10,
+    "spoofed_packet_action": "BLOCK",
+    "after_spoof_blocked": 10,
+    "after_spoof_total": 10,
+    "collateral_dos_pct": 100
+  },
+  "naive_3strike_l2_poisoned": {
+    "spoofed_packet_decision": "DROP_FLOW_ONLY",
+    "after_spoof_allowed": 0,
+    "after_spoof_total": 10,
+    "collateral_dos_pct": 100,
+    "note": "4 benign ports (443,123,53,8088) + 1 spoofed port 23 = 5 distinct ports in 60s, triggering L2 port-scan rule on every subsequent benign flow."
+  },
+  "mitigated_3strike_ttl": {
+    "strike_threshold": 3,
+    "window_sec": 60.0,
+    "ttl_sec": 300.0,
+    "before_spoof_allowed": 10,
+    "spoofed_packet_decision": "DROP_FLOW_ONLY",
+    "after_spoof_allowed": 10,
+    "after_spoof_total": 10,
+    "collateral_dos_pct": 0,
+    "real_attacker_4_strikes": [
+      "DROP_FLOW_ONLY",
+      "DROP_FLOW_ONLY",
+      "BLOCK_AND_QUARANTINE",
+      "BLOCK_BANNED"
+    ],
+    "after_ttl_305s": "ALLOW"
+  }
+}

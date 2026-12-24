@@ -1,0 +1,222 @@
+{
+  "timestamp": "2026-12-24T07:03:04.998992",
+  "archive_path": "C:\\Users\\ADMIN\\Downloads\\iot_23_datasets_small.tar.gz",
+  "output_parquet": "experiments_9_10\\raw_23s_with_ips.parquet",
+  "total_scenarios": 23,
+  "total_rows": 3452765,
+  "hygiene_noise_rows": 274073,
+  "clean_rows": 3178692,
+  "seed": 42,
+  "cap_per_scenario": 250000,
+  "elapsed_s": 311.0,
+  "parquet_bytes": 72609326,
+  "inventory": [
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-1-1",
+      "stride": 3,
+      "raw_lines_est": 1008757,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 3789,
+      "unique_dst_ips": 209728
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-17-1",
+      "stride": 188,
+      "raw_lines_est": 54659864,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 58,
+      "unique_dst_ips": 249663
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-20-1",
+      "stride": 1,
+      "raw_lines_est": 3209,
+      "sampled_rows": 3209,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 3,
+      "unique_dst_ips": 40
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-21-1",
+      "stride": 1,
+      "raw_lines_est": 3286,
+      "sampled_rows": 3286,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 3,
+      "unique_dst_ips": 50
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-3-1",
+      "stride": 1,
+      "raw_lines_est": 156103,
+      "sampled_rows": 156103,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 961,
+      "unique_dst_ips": 64194
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-33-1",
+      "stride": 182,
+      "raw_lines_est": 54454600,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 43,
+      "unique_dst_ips": 249732
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-34-1",
+      "stride": 1,
+      "raw_lines_est": 23145,
+      "sampled_rows": 23145,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 2,
+      "unique_dst_ips": 49
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-35-1",
+      "stride": 31,
+      "raw_lines_est": 10447796,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 197535,
+      "unique_src_ips": 40,
+      "unique_dst_ips": 195252
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-36-1",
+      "stride": 41,
+      "raw_lines_est": 13645107,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 9,
+      "unique_dst_ips": 249697
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-39-1",
+      "stride": 251,
+      "raw_lines_est": 73568990,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 7,
+      "unique_dst_ips": 249974
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-42-1",
+      "stride": 1,
+      "raw_lines_est": 4426,
+      "sampled_rows": 4426,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 3,
+      "unique_dst_ips": 46
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-43-1",
+      "stride": 216,
+      "raw_lines_est": 67321818,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 76538,
+      "unique_src_ips": 6,
+      "unique_dst_ips": 249537
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-44-1",
+      "stride": 1,
+      "raw_lines_est": 237,
+      "sampled_rows": 237,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 2,
+      "unique_dst_ips": 9
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-48-1",
+      "stride": 12,
+      "raw_lines_est": 3394347,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 162,
+      "unique_dst_ips": 240465
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-49-1",
+      "stride": 19,
+      "raw_lines_est": 5410570,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 66,
+      "unique_dst_ips": 248952
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-52-1",
+      "stride": 71,
+      "raw_lines_est": 19781387,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 18,
+      "unique_dst_ips": 249979
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-60-1",
+      "stride": 10,
+      "raw_lines_est": 3581037,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 2,
+      "unique_dst_ips": 10
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-7-1",
+      "stride": 36,
+      "raw_lines_est": 11454723,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 143,
+      "unique_dst_ips": 248779
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-8-1",
+      "stride": 1,
+      "raw_lines_est": 10403,
+      "sampled_rows": 10403,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 2,
+      "unique_dst_ips": 9
+    },
+    {
+      "scenario_tag": "CTU-IoT-Malware-Capture-9-1",
+      "stride": 22,
+      "raw_lines_est": 6378302,
+      "sampled_rows": 250000,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 110,
+      "unique_dst_ips": 236532
+    },
+    {
+      "scenario_tag": "CTU-Honeypot-Capture-7-1",
+      "stride": 1,
+      "raw_lines_est": 130,
+      "sampled_rows": 130,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 11,
+      "unique_dst_ips": 12
+    },
+    {
+      "scenario_tag": "CTU-Honeypot-Capture-5-1",
+      "stride": 1,
+      "raw_lines_est": 1374,
+      "sampled_rows": 1374,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 24,
+      "unique_dst_ips": 136
+    },
+    {
+      "scenario_tag": "CTU-Honeypot-Capture-4-1",
+      "stride": 1,
+      "raw_lines_est": 452,
+      "sampled_rows": 452,
+      "hygiene_noise_rows": 0,
+      "unique_src_ips": 1,
+      "unique_dst_ips": 15
+    }
+  ]
+}
