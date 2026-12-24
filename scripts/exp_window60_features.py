@@ -63,8 +63,19 @@ WINDOW_SEC = 60.0
 SEED = 42
 
 WIN_COLS = ["win60_flow_count", "win60_unique_dst_ports", "win60_unique_dst_ips", "win60_s0_ratio"]
-LGB_PARAMS = dict(
-    n_estimators=200,
+CD_LGB_PARAMS = dict(
+    n_estimators=250,
+    max_depth=7,
+    num_leaves=31,
+    learning_rate=0.08,
+    colsample_bytree=0.5,
+    reg_lambda=5.0,
+    random_state=SEED,
+    n_jobs=-1,
+    verbose=-1,
+)
+RD_LGB_PARAMS = dict(
+    n_estimators=250,
     max_depth=7,
     num_leaves=31,
     learning_rate=0.08,
@@ -194,7 +205,7 @@ def build_feature_matrix(df, oe, win_df, drop_ports=False, use_win=False):
     return np.hstack(parts).astype(np.float32)
 
 
-def run_split_suite(split_name, df, win_df, tr_idx, te_idx, ev_sample_rel_idx):
+def run_split_suite(split_name, df, win_df, tr_idx, te_idx, ev_sample_rel_idx, lgb_params):
     tr_df = df.iloc[tr_idx]
     te_df = df.iloc[te_idx]
     tr_w = win_df.iloc[tr_idx]
@@ -225,7 +236,7 @@ def run_split_suite(split_name, df, win_df, tr_idx, te_idx, ev_sample_rel_idx):
         t1 = time.time()
         X_tr = build_feature_matrix(tr_df, oe, tr_w, drop_ports=drop_p, use_win=use_w)
         X_te = build_feature_matrix(te_df, oe, te_w, drop_ports=drop_p, use_win=use_w)
-        clf = lgb.LGBMClassifier(**LGB_PARAMS)
+        clf = lgb.LGBMClassifier(**lgb_params)
         clf.fit(X_tr, y_tr)
         prob = clf.predict_proba(X_te)[:, 1]
         m = eval_bin(y_te, prob, tau=0.5)
@@ -260,7 +271,22 @@ def main():
     for col in ("proto", "conn_state", "label", "detailed-label", "scenario_tag"):
         if col in df_raw.columns and str(df_raw[col].dtype) == "category":
             df_raw[col] = df_raw[col].astype(str)
-    df = df_raw[~df_raw["is_hygiene_noise"].values].reset_index(drop=True)
+    # Match canonical raw-first stratified 80/20 split BEFORE dropping hygiene noise
+    raw_tags = df_raw["scenario_tag"].astype(str)
+    raw_y = binary_label(df_raw["label"]).values
+    raw_strat = raw_tags + "_" + pd.Series(raw_y, index=df_raw.index).astype(str)
+    vc = raw_strat.value_counts()
+    rare = set(vc[vc < 2].index)
+    if rare:
+        raw_strat = raw_strat.where(~raw_strat.isin(rare), raw_tags)
+    raw_tr_idx, raw_te_idx = train_test_split(np.arange(len(df_raw)), test_size=0.20, random_state=SEED, stratify=raw_strat)
+    is_clean = ~df_raw["is_hygiene_noise"].values
+    rd_tr_raw_mask = np.zeros(len(df_raw), dtype=bool); rd_tr_raw_mask[raw_tr_idx] = True
+    rd_te_raw_mask = np.zeros(len(df_raw), dtype=bool); rd_te_raw_mask[raw_te_idx] = True
+    rd_tr = np.where(rd_tr_raw_mask[is_clean])[0]
+    rd_te = np.where(rd_te_raw_mask[is_clean])[0]
+
+    df = df_raw[is_clean].reset_index(drop=True)
     del df_raw
 
     print(f"[*] Computing causal 60s window features on {len(df):,} clean rows...")
@@ -270,7 +296,7 @@ def main():
     print(f"[+] Computed 4 causal win60 features in {win_elapsed:.1f}s")
     print(win_df.describe().round(2).to_string())
 
-    # 1. Capture-Disjoint split (Train 13 captures, Test 6 captures — matching Step 4)
+    # 1. Capture-Disjoint split (Train 13 captures, Test 6 captures — exact match with exp_capture_disjoint.py)
     all_tags = df["scenario_tag"].astype(str)
     cd_tr = np.where(~all_tags.isin(TEST_CAPTURES + VAL_CAPTURES).values)[0]
     cd_te = np.where(all_tags.isin(TEST_CAPTURES).values)[0]
@@ -279,21 +305,15 @@ def main():
     cd_mal_pos = np.where(cd_y_te == 1)[0]
     cd_ev_idx = rng.choice(cd_mal_pos, size=min(10000, len(cd_mal_pos)), replace=False)
 
-    res_cd = run_split_suite("capture_disjoint", df, win_df, cd_tr, cd_te, cd_ev_idx)
+    res_cd = run_split_suite("capture_disjoint", df, win_df, cd_tr, cd_te, cd_ev_idx, CD_LGB_PARAMS)
 
-    # 2. Random 80/20 split (for direct comparison against canonical baseline)
+    # 2. Random 80/20 split (exact raw-first split matching exp_hygiene_3way.py / canonical baseline)
     y_all = binary_label(df["label"]).values
-    strat_key = all_tags + "_" + pd.Series(y_all, index=df.index).astype(str)
-    vc = strat_key.value_counts()
-    rare = set(vc[vc < 2].index)
-    if rare:
-        strat_key = strat_key.where(~strat_key.isin(rare), all_tags)
-    rd_tr, rd_te = train_test_split(np.arange(len(df)), test_size=0.20, random_state=SEED, stratify=strat_key)
     rd_y_te = y_all[rd_te]
     rd_mal_pos = np.where(rd_y_te == 1)[0]
     rd_ev_idx = rng.choice(rd_mal_pos, size=min(10000, len(rd_mal_pos)), replace=False)
 
-    res_rd = run_split_suite("random_80_20", df, win_df, rd_tr, rd_te, rd_ev_idx)
+    res_rd = run_split_suite("random_80_20", df, win_df, rd_tr, rd_te, rd_ev_idx, RD_LGB_PARAMS)
 
     out = {
         "timestamp": datetime.now().isoformat(),
@@ -302,7 +322,8 @@ def main():
         "win_features": WIN_COLS,
         "window_compute_s": win_elapsed,
         "caveat": "Large IoT-23 captures are stride-sampled; win60_flow_count reflects sampled density rather than unstrided Zeek rate.",
-        "lgb_params": LGB_PARAMS,
+        "cd_lgb_params": CD_LGB_PARAMS,
+        "rd_lgb_params": RD_LGB_PARAMS,
         "capture_disjoint": res_cd,
         "random_80_20": res_rd,
         "elapsed_s": round(time.time() - t0, 2),

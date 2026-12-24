@@ -1,7 +1,9 @@
 {
-  "timestamp": "2026-12-24T07:03:15.276044",
+  "timestamp": "2026-12-24T08:40:41.445437",
   "victim_benign_ip": "192.168.1.20",
-  "threat_summary": "Spoofed-IP Blacklist Self-DoS: attacker sends 1 forged unestablished S0 TCP/23 packet with src_ip = victim camera IP.",
+  "deployed_in_live_demo_guardian": false,
+  "deployment_note": "MitigatedBanPolicy is a verified prototype in scripts/exp_evasion_and_threat_model.py and is NOT yet enabled by default in live_demo/ai_nids_guardian_server.py.",
+  "threat_summary": "Spoofed-IP Blacklist Self-DoS: attacker sends 1 or 3 forged unestablished S0 TCP/23 packets with src_ip = victim camera IP.",
   "current_guardian_1strike": {
     "before_spoof_allowed": 10,
     "before_spoof_total": 10,
@@ -17,21 +19,44 @@
     "collateral_dos_pct": 100,
     "note": "4 benign ports (443,123,53,8088) + 1 spoofed port 23 = 5 distinct ports in 60s, triggering L2 port-scan rule on every subsequent benign flow."
   },
-  "mitigated_3strike_ttl": {
+  "mitigated_3strike_ttl_no_allowlist": {
     "strike_threshold": 3,
     "window_sec": 60.0,
     "ttl_sec": 300.0,
-    "before_spoof_allowed": 10,
-    "spoofed_packet_decision": "DROP_FLOW_ONLY",
-    "after_spoof_allowed": 10,
-    "after_spoof_total": 10,
-    "collateral_dos_pct": 0,
+    "single_spoof_before_allowed": 10,
+    "single_spoof_decision": "DROP_FLOW_ONLY",
+    "single_spoof_after_allowed": 10,
+    "single_spoof_collateral_dos_pct": 0,
+    "three_spoofs_decisions": [
+      "DROP_FLOW_ONLY",
+      "DROP_FLOW_ONLY",
+      "BLOCK_AND_QUARANTINE"
+    ],
+    "three_spoofs_after_allowed": 0,
+    "three_spoofs_collateral_dos_pct": 100,
+    "three_spoofs_after_ttl_305s": "ALLOW",
+    "note": "Resists 1 isolated spoofed S0 packet (0% Self-DoS), but 3 forged S0 packets in 60s still trigger a temporary 300s ban (repeatable DoS without allowlist)."
+  },
+  "mitigated_3strike_ttl_with_allowlist": {
+    "strike_threshold": 3,
+    "window_sec": 60.0,
+    "ttl_sec": 300.0,
+    "allowlisted_ip": "192.168.1.20",
+    "three_spoofs_decisions": [
+      "DROP_FLOW_ONLY",
+      "DROP_FLOW_ONLY",
+      "DROP_FLOW_ONLY"
+    ],
+    "three_spoofs_after_allowed": 10,
+    "three_spoofs_after_total": 10,
+    "three_spoofs_collateral_dos_pct": 0,
     "real_attacker_4_strikes": [
       "DROP_FLOW_ONLY",
       "DROP_FLOW_ONLY",
       "BLOCK_AND_QUARANTINE",
       "BLOCK_BANNED"
     ],
-    "after_ttl_305s": "ALLOW"
+    "real_attacker_after_ttl_305s": "ALLOW",
+    "note": "MAC/ARP-bound allowlist for trusted local devices drops each forged flow without banning the IP; un-allowlisted attacker is still quarantined on strike 3 and released after 300s."
   }
 }

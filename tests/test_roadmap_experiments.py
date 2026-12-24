@@ -97,5 +97,10 @@ def test_all_roadmap_json_artifacts_valid():
     assert "suricata_et_open" in e6
 
     e7 = _load("exp7_threat_model_self_dos.json")
+    assert e7["deployed_in_live_demo_guardian"] is False
     assert e7["current_guardian_1strike"]["collateral_dos_pct"] == 100
-    assert e7["mitigated_3strike_ttl"]["collateral_dos_pct"] == 0
+    assert e7["naive_3strike_l2_poisoned"]["collateral_dos_pct"] == 100
+    assert e7["mitigated_3strike_ttl_no_allowlist"]["single_spoof_collateral_dos_pct"] == 0
+    assert e7["mitigated_3strike_ttl_no_allowlist"]["three_spoofs_collateral_dos_pct"] == 100
+    assert e7["mitigated_3strike_ttl_no_allowlist"]["three_spoofs_after_ttl_305s"] == "ALLOW"
+    assert e7["mitigated_3strike_ttl_with_allowlist"]["three_spoofs_collateral_dos_pct"] == 0

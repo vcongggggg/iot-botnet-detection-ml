@@ -313,7 +313,7 @@ def run_part_b_threat_model():
     naive_allow = m_after_naive.count("ALLOW")
     print(f"  [3-strike w/o L2 fix ] Spoofed S0: {m_spoof_n} | After spoof: {naive_allow}/10 ALLOW (L2 4 benign + 1 spoof = 5 ports poisoned!)")
 
-    # --- Mitigated policy Stage 2: 3-strike + TTL + L2 ignores established benign/ML-only count ---
+    # --- Mitigated policy Stage 2: 3-strike + TTL + L2 fix, NO allowlist (test BOTH 1 spoof and 3 spoofs!) ---
     policy = MitigatedBanPolicy(strike_threshold=3, window_sec=60.0, ttl_sec=300.0)
     reset_guardian(auto_block=False, hybrid_l2=False)  # L2 window only counts unestablished probes, not 4+1 poisoned benign ports
     t = 1000.0
@@ -332,20 +332,53 @@ def run_part_b_threat_model():
         m_after.append(policy.decide(victim_ip, r["ml_only_pred"] == "Malicious", f["conn_state"], t))
 
     mit_after_allow = m_after.count("ALLOW")
-    print(f"  [Full mitigation     ] Before spoof: {m_before.count('ALLOW')}/10 ALLOW")
-    print(f"  [Full mitigation     ] Spoofed S0 packet: {m_spoof} (per-flow drop, no IP ban)")
-    print(f"  [Full mitigation     ] After  spoof: {mit_after_allow}/10 ALLOW  --> Collateral Self-DoS = {(10-mit_after_allow)*10}%")
+    print(f"  [3-strike+TTL 1 spoof] Before: {m_before.count('ALLOW')}/10 ALLOW | Spoof: {m_spoof} | After: {mit_after_allow}/10 ALLOW --> Self-DoS = {(10-mit_after_allow)*10}%")
 
-    # Also verify persistent REAL attacker (3+ S0 strikes) DOES get quarantined AND expires after TTL
+    # Now test 3 spoofed S0 packets within 60s WITHOUT allowlist (proves repeated spoofing still causes temporary 300s ban!)
+    policy_3sp = MitigatedBanPolicy(strike_threshold=3, window_sec=60.0, ttl_sec=300.0)
+    t3 = 1500.0
+    sp3_decisions = []
+    for i in range(3):
+        t3 += 1.0
+        rs3 = guardian.inspect_single_flow(spoof_pkt)
+        sp3_decisions.append(policy_3sp.decide(victim_ip, rs3["ml_only_pred"] == "Malicious", spoof_pkt["conn_state"], t3))
+    m_after_3sp = []
+    for f in benign_camera_flows(victim_ip, 10):
+        t3 += 0.5
+        r = guardian.inspect_single_flow(f)
+        m_after_3sp.append(policy_3sp.decide(victim_ip, r["ml_only_pred"] == "Malicious", f["conn_state"], t3))
+    mit_3sp_allow = m_after_3sp.count("ALLOW")
+    mit_3sp_after_ttl = policy_3sp.decide(victim_ip, False, "SF", t3 + 305.0)
+    print(f"  [3-strike+TTL 3 spoof] Spoofs: {sp3_decisions} | After: {mit_3sp_allow}/10 ALLOW (temp Self-DoS = {(10-mit_3sp_allow)*10}%) | After 305s TTL: {mit_3sp_after_ttl}")
+
+    # --- Mitigated policy Stage 3: 3-strike + TTL + L2 fix + MAC/ARP-bound trusted IoT allowlist ---
+    policy_al = MitigatedBanPolicy(strike_threshold=3, window_sec=60.0, ttl_sec=300.0, allowlist={victim_ip})
+    t4 = 1800.0
+    sp3_al_decisions = []
+    for i in range(3):
+        t4 += 1.0
+        rs4 = guardian.inspect_single_flow(spoof_pkt)
+        sp3_al_decisions.append(policy_al.decide(victim_ip, rs4["ml_only_pred"] == "Malicious", spoof_pkt["conn_state"], t4))
+    m_after_3sp_al = []
+    for f in benign_camera_flows(victim_ip, 10):
+        t4 += 0.5
+        r = guardian.inspect_single_flow(f)
+        m_after_3sp_al.append(policy_al.decide(victim_ip, r["ml_only_pred"] == "Malicious", f["conn_state"], t4))
+    mit_3sp_al_allow = m_after_3sp_al.count("ALLOW")
+    print(f"  [+Allowlist 3 spoofs ] Spoofs: {sp3_al_decisions} | After: {mit_3sp_al_allow}/10 ALLOW --> Self-DoS = {(10-mit_3sp_al_allow)*10}%")
+
+    # Also verify persistent REAL un-allowlisted attacker (3+ S0 strikes) DOES get quarantined AND expires after TTL
     t2 = 2000.0
-    atk_decisions = [policy.decide("10.0.0.99", True, "S0", t2 + i) for i in range(4)]
-    after_ttl = policy.decide("10.0.0.99", False, "SF", t2 + 305.0)
+    atk_decisions = [policy_al.decide("10.0.0.99", True, "S0", t2 + i) for i in range(4)]
+    after_ttl = policy_al.decide("10.0.0.99", False, "SF", t2 + 305.0)
     print(f"  [Mitigated real atk  ] 4 strikes: {atk_decisions} | After 305s TTL: {after_ttl}")
 
     out = {
         "timestamp": datetime.now().isoformat(),
         "victim_benign_ip": victim_ip,
-        "threat_summary": "Spoofed-IP Blacklist Self-DoS: attacker sends 1 forged unestablished S0 TCP/23 packet with src_ip = victim camera IP.",
+        "deployed_in_live_demo_guardian": False,
+        "deployment_note": "MitigatedBanPolicy is a verified prototype in scripts/exp_evasion_and_threat_model.py and is NOT yet enabled by default in live_demo/ai_nids_guardian_server.py.",
+        "threat_summary": "Spoofed-IP Blacklist Self-DoS: attacker sends 1 or 3 forged unestablished S0 TCP/23 packets with src_ip = victim camera IP.",
         "current_guardian_1strike": {
             "before_spoof_allowed": cur_before_allow,
             "before_spoof_total": 10,
@@ -361,17 +394,32 @@ def run_part_b_threat_model():
             "collateral_dos_pct": (10 - naive_allow) * 10,
             "note": "4 benign ports (443,123,53,8088) + 1 spoofed port 23 = 5 distinct ports in 60s, triggering L2 port-scan rule on every subsequent benign flow.",
         },
-        "mitigated_3strike_ttl": {
+        "mitigated_3strike_ttl_no_allowlist": {
             "strike_threshold": 3,
             "window_sec": 60.0,
             "ttl_sec": 300.0,
-            "before_spoof_allowed": m_before.count("ALLOW"),
-            "spoofed_packet_decision": m_spoof,
-            "after_spoof_allowed": mit_after_allow,
-            "after_spoof_total": 10,
-            "collateral_dos_pct": (10 - mit_after_allow) * 10,
+            "single_spoof_before_allowed": m_before.count("ALLOW"),
+            "single_spoof_decision": m_spoof,
+            "single_spoof_after_allowed": mit_after_allow,
+            "single_spoof_collateral_dos_pct": (10 - mit_after_allow) * 10,
+            "three_spoofs_decisions": sp3_decisions,
+            "three_spoofs_after_allowed": mit_3sp_allow,
+            "three_spoofs_collateral_dos_pct": (10 - mit_3sp_allow) * 10,
+            "three_spoofs_after_ttl_305s": mit_3sp_after_ttl,
+            "note": "Resists 1 isolated spoofed S0 packet (0% Self-DoS), but 3 forged S0 packets in 60s still trigger a temporary 300s ban (repeatable DoS without allowlist).",
+        },
+        "mitigated_3strike_ttl_with_allowlist": {
+            "strike_threshold": 3,
+            "window_sec": 60.0,
+            "ttl_sec": 300.0,
+            "allowlisted_ip": victim_ip,
+            "three_spoofs_decisions": sp3_al_decisions,
+            "three_spoofs_after_allowed": mit_3sp_al_allow,
+            "three_spoofs_after_total": 10,
+            "three_spoofs_collateral_dos_pct": (10 - mit_3sp_al_allow) * 10,
             "real_attacker_4_strikes": atk_decisions,
-            "after_ttl_305s": after_ttl,
+            "real_attacker_after_ttl_305s": after_ttl,
+            "note": "MAC/ARP-bound allowlist for trusted local devices drops each forged flow without banning the IP; un-allowlisted attacker is still quarantined on strike 3 and released after 300s.",
         },
     }
     with open(OUT_TM_JSON, "w", encoding="utf-8") as f:
