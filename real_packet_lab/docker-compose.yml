@@ -1,0 +1,52 @@
+services:
+  victim-iot:
+    build: .
+    container_name: iot-real-victim
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - ../experiments_9_10/docker/victim_services.py:/lab/victim_services.py:ro
+    command: ["python3", "/lab/victim_services.py"]
+    networks:
+      iot_real_wire:
+        ipv4_address: 172.31.99.10
+
+  zeek-sensor:
+    image: zeek/zeek:latest
+    container_name: iot-real-zeek
+    network_mode: "service:victim-iot"
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    depends_on:
+      - victim-iot
+    volumes:
+      - ./live_zeek.zeek:/etc/zeek_live/live_zeek.zeek:ro
+      - ./logs:/zeek_logs
+    command: ["sh", "-c", "cd /zeek_logs && rm -f *.log && exec zeek -C -i eth0 /etc/zeek_live/live_zeek.zeek"]
+
+  red-attacker:
+    build: .
+    container_name: iot-real-red
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    depends_on:
+      - victim-iot
+    ports:
+      - "127.0.0.1:9092:9092"
+    command: ["python3", "/lab/red_tool_console.py"]
+    networks:
+      iot_real_wire:
+        ipv4_address: 172.31.99.30
+      iot_ui_bridge:
+
+networks:
+  iot_real_wire:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.99.0/24
+  iot_ui_bridge:
+    driver: bridge
