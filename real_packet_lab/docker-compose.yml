@@ -4,12 +4,16 @@ services:
     container_name: iot-real-victim
     cap_add:
       - NET_ADMIN
+    ports:
+      - "127.0.0.1:8088:8088"
     volumes:
       - ../experiments_9_10/docker/victim_services.py:/lab/victim_services.py:ro
-    command: ["python3", "/lab/victim_services.py"]
+      - ../live_demo/victim_iot_server.py:/lab/victim_iot_server.py:ro
+    command: ["python3", "/lab/victim_portal_server.py"]
     networks:
       iot_real_wire:
         ipv4_address: 172.31.99.10
+      iot_ui_bridge:
 
   zeek-sensor:
     image: zeek/zeek:latest
@@ -23,7 +27,15 @@ services:
     volumes:
       - ./live_zeek.zeek:/etc/zeek_live/live_zeek.zeek:ro
       - ./logs:/zeek_logs
-    command: ["sh", "-c", "cd /zeek_logs && rm -f *.log && exec zeek -C -i eth0 /etc/zeek_live/live_zeek.zeek"]
+    command:
+      - sh
+      - -c
+      - |
+        cd /zeek_logs && rm -f *.log
+        IFACE=$$(ip -o -4 addr show | awk '/172\.31\.99\.10/{print $$2; exit}')
+        [ -n "$$IFACE" ] || IFACE=eth0
+        echo "[zeek] listening strictly on $$IFACE (172.31.99.10 wire)"
+        exec zeek -C -i "$$IFACE" /etc/zeek_live/live_zeek.zeek
 
   red-attacker:
     build: .
@@ -33,6 +45,8 @@ services:
       - NET_ADMIN
     depends_on:
       - victim-iot
+    environment:
+      - RED_ALLOW_RADMIN_VPN=${RED_ALLOW_RADMIN_VPN:-1}
     ports:
       - "127.0.0.1:9092:9092"
     command: ["python3", "/lab/red_tool_console.py"]

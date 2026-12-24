@@ -18,4 +18,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /lab
 COPY red_tool_console.py /lab/red_tool_console.py
+COPY victim_portal_server.py /lab/victim_portal_server.py
 RUN printf "123456\nadmin\nroot\nvizxv\nxc3511\nsupport\n" > /lab/mini_pass.txt

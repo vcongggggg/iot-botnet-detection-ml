@@ -12,7 +12,9 @@ import hmac
 import ipaddress
 import json
 import os
+import shutil
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -565,6 +567,110 @@ def run_verify_isolation(target_ip: str, soc_port: int = 5000) -> list:
     return res
 
 
+CLI_SCENARIOS = {
+    "cli_curl": ("Benign HTTP (curl)", "curl"),
+    "cli_nmap_connect": ("Nmap TCP Connect (-sT)", "nmap"),
+    "cli_nmap_syn": ("Nmap SYN Scan (-sS)", "nmap"),
+    "cli_hping3": ("SYN Flood (hping3)", "hping3"),
+    "cli_hydra_telnet": ("Telnet Brute-Force (hydra)", "hydra"),
+    "cli_nc_cnc": ("C&C Beacon (nc)", "nc"),
+}
+
+
+def _cli_steps(scenario: str, ip: str, http_port: int, telnet_port: int):
+    hp = _parse_port(http_port)
+    tp = _parse_port(telnet_port)
+    if scenario == "cli_curl":
+        return [(["curl", "-sS", "-i", "--max-time", "3", f"http://{ip}:{hp}/api/status"], None)]
+    if scenario == "cli_nmap_connect":
+        return [(["nmap", "-sT", "-Pn", "-n", "--max-retries", "1", "-p", "22,23,80,443,1883,2323,4444,6667,8088,8443", ip], None)]
+    if scenario == "cli_nmap_syn":
+        return [(["nmap", "-sS", "-Pn", "-n", "--max-retries", "1", "-p", "22,23,80,443,1883,2323,4444,6667,8088,8443", ip], None)]
+    if scenario == "cli_hping3":
+        return [(["hping3", "-S", "-p", "80", "-c", "40", "-i", "u20000", ip], None)]
+    if scenario == "cli_hydra_telnet":
+        pass_file = "/lab/mini_pass.txt"
+        return [(["hydra", "-t", "2", "-w", "3", "-l", "root", "-P", pass_file, "-s", str(tp), "-V", ip, "telnet"], None)]
+    if scenario == "cli_nc_cnc":
+        return [
+            (["nc", "-w", "2", ip, "4444"], "PING bot_01\n"),
+            (["nc", "-w", "2", ip, "6667"], "NICK bot01\r\nUSER bot 0 * :bot\r\n"),
+            (["nc", "-w", "2", ip, "8443"], "BEACON status=ready\n"),
+        ]
+    raise ValueError(f"Unknown CLI scenario: {scenario!r}")
+
+
+def _resolve_cli_argv(argv: list, binary_name: str):
+    """Run native binary if present, else delegate to running Docker container iot-real-red."""
+    if binary_name != "hydra" and shutil.which(binary_name):
+        return list(argv), "native"
+    if shutil.which("docker"):
+        chk = subprocess.run(
+            ["docker", "inspect", "-f", "{{.State.Running}}", "iot-real-red"],
+            shell=False, capture_output=True, text=True, timeout=3,
+        )
+        if chk.returncode == 0 and chk.stdout.strip() == "true":
+            return ["docker", "exec", "-i", "iot-real-red"] + list(argv), "docker:iot-real-red"
+    return None, "missing"
+
+
+def run_cli_tool(
+    scenario: str,
+    target_ip: str,
+    http_port: int = DEFAULT_HTTP_PORT,
+    telnet_port: int = DEFAULT_TELNET_PORT,
+) -> tuple:
+    """Execute an allowlisted real CLI tool safely (shell=False) and return (records, cli_output)."""
+    if scenario not in CLI_SCENARIOS:
+        raise ValueError(f"Unknown CLI scenario: {scenario!r}")
+    ip = validate_target_ip(target_ip)
+    label, binary = CLI_SCENARIOS[scenario]
+    steps = _cli_steps(scenario, ip, http_port=http_port, telnet_port=telnet_port)
+
+    t0 = time.perf_counter()
+    outputs = []
+    mode_used = "missing"
+    rc_last = 0
+    for argv, stdin_text in steps:
+        run_argv, mode = _resolve_cli_argv(argv, binary)
+        if run_argv is None:
+            msg = f"{binary} chưa được cài trên máy và container iot-real-red chưa chạy (chạy .\\real_packet_lab\\start_real_lab.ps1)."
+            rec = _make_record(scenario, f"{ip}:{http_port}", f"CLI {binary}", 0, 0, 0.0, "UNAVAILABLE", None, msg)
+            _record_probes([rec])
+            return [rec], msg
+        mode_used = mode
+        try:
+            proc = subprocess.run(run_argv, input=stdin_text, shell=False, capture_output=True, text=True, timeout=20)
+            rc_last = proc.returncode
+            body = (proc.stdout or "") + (("\n[stderr]\n" + proc.stderr) if proc.stderr else "")
+            outputs.append(f"$ {' '.join(argv)}\n[{mode} | exit={proc.returncode}]\n{body.strip()}")
+        except subprocess.TimeoutExpired:
+            rc_last = 124
+            outputs.append(f"$ {' '.join(argv)}\n[{mode} | exit=124 TIMEOUT (>20s)]")
+
+    rtt = (time.perf_counter() - t0) * 1000.0
+    cli_output = "\n\n".join(outputs)
+    if rc_last == 0:
+        outcome = "ALLOWED" if scenario == "cli_curl" else "SENT (CLI)"
+    elif rc_last in (28, 124):
+        outcome = "BLOCKED (TIMEOUT)"
+    else:
+        outcome = f"CLI_EXIT_{rc_last}"
+    rec = _make_record(
+        scenario=scenario,
+        target=f"{ip}:{http_port if scenario == 'cli_curl' else (telnet_port if scenario == 'cli_hydra_telnet' else 'multi')}",
+        proto=f"CLI {binary}",
+        bytes_sent=0,
+        bytes_recv=len(cli_output.encode("utf-8", errors="ignore")),
+        rtt_ms=rtt,
+        outcome=outcome,
+        status_code=rc_last,
+        detail=f"{label} via {mode_used} (exit={rc_last})",
+    )
+    _record_probes([rec])
+    return [rec], cli_output
+
+
 def run_scenario(
     scenario: str,
     target_ip: str,
@@ -586,6 +692,9 @@ def run_scenario(
         return run_okiru_scan(target_ip)
     if scenario == "verify_isolation":
         return run_verify_isolation(target_ip, soc_port=5000)
+    if scenario in CLI_SCENARIOS:
+        recs, _ = run_cli_tool(scenario, target_ip, http_port=http_port, telnet_port=telnet_port)
+        return recs
     raise ValueError(f"Unknown campaign scenario: {scenario!r}")
 
 
@@ -1014,6 +1123,23 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
             </div>
         </section>
 
+        <div class="card" style="margin-top:12px;">
+            <div class="card-head" style="justify-content:flex-start; gap:10px; flex-wrap:wrap;">
+                <h3>Real CLI Tools (gói tin thật)</h3>
+                <span class="tag">curl / nmap -sT,-sS / hping3 / hydra / nc</span>
+            </div>
+            <p style="margin:4px 0 8px 0;">Tự chạy công cụ cài sẵn trên máy hoặc ủy quyền qua container <code>iot-real-red</code> (hỗ trợ 172.31.99.10, LAN &amp; Radmin VPN 26.x.x.x).</p>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button class="btn btn-ben" style="width:auto; padding:0 12px;" onclick="launch('cli_curl', this)">curl HTTP</button>
+                <button class="btn btn-atk" style="width:auto; padding:0 12px;" onclick="launch('cli_nmap_connect', this)">nmap -sT</button>
+                <button class="btn btn-atk" style="width:auto; padding:0 12px;" onclick="launch('cli_nmap_syn', this)">nmap -sS</button>
+                <button class="btn btn-atk" style="width:auto; padding:0 12px;" onclick="launch('cli_hping3', this)">hping3</button>
+                <button class="btn btn-atk" style="width:auto; padding:0 12px;" onclick="launch('cli_hydra_telnet', this)">hydra Telnet</button>
+                <button class="btn btn-atk" style="width:auto; padding:0 12px;" onclick="launch('cli_nc_cnc', this)">nc C&amp;C</button>
+            </div>
+            <pre id="cliOutput" style="display:none; margin:10px 0 0 0; background:#09090b; border:1px solid #27272a; border-radius:6px; padding:10px; color:#e4e4e7; font-family:var(--mono); font-size:11.5px; white-space:pre-wrap; max-height:220px; overflow:auto;"></pre>
+        </div>
+
         <div class="card" style="margin-top:12px; flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap;">
             <div>
                 <div class="card-head" style="justify-content:flex-start; gap:10px;">
@@ -1121,6 +1247,12 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
                 const data = await res.json().catch(() => ({{}}));
                 if (!res.ok) {{
                     showNotice('HTTP ' + res.status + ' · ' + (data.message || 'Request rejected'));
+                }} else if (data.cli_output !== undefined) {{
+                    const outEl = document.getElementById('cliOutput');
+                    if (outEl) {{
+                        outEl.style.display = 'block';
+                        outEl.textContent = data.cli_output || '(no output)';
+                    }}
                 }}
                 await refreshHistory();
             }} finally {{
@@ -1182,13 +1314,17 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
                 self._send_json({"status": "error", "message": "JSON object required"}, status=400)
                 return
 
+            cli_output = None
             try:
                 target_ip = validate_target_ip(str(body.get("target_ip", default_target_ip)))
                 scenario = str(body.get("scenario", "mirai_port_scan"))
                 hp = _parse_port(body.get("http_port", http_port))
                 tp = _parse_port(body.get("telnet_port", telnet_port))
                 fp = _parse_port(body.get("flood_port", flood_port))
-                results = run_scenario(scenario, target_ip, http_port=hp, telnet_port=tp, flood_port=fp)
+                if scenario in CLI_SCENARIOS:
+                    results, cli_output = run_cli_tool(scenario, target_ip, http_port=hp, telnet_port=tp)
+                else:
+                    results = run_scenario(scenario, target_ip, http_port=hp, telnet_port=tp, flood_port=fp)
             except ValueError as exc:
                 self._send_json({"status": "error", "message": str(exc), "results": []}, status=400)
                 return
@@ -1196,7 +1332,10 @@ def _build_handler(default_target_ip: str, http_port: int, telnet_port: int, flo
                 self._send_json({"status": "error", "message": str(exc), "results": []}, status=500)
                 return
 
-            self._send_json({"status": "ok", "results": results}, status=200)
+            resp_payload = {"status": "ok", "results": results}
+            if cli_output is not None:
+                resp_payload["cli_output"] = cli_output
+            self._send_json(resp_payload, status=200)
 
     return RedTeamBlackBoxHandler
 

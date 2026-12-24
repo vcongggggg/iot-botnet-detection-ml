@@ -1,20 +1,25 @@
-# Real-Packet Live Lab (Gói tin thật + Zeek 9.0.2 + `iptables` DROP)
+# Real-Packet Live Lab (Đủ 3 UI + Gói tin thật + Zeek 9.0.2 + `iptables` DROP)
 
-Mô hình tách biệt hoàn toàn với `live_demo/` cũ để Red Team bắn **gói tin thật** bằng công cụ Linux chuẩn (`curl`, `dig`, `nmap`, `hping3`, `hydra`, `nc`) qua mạng Docker cô lập `172.31.99.0/24` (`internal: true`):
+Tích hợp đầy đủ **3 giao diện** và công cụ Linux thật (`curl`, `dig`, `nmap -sT/-sS`, `hping3`, `hydra`, `nc`), chạy được cả **1 máy (Docker + Zeek + `iptables DROP`)** lẫn **2 máy khác mạng (LAN / Radmin VPN `26.x.x.x`)**:
 
-- `victim-iot` (`172.31.99.10`): Dịch vụ IoT đa giao thức (HTTP `80/8088`, HTTPS `443`, Telnet `23/2323`, SSH `22`, MQTT `1883`, DNS `53`, NTP `123`, C&C `4444/6667/8443`).
-- `zeek-sensor`: Gắn cùng network namespace với `victim-iot`, đọc gói tin thật trên `eth0` và flush `logs/conn.log` mỗi giây.
-- `red-attacker` (`172.31.99.30`): Mở giao diện `http://127.0.0.1:9092` gọi trực tiếp `nmap`, `hping3`, `hydra`, `nc`, `curl`, `dig` (`shell=False`, khóa cứng đích `172.31.99.10`).
+- `victim-iot` (`172.31.99.10`, publish `127.0.0.1:8088`): Chạy [victim_portal_server.py](victim_portal_server.py) phục vụ giao diện light-mode **SmartCam IoT (`:8088`)** dùng chung `render_iot_portal_html()` + 11 dịch vụ TCP/UDP thật (`HTTP 80`, `HTTPS 443`, `Telnet 23/2323`, `SSH 22`, `MQTT 1883`, `DNS 53`, `NTP 123`, `C&C 4444/6667/8443`).
+- `zeek-sensor`: Tự dò đúng card mạng mang `172.31.99.10` (`iot_real_wire`), chạy **Zeek 9.0.2** và flush `logs/conn.log` mỗi giây (không bị lẫn traffic trình duyệt trên `127.0.0.1:8088`).
+- `red-attacker` (`172.31.99.30`, publish `127.0.0.1:9092`): Giao diện [red_tool_console.py](red_tool_console.py) cho phép nhập **Target IP** (mặc định `172.31.99.10`, hỗ trợ dải LAN RFC1918 và Radmin VPN `26.0.0.0/8` khi `RED_ALLOW_RADMIN_VPN=1`; chặn IP public/loopback/hostname).
 - `live_zeek_enforcer.py` (trên Windows): Đọc `logs/conn.log` theo thời gian thực -> gửi sang `Guardian SOC (:5050)` -> tự động thêm/xóa luật `iptables -I/-D INPUT -s <ip> -j DROP` thật trong `iot-real-victim`.
 
-## Chạy nhanh
+## Chế độ 1 — 1 máy đầy đủ (Docker + Zeek 9.0.2 + `iptables DROP`)
 ```powershell
 .\real_packet_lab\start_real_lab.ps1
 ```
-- Red Team CLI Console: `http://127.0.0.1:9092`
-- Blue Team SOC Dashboard: `http://127.0.0.1:5050` (Token: `nhom4-real-lab-2026`; dùng `:5050` để không đụng cổng `5000` của Docker khác)
-- Hoặc tự gõ lệnh tay: `docker exec -it iot-real-red bash`
+- **Blue Team SOC:** `http://127.0.0.1:5050` (Token: `nhom4-real-lab-2026`)
+- **Victim SmartCam UI:** `http://127.0.0.1:8088`
+- **Red Team CLI Console:** `http://127.0.0.1:9092` (giữ Target IP = `172.31.99.10`)
+- Tự gõ lệnh tay: `docker exec -it iot-real-red bash`
 - Kiểm tra luật chặn kernel: `docker exec iot-real-victim iptables -L INPUT -n`
+
+## Chế độ 2 — 2 máy qua LAN / Radmin VPN (`26.x.x.x`)
+- **Máy 1 (Blue Team + Victim):** chạy `blue_team\start_blue_team.bat` trực tiếp trên Windows (giữ nguyên IP nguồn thật của Máy 2, không qua Docker NAT).
+- **Máy 2 (Red Team):** mở `http://127.0.0.1:9092` (hoặc bản gộp `red_team\blackbox_attacker.py` ở `:9091` khi container `iot-real-red` đang chạy), nhập **Target IP = IP LAN/Radmin `26.x.x.x` của Máy 1**, ưu tiên dùng **`nmap -sT`**, **`hydra`**, **`nc`**, **`curl`** *(lưu ý: qua NAT của Docker Desktop WSL2 trên Windows, `nmap -sS` và `hping3` raw SYN có thể bị drop hoặc không giữ nguyên cờ)*.
 
 ## Dừng lab
 ```powershell
