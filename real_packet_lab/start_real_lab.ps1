@@ -1,7 +1,12 @@
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$env:SOC_ADMIN_TOKEN = "nhom4-real-lab-2026"
-$env:RED_ALLOW_RADMIN_VPN = "1"
+if (-not $env:SOC_ADMIN_TOKEN) {
+    $env:SOC_ADMIN_TOKEN = -join ((1..16) | ForEach-Object { '{0:x2}' -f (Get-Random -Maximum 256) })
+    Write-Host "[*] Chua dat SOC_ADMIN_TOKEN -> da sinh token tam cho phien nay." -ForegroundColor Yellow
+}
+if (-not $env:RED_ALLOW_RADMIN_VPN) {
+    $env:RED_ALLOW_RADMIN_VPN = "0"
+}
 
 New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot "logs") | Out-Null
 
@@ -9,7 +14,7 @@ Write-Host "[1/3] Khoi dong Docker Real-Packet Lab (SmartCam :8088 + Zeek 9.0.2 
 docker compose -f (Join-Path $PSScriptRoot "docker-compose.yml") up -d --build
 
 Write-Host "[2/3] Mo Blue Team Guardian SOC (:5050)..." -ForegroundColor Cyan
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$RepoRoot'; `$env:SOC_ADMIN_TOKEN='nhom4-real-lab-2026'; python live_demo/ai_nids_guardian_server.py --port 5050"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$RepoRoot'; python live_demo/ai_nids_guardian_server.py --port 5050"
 
 Start-Sleep -Seconds 2
 
@@ -18,7 +23,7 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$RepoRoot'; p
 
 Write-Host ""
 Write-Host "SAN SANG (DU 3 UI TREN 1 MAN HINH)!" -ForegroundColor Green
-Write-Host "  - Blue Team SOC        : http://127.0.0.1:5050 (Token: nhom4-real-lab-2026)"
+Write-Host "  - Blue Team SOC        : http://127.0.0.1:5050 (Token: xem `$env:SOC_ADMIN_TOKEN)"
 Write-Host "  - Victim SmartCam UI   : http://127.0.0.1:8088 (light-mode)"
 Write-Host "  - Red Team CLI Console : http://127.0.0.1:9092 (ho tro 172.31.99.10, LAN & Radmin 26.x.x.x)"
 Write-Host "  - Terminal tan cong tay: docker exec -it iot-real-red bash"

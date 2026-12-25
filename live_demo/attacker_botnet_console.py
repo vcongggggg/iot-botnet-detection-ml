@@ -6,6 +6,7 @@ Hỗ trợ:
 2. Chế độ CLI tự động (--auto-demo [--include-okiru]) để thực thi tuần tự các kịch bản và ghi nhận phản hồi từ AI NIDS.
 """
 
+import ipaddress
 import os
 import sys
 import time
@@ -19,9 +20,9 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from datetime import datetime
 
 try:
-    from live_demo.ssrf_guard import safe_urlopen, validate_target_url
+    from live_demo.ssrf_guard import _check_ip_allowed, safe_urlopen, validate_target_url
 except ImportError:
-    from ssrf_guard import safe_urlopen, validate_target_url
+    from ssrf_guard import _check_ip_allowed, safe_urlopen, validate_target_url
 
 MAX_BODY_BYTES = 1_048_576
 
@@ -38,8 +39,23 @@ def _parse_port(val) -> int:
     return port
 
 
+def validate_victim_host(raw_host: str) -> str:
+    """Chỉ cho phép VICTIM_HOST là localhost hoặc IP literal private/loopback trong phòng Lab."""
+    text = (raw_host or "").strip()
+    if not text:
+        raise ValueError("VICTIM_HOST must not be empty")
+    if text.lower() == "localhost":
+        return "127.0.0.1"
+    try:
+        ip_obj = ipaddress.ip_address(text)
+    except ValueError as exc:
+        raise ValueError(f"Only IP literals or 'localhost' are permitted for VICTIM_HOST (got {raw_host!r})") from exc
+    _check_ip_allowed(ip_obj)
+    return str(ip_obj)
+
+
 GUARDIAN_URL = os.environ.get("GUARDIAN_URL", "http://127.0.0.1:5000")
-VICTIM_HOST = os.environ.get("VICTIM_HOST", "127.0.0.1")
+VICTIM_HOST = validate_victim_host(os.environ.get("VICTIM_HOST", "127.0.0.1"))
 VICTIM_TELNET_PORT = _parse_port(os.environ.get("VICTIM_TELNET_PORT", 2323))
 ATTACKER_PORT = _parse_port(os.environ.get("ATTACKER_PORT", 9090))
 
@@ -72,10 +88,11 @@ def send_flow_to_target(flow_payload, target_guardian_url=None):
 
     # Mở kết nối socket thật tới cổng Telnet 2323 của Victim nếu nhắm vào cổng 2323
     if int(flow_payload.get("id.resp_p", 0)) == VICTIM_TELNET_PORT:
+        safe_victim = validate_victim_host(VICTIM_HOST)
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             s.settimeout(0.3)
-            s.connect((VICTIM_HOST, VICTIM_TELNET_PORT))
+            s.connect((safe_victim, VICTIM_TELNET_PORT))
             s.sendall(b"root\r\nvizxv\r\n")
             s.close()
         except Exception:
@@ -711,7 +728,7 @@ if __name__ == "__main__":
 
     ATTACKER_PORT = args.port
     GUARDIAN_URL = _validate_guardian_url(args.guardian_url)
-    VICTIM_HOST = args.victim_ip
+    VICTIM_HOST = validate_victim_host(args.victim_ip)
     VICTIM_TELNET_PORT = args.victim_telnet_port
 
     if args.auto_demo:

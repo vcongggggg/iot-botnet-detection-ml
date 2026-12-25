@@ -147,3 +147,28 @@ def test_enforcer_unblock_grace_window():
     assert lze.is_in_unblock_grace("172.31.99.30", now_ts=1001.0) is True
     assert lze.is_in_unblock_grace("172.31.99.30", now_ts=1005.0) is False
     assert lze.is_in_unblock_grace("172.31.99.30", now_ts=1002.0) is False
+
+
+def test_live_demo_victim_host_validation(monkeypatch):
+    from live_demo import attacker_botnet_console as abc
+
+    assert abc.validate_victim_host("127.0.0.1") == "127.0.0.1"
+    assert abc.validate_victim_host("localhost") == "127.0.0.1"
+    assert abc.validate_victim_host("192.168.1.50") == "192.168.1.50"
+    assert abc.validate_victim_host("10.0.0.5") == "10.0.0.5"
+    assert abc.validate_victim_host("172.31.99.10") == "172.31.99.10"
+    for bad in ("8.8.8.8", "0.0.0.0", "169.254.1.1", "224.0.0.1", "26.10.20.30", "evil.example.com", ""):
+        with pytest.raises(ValueError):
+            abc.validate_victim_host(bad)
+
+    called = {"sock": False}
+
+    def _fail_sock(*_a, **_kw):
+        called["sock"] = True
+        raise AssertionError("socket.socket should not be called for disallowed VICTIM_HOST")
+
+    monkeypatch.setattr(abc, "VICTIM_HOST", "8.8.8.8")
+    monkeypatch.setattr(abc.socket, "socket", _fail_sock)
+    with pytest.raises(ValueError):
+        abc.send_flow_to_target({"id.resp_p": abc.VICTIM_TELNET_PORT}, target_guardian_url="http://127.0.0.1:5050")
+    assert called["sock"] is False

@@ -11,7 +11,7 @@ Tích hợp đầy đủ **3 giao diện** và công cụ Linux thật (`curl`, 
 ```powershell
 .\real_packet_lab\start_real_lab.ps1
 ```
-- **Blue Team SOC:** `http://127.0.0.1:5050` (Token: `nhom4-real-lab-2026`)
+- **Blue Team SOC:** `http://127.0.0.1:5050` (Token: đặt qua biến môi trường `$env:SOC_ADMIN_TOKEN`; nếu chưa đặt, `start_real_lab.ps1` tự sinh token tạm cho phiên đó)
 - **Victim SmartCam UI:** `http://127.0.0.1:8088`
 - **Red Team CLI Console:** `http://127.0.0.1:9092` (giữ Target IP = `172.31.99.10`)
 - Tự gõ lệnh tay: `docker exec -it iot-real-red bash`

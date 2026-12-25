@@ -3,7 +3,7 @@
 - **Nhánh Git kiểm thử:** `feat/roadmap-9-10-eval`
 - **Ngày thực hiện:** `25/12/2026`
 - **Chế độ kiểm thử:** Chạy thật 100% (**Docker + Zeek 9.0.2 + kernel `iptables DROP`** cho Phần A; **Native Python trên Windows** cho Phần B) — **không dùng fallback giả lập**.
-- **Bộ test tự động sau khi sửa lỗi:** `pytest -q` -> **`54 passed in 45.21s`**; `python test_quick_audit.py` -> **PASS**.
+- **Bộ test tự động sau khi sửa lỗi:** `pytest -q` -> **`55 passed in 42.28s`**; `python test_quick_audit.py` -> **PASS**.
 
 ---
 
@@ -15,7 +15,7 @@ Hệ thống được kiểm thử toàn diện qua **2 giai đoạn độc lậ
 
 1. **Phần A — Real-Packet Docker Lab (3 container thật):**
    - `iot-real-victim` (`172.31.99.10`, mở cổng `127.0.0.1:8088`): giao diện SmartCam light-mode + 11 dịch vụ TCP/UDP thật (`22, 23, 53, 80, 123, 443, 1883, 2323, 4444, 6667, 8088, 8443`).
-   - `iot-real-zeek` (Zeek `9.0.2`, dùng chung network namespace với `victim-iot`): tự dò đúng card mạng mang IP `172.31.99.10` (`eth1`), flush `conn.log` mỗi 1 giây.
+   - `iot-real-zeek` (Zeek `9.0.2`, dùng chung network namespace với `victim-iot`): tự dò động card mạng mang IP `172.31.99.10` qua `/usr/sbin/ifconfig` (**`eth1`** ở lần chụp Hình 2, **`eth0`** ở lần chạy tái kiểm chứng `part_a_docker_results_post_fix.json`), flush `conn.log` mỗi 1 giây.
    - `iot-real-red` (`172.31.99.30`, mở cổng `127.0.0.1:9092`): chạy công cụ Linux thật (`curl`, `dig`, `nmap -sT`, `nmap -sS`, `hping3`, `hydra`, `nc`) với `shell=False`.
    - `live_zeek_enforcer.py` + `ai_nids_guardian_server.py --port 5050` trên Windows: đẩy luồng Zeek thật vào mô hình LightGBM và đồng bộ luật `iptables -I/-D INPUT -s <ip> -j DROP` thật trong kernel Linux của nạn nhân.
    - `red_team/blackbox_attacker.py --port 9091 --target-ip 172.31.99.10`: giao diện hợp nhất tự ủy quyền công cụ CLI thật qua `docker exec -i iot-real-red` khi nhắm dải `172.31.99.x`.
@@ -32,12 +32,12 @@ Hệ thống được kiểm thử toàn diện qua **2 giai đoạn độc lậ
 ![Giao diện SmartCam Victim 8088](real_packet_lab/test_report_assets/01_smartcam_victim_8088.png)
 
 - Trạng thái thực tế đổi từ `LOCKED` -> `UNLOCKED`, bộ đếm gói sạch tăng đúng `3` sau 3 thao tác `sync_ntp`, `send_mqtt`, `toggle_lock`.
-- Traffic người dùng mở giao diện `127.0.0.1:8088` đi qua cầu `iot_ui_bridge` nên không lẫn vào card `eth1` của Zeek và **không gây báo giả**.
+- Traffic người dùng mở giao diện `127.0.0.1:8088` đi qua cầu `iot_ui_bridge` nên không lẫn vào card nội bộ (`eth0`/`eth1` mang `172.31.99.10`) của Zeek và **không gây báo giả**.
 
 ### 2.2. Trạm Gác Blue Team AI NIDS SOC — `:5050` (Sau khi Zeek bắt tấn công thật)
 ![Giao diện Blue Team SOC 5050](real_packet_lab/test_report_assets/02_blue_soc_5050_blocked.png)
 
-- Zeek `9.0.2` bắt sống trên `eth1`, gửi **54 luồng thật** (42 sạch, 12 độc hại, 50 bị chặn qua Blacklist, độ trễ suy luận lõi AI trung bình `0,41 ms/luồng`).
+- Zeek `9.0.2` bắt sống trên card nội bộ mang `172.31.99.10` (`eth1` ở lần chụp ảnh này; tự dò sang `eth0` ở lần chạy tái kiểm chứng `part_a_docker_results_post_fix.json`), gửi **54 luồng thật** (42 sạch, 12 độc hại, 50 bị chặn qua Blacklist, độ trễ suy luận lõi AI trung bình `0,41 ms/luồng`).
 - IP kẻ tấn công `172.31.99.30` bị tự động đưa vào **IP Blacklist** với nhãn `LightGBM-Multiclass: PortScan` và đồng bộ `iptables DROP` xuống kernel nạn nhân.
 
 ### 2.3. Red Team Real-Packet CLI Console — `:9092` (Sau khi bị khóa)
@@ -66,19 +66,20 @@ Hệ thống được kiểm thử toàn diện qua **2 giai đoạn độc lậ
 
 | Bước kiểm thử | Lệnh / Công cụ thật | Kết quả thực đo | Trạng thái |
 | :--- | :--- | :--- | :---: |
-| Khởi động Zeek `9.0.2` | Auto-detect qua `/usr/sbin/ifconfig` | `[zeek] listening strictly on eth1 (172.31.99.10 wire)` | PASS |
+| Khởi động Zeek `9.0.2` | Auto-detect qua `/usr/sbin/ifconfig` | Hình 2: `eth1`; lần tái kiểm chứng `part_a_docker_results_post_fix.json`: `eth0` (cả hai đều đúng card `172.31.99.10`) | PASS |
 | SmartCam `:8088` | `GET /`, `sync_ntp`, `send_mqtt`, `toggle_lock`, `bad_action` | `200 OK`, `LOCKED -> UNLOCKED`, `+3 telemetry`, `bad_action -> 400` | PASS |
 | Traffic mở web từ Windows | Truy cập `127.0.0.1:8088` | `flows=0`, `blocked=[]` (0 báo giả) | PASS |
-| Baseline `curl` sạch | `curl -sS -i --max-time 3 http://172.31.99.10:8088/...` | `HTTP/1.0 200 OK`, `16.1 ms`, `exit=0` | PASS |
-| Baseline `dig` sạch | `dig @172.31.99.10 -p 53 iot.local +short` | `172.30.99.10`, `41.3 ms`, `exit=0`, `0` block | PASS |
-| Quét `nmap -sT` | 10 cổng (`22..8443`) | `exit=0`, `83.1 ms`, 10/10 cổng `open` (trước khi khóa) | PASS |
-| Quét `nmap -sS` | 10 cổng (`22..8443`) | `exit=0`, `475.6 ms`, 10/10 cổng `open` | PASS |
-| C&C `nc` | `4444`, `6667`, `8443` | `exit=0`, `16.4 ms` (`OK`, `:lab.irc NOTICE * :ready`) | PASS |
-| Brute-force `hydra` | `telnet://172.31.99.10:2323`, 6 mật khẩu | `exit=0`, `1270.5 ms` (6/6 attempt hoàn tất) | PASS |
-| Flood `hping3` | `hping3 -S -p 80 -c 40 -i u20000` | `exit=0`, `967.0 ms` (phản hồi `flags=SA`) | PASS |
-| AI phát hiện & khóa IP | `live_zeek_enforcer.py` -> Guardian `:5050` | `172.31.99.30` vào Blacklist (`LightGBM-Multiclass: PortScan`) | PASS |
+| Mặc định `RED_ALLOW_RADMIN_VPN=0` | `docker compose` + `:9092` -> `26.10.20.30` | `got='0'` trong container; chặn `26.10.20.30` -> HTTP `400` | PASS |
+| Baseline `curl` sạch | `curl -sS -i --max-time 3 http://172.31.99.10:8088/...` | Lần chụp: `16.1 ms`; lần tái kiểm chứng: `25.7 ms`, `HTTP/1.0 200 OK`, `exit=0` | PASS |
+| Baseline `dig` sạch | `dig @172.31.99.10 -p 53 iot.local +short` | Lần chụp: `41.3 ms`; lần tái kiểm chứng: `51.5 ms`, `exit=0`, `0` block | PASS |
+| Quét `nmap -sT` | 10 cổng (`22..8443`) | `exit=0`, `83.1 ms` (post-fix: `76.5 ms`), 10/10 cổng `open` trước khi khóa | PASS |
+| Quét `nmap -sS` | 10 cổng (`22..8443`) | `exit=0`, `475.6 ms` (post-fix: `424.7 ms`), 10/10 cổng `open` | PASS |
+| C&C `nc` | `4444`, `6667`, `8443` | `exit=0`, `16.4 ms` (post-fix: `7.1 ms`) (`OK`, `:lab.irc NOTICE * :ready`) | PASS |
+| Brute-force `hydra` | `telnet://172.31.99.10:2323`, 6 mật khẩu | `exit=0`, `1270.5 ms` (post-fix: `1272.3 ms`) | PASS |
+| Flood `hping3` | `hping3 -S -p 80 -c 40 -i u20000` | `exit=0`, `967.0 ms` (post-fix: `956.5 ms`, phản hồi `flags=SA`) | PASS |
+| AI phát hiện & khóa IP | `live_zeek_enforcer.py` -> Guardian `:5050` | Hình 2: `54 luồng` (`42 sạch / 12 độc`); post-fix: khóa ngay tại `12 luồng / 3 độc` (`172.31.99.30`) | PASS |
 | Chặn thật trong kernel | `iptables -L INPUT -n` | `DROP 0 -- 172.31.99.30 0.0.0.0/0` | PASS |
-| Kiểm tra `curl` khi bị khóa | `:9092 benign_http` | `exit=28` (`Connection timed out`, `3015.8 ms`) | PASS |
+| Kiểm tra `curl` khi bị khóa | `:9092 benign_http` | `exit=28` (`Connection timed out`, `3015.8 ms`; post-fix: `3008.9 ms`) | PASS |
 | Kiểm tra `:9091` khi bị khóa | `cli_curl` + `cli_nmap_connect` qua `docker:iot-real-red` | `cli_curl -> BLOCKED (TIMEOUT, exit=28)`; `nmap -> 10/10 filtered` | PASS |
 | Chặn IP public sai phạm | `:9092 nmap_connect` -> `8.8.8.8` | HTTP `400` (từ chối đúng chuẩn an toàn) | PASS |
 | **Gỡ khóa (Admin Unblock)** | `POST /api/admin/unblock_ip` (đã fix grace 4s) | **Xác minh lại toàn bộ Phần A sau bản vá (`23/23 PASS`, `part_a_docker_results_post_fix.json`):** xóa sạch rule `DROP`, `:9092 curl` hồi phục `200 OK (8.8 ms)`, `:9091 cli_curl` -> `ALLOWED (200 OK)`. | PASS |
@@ -131,6 +132,31 @@ target     prot opt source               destination
 DROP       0    --  172.31.99.30         0.0.0.0/0
 ```
 
+### 3.4. Kiểm Thử Bổ Sung: Auto-Campaign 7 Bước & `live_demo` Local (`auto_campaign_7steps_and_live_demo.json`)
+
+**A. Black-Box Auto-Campaign trọn 7 bước một lượt** (`python red_team/blackbox_attacker.py --target-ip 127.0.0.1 --auto-campaign`, `exit=0`, **`35` probes**, SOC ghi nhận **`31` luồng**: `8` sạch / `23` độc, khóa `127.0.0.1`):
+
+| # | Kịch bản | Số probe | Kết quả đếm được |
+| :-: | :--- | :-: | :--- |
+| 1 | `verify_isolation` | 1 | `1 SAME-HOST (LOOPBACK)` (`3.18 ms`) |
+| 2 | `benign_user` | 2 | `2/2 ALLOWED` (`131.48 ms`, `195.53 ms`) |
+| 3 | `mirai_port_scan` | 7 | `2 OPEN` (`2323`, `8088`), `5 BLOCKED (TCP RST)` (`2222, 5555, 7547, 8080, 37215`) |
+| 4 | `mirai_bruteforce` | 6 | `6/6 BLOCKED (TCP RST)` |
+| 5 | `torii_cnc` | 4 | `3 BLOCKED (TCP RST)` (`4444, 6667, 4444`), `1 CLOSED (clean close)` (`8443`) |
+| 6 | `hajime_flood` | 10 | `10/10 BLOCKED (TCP RST)` |
+| 7 | `okiru_scan` | 5 | `4 BLOCKED (TCP RST)` (`2323, 37215, 52869, 8080`), `1 OPEN` (`8088`) |
+
+**B. Kiểm chứng `live_demo/attacker_botnet_console.py` local:**
+- Từ chối IP public (`--victim-ip 8.8.8.8 --auto-demo`): `exit=1`, **`ValueError: Disallowed target IP address: 8.8.8.8`** (PASS — đã vá bằng `validate_victim_host()` dùng `ssrf_guard._check_ip_allowed`).
+- Chạy trọn `--auto-demo --include-okiru` (chế độ L2-OFF, `exit=0`, **`6/6` kịch bản**, **`38` luồng JSON**):
+  - `benign_traffic` (4 luồng): `4 ALLOW`
+  - `mirai_port_scan` (8 luồng): `8 BLOCK`
+  - `mirai_bruteforce` (6 luồng): `6 BLOCK`
+  - `torii_cnc` (4 luồng): `1 ALLOW`, `3 BLOCK`
+  - `hajime_ddos` (10 luồng): `10 BLOCK`
+  - `okiru_scan` (6 luồng): `6 BLOCK`
+  - Thống kê SOC sau lượt chạy: **`44` luồng** (`10` sạch / `34` độc, gồm `38` luồng JSON + các kết nối socket TCP thực tới `:2323`), khóa đủ `6` IP (`192.168.1.105..109`, `127.0.0.1`).
+
 ---
 
 ## 4. Năm Lỗi Thực Tế Đã Phát Hiện & Sửa Triệt Để
@@ -138,7 +164,7 @@ DROP       0    --  172.31.99.30         0.0.0.0/0
 | # | Tệp đã sửa | Nguyên nhân gốc | Cách sửa tối giản | Kết quả xác minh |
 | :-: | :--- | :--- | :--- | :--- |
 | 1 | `real_packet_lab/victim_portal_server.py` | Thiếu `device_name`, `firmware`, `camera_mode` trong dict trạng thái -> `KeyError` / `RemoteDisconnected` khi mở `:8088/`. | Bổ sung đúng 3 trường mà `render_iot_portal_html()` cần (`DUT-SmartCam-Pro-X1`, `v2.4.1-lab`, `1080p IR-Auto`). | `GET :8088/` trả `200 OK`, chụp sạch Hình 1. |
-| 2 | `real_packet_lab/docker-compose.yml` | Container `zeek/zeek:latest` không có lệnh `ip`, rơi về mặc định `eth0` trong khi Docker gán `172.31.99.10` cho `eth1`. | Đổi auto-detect sang `/usr/sbin/ifconfig` + `awk`. | Zeek bắt đúng `eth1` (`172.31.99.10`), 0 báo giả từ traffic Windows. |
+| 2 | `real_packet_lab/docker-compose.yml` | Container `zeek/zeek:latest` không có lệnh `ip`, rơi về mặc định `eth0` trong khi Docker có thể gán `172.31.99.10` cho `eth1` (không cố định thứ tự NIC). | Đổi auto-detect sang `/usr/sbin/ifconfig` + `awk`. | Zeek bắt đúng card `172.31.99.10` (`eth1` ở Hình 2, `eth0` ở lần post-fix), 0 báo giả từ traffic Windows. |
 | 3 | `red_team/blackbox_attacker.py` | `cli_curl` chạy `curl.exe` trên Windows (không tới được mạng nội bộ `172.31.99.x`), nhắm vào `/api/status` (vốn được miễn chặn) và không parse mã `HTTP 403`. | Định tuyến `172.31.99.x` qua `docker exec -i iot-real-red`, đổi đường dẫn sang `/`, parse mã trạng thái `403/503/2xx/timeout`. | `:9091 cli_curl` trả đúng `ALLOWED`, `BLOCKED (HTTP 403)` (Native), và `BLOCKED (TIMEOUT)` (Docker). |
 | 4 | `real_packet_lab/red_tool_console.py` | Không lưu/tải lại kết quả lệnh gần nhất khi mở trang và `benign_http` trỏ vào `/api/status` (miễn chặn). | Thêm `LAST_RESULT` + `GET /api/last` tự hiển thị khi mở trang; đổi `benign_http` sang đường dẫn được bảo vệ `/`. | Mở `:9092` thấy ngay output `nmap -sT` mới nhất; kiểm tra chặn `403`/`timeout` chuẩn xác. |
 | 5 | `real_packet_lab/live_zeek_enforcer.py` | Khi Admin bấm Unblock, các dòng cũ còn tồn đọng trong buffer `conn.log` ngay lập tức khóa lại IP vừa mở (race condition). | Thêm cửa sổ ân hạn 4 giây sau unblock (`_unblock_grace_until`, `is_in_unblock_grace()`) và rút chu kỳ sync `iptables` từ `0.8s` -> `0.25s`. *(Giới hạn: trong 4s sau unblock, cả luồng cũ lẫn tấn công mới từ IP đó tạm thời được bỏ qua; hết 4s sẽ chặn lại bình thường — chỉ dùng cho lab demo.)* | Gỡ sạch rule `iptables DROP`, `curl` hồi phục `200 OK (8.8 ms)` trong `part_a_docker_results_post_fix.json` (`23/23 PASS`). |
@@ -149,10 +175,27 @@ DROP       0    --  172.31.99.30         0.0.0.0/0
 
 ```text
 pytest -q
--> 54 passed in 45.21s
+-> 55 passed in 42.28s
 
 python test_quick_audit.py
 -> PASS
 ```
 
-Toàn bộ regression test mới đã được bổ sung trong `tests/test_real_packet_lab.py` (bao phủ cả phân tích HTTP `403`, định tuyến `172.31.99.x` qua Docker, `is_in_unblock_grace()`, và endpoint `/api/last`).
+Toàn bộ regression test mới đã được bổ sung trong `tests/test_real_packet_lab.py` (bao phủ phân tích HTTP `403`, định tuyến `172.31.99.x` qua Docker, `is_in_unblock_grace()`, mặc định `RED_ALLOW_RADMIN_VPN=${RED_ALLOW_RADMIN_VPN:-0}`, và `validate_victim_host()` trong `live_demo/attacker_botnet_console.py`).
+
+---
+
+## 6. Đối Chiếu Số Liệu Với DOCX / PPTX / PDF Hiện Hành (Không Tự Sửa Binary)
+
+Đã kiểm tra chỉ-đọc `Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx` (56 dòng khớp), `Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx` (26 dòng khớp), và xác nhận tồn tại 2 bản PDF (`Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf`, `Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf`). **Không tự sửa binary.**
+
+- **Điểm khớp:**
+  1. Chỉ số mô hình chuẩn: `Accuracy 99,9912%`, `F1 99,9954%`, `FPR 0,14%` (đã lọc) / `64,97%` (thô), trùng 12 cột `83,89%`, Capture-Disjoint Macro F1 `62,31%` (vs `98,59%` chia ngẫu nhiên).
+  2. Đối sánh `:9090`: `ML 23/28`, `ML+IP-Blacklist 27/28`, `Hybrid-L2 28/28`, Benign `0/4` báo giả.
+  3. Độ trễ lõi C++: `0,18 ms/luồng` (`0,1819 ms` trung bình, `P95 = 0,1874 ms`).
+  4. Sự hiện diện của `real_packet_lab/` (`:5050, :8088, :9092`, Zeek `9.0.2`, `iptables DROP`) trong DOCX (`P287`, `T28R36`) và PPTX (`S20`).
+- **Điểm lệch cần lưu ý (đợi nhóm chốt trước khi xuất lại binary):**
+  1. **Số lượng kiểm thử tự động:** DOCX `T4R8` còn ghi **`44/44` kiểm thử tự động**; thực tế sau các bản vá và regression test mới hiện có **`55` test** (xem mục 5).
+  2. **Cổng SOC khi bật Docker khác:** DOCX/PPTX chủ yếu ghi `:5000` (mặc định code); trên máy Windows có dự án khác chiếm `:5000`, báo cáo kiểm thử và `real_packet_lab/` chạy cổng `:5050`.
+  3. **Chi tiết bản vá & log mới chưa có trong binary:** các sửa lỗi `0f3ecc5`, `1c729c2` (mặc định `RED_ALLOW_RADMIN_VPN=0`, cửa sổ grace 4s sau Unblock, gỡ token literal), `validate_victim_host()` ở `live_demo`, auto-detect động `eth0`/`eth1`, thời gian `curl` hồi phục `8.8 ms`, và kết quả auto-campaign 7 bước mới nằm ở các file Markdown/JSON kiểm thử này.
+  4. **Biến động ngẫu nhiên ML đơn `:9090`:** binary ghi cố định `23/28`, nhưng khi chạy lặp lại bộ sinh JSON `:9090` có thể dao động `±1` luồng (`23/28` hoặc `24/28`; ở lượt `live_demo --auto-demo` vừa chạy là `27/28` ở L2-OFF, `6/6` Okiru).

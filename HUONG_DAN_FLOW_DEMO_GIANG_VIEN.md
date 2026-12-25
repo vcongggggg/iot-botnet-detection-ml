@@ -5,6 +5,7 @@ Tài liệu này giúp bạn tự tin vận hành và giải thích trôi chảy
 > **Chuẩn bị trước khi lên bảo vệ (mất 1 phút):**
 > - Trên máy Windows có cài Docker Desktop đang chạy PBL6 hoặc dịch vụ khác chiếm cổng **`5000`**, **luôn dùng cổng `5050` cho Guardian SOC**.
 > - Mở sẵn **3 tab trình duyệt** (Blue SOC, Victim SmartCam, Red Team) xếp cạnh nhau để giảng viên thấy hiệu ứng thời gian thực ngay trên 1 màn hình.
+> - **Lưu ý mặc định an toàn:** `real_packet_lab/start_real_lab.ps1` và `docker-compose.yml` mặc định **`RED_ALLOW_RADMIN_VPN=0`** (chặn dải `26.0.0.0/8`). Chỉ đặt `$env:RED_ALLOW_RADMIN_VPN = "1"` khi chạy Chế độ 4 (Radmin VPN).
 > - **Token xác thực của lab (không ghi cứng trong tài liệu):**
 >   - Blue Team SOC (`X-SOC-Token`): lấy từ biến môi trường `$env:SOC_ADMIN_TOKEN` (hoặc đặt giá trị ngẫu nhiên cục bộ trước khi chạy script; ký hiệu `<SOC_ADMIN_TOKEN>` bên dưới).
 >   - Red Team Black-Box `:9091` (`X-Red-Console-Token`): lấy từ biến môi trường `$env:RED_CONSOLE_TOKEN` (ký hiệu `<RED_CONSOLE_TOKEN>` bên dưới).
@@ -43,7 +44,7 @@ Mở 3 tab:
 ### Bước 2 — Bắn tấn công thật bằng công cụ Linux chuẩn
 - **Thao tác:** Trên Tab 3 (`:9092`), bấm **`Run Port Scan (nmap -sT)`** *(có thể chạy thêm `nmap -sS`, `hydra`, `nc`, `hping3` nếu còn thời gian)*.
 - **Kết quả kỳ vọng:** Lần quét đầu tiên hiện 10/10 cổng `open`. Sau khoảng **1–3 giây**, Tab 1 (`:5050`) nổi lên **`172.31.99.30`** trong bảng **IP Blacklist** với nhãn **`LightGBM-Multiclass: PortScan`** và độ trễ lõi AI `< 0.5 ms/luồng`.
-- **Lời nói gợi ý:** *"Ở đây tụi em không gửi JSON giả lập mà chạy trực tiếp `nmap`, `hydra`, `hping3`, `netcat` thật. Zeek 9.0.2 bắt sống trên card `eth1`, gửi đặc trưng luồng về mô hình LightGBM, và tự động đẩy lệnh chặn xuống kernel Linux."*
+- **Lời nói gợi ý:** *"Ở đây tụi em không gửi JSON giả lập mà chạy trực tiếp `nmap`, `hydra`, `hping3`, `netcat` thật. Zeek 9.0.2 tự dò card nội bộ mang `172.31.99.10` (`eth0` hoặc `eth1` tùy Docker gán), gửi đặc trưng luồng về mô hình LightGBM, và tự động đẩy lệnh chặn xuống kernel Linux."*
 
 ### Bước 3 — Chứng minh chặn thật ở tầng kernel Linux
 - **Thao tác:** Quay lại Tab 3 (`:9092`), bấm lại **`Run Benign HTTP (curl)`** và **`Run Port Scan (nmap -sT)`**. Đồng thời chạy `docker exec iot-real-victim iptables -L INPUT -n`.
@@ -55,7 +56,7 @@ Mở 3 tab:
 
 ### Bước 4 — Gỡ khóa (Admin Unblock) & xác nhận hồi phục
 - **Thao tác:** Trên Tab 1 (`:5050`), bấm nút **`Unblock`** cạnh `172.31.99.30` (nhập `<SOC_ADMIN_TOKEN>`). Chờ 2 giây rồi qua Tab 3 (`:9092`) bấm lại **`Run Benign HTTP (curl)`**.
-- **Kết quả kỳ vọng:** Dòng `DROP` biến mất khỏi `iptables`, `curl` lập tức quay về **`HTTP/1.0 200 OK` (~48 ms)**.
+- **Kết quả kỳ vọng:** Dòng `DROP` biến mất khỏi `iptables`, `curl` lập tức quay về **`HTTP/1.0 200 OK` (~9–49 ms; thực đo mới nhất sau vá `8.8 ms`)**.
 - **Lời nói gợi ý:** *"Quản trị viên xác thực bằng `X-SOC-Token` có thể gỡ khóa ngay trên giao diện SOC; hệ thống tự đồng bộ xóa luật `iptables` và có cửa sổ ân hạn 4 giây để log cũ không vô tình khóa lại IP vừa mở."*
 - **Lưu ý giới hạn kỹ thuật:** Trong 4 giây sau `Unblock`, `live_zeek_enforcer.py` bỏ qua toàn bộ luồng của IP đó (kể cả lưu lượng tấn công mới nếu kẻ tấn công đánh ngay trong 4 giây). Hết 4 giây, cơ chế chặn tự động kích hoạt lại bình thường. Đây là cửa sổ chống race buffer phục vụ lab, không dùng cho môi trường production.
 
@@ -144,6 +145,6 @@ python red_team/red_team_attacker_server.py --port 9090 --guardian-url http://12
 4. **"Làm sao tránh việc kẻ tấn công nhập IP public để lợi dụng console Red Team đi tấn công bên ngoài?"**
    - *Trả lời:* Cả `:9091` lẫn `:9092` đều kiểm tra `validate_target_ip()`, khóa cứng chỉ cho phép dải mạng lab nội bộ (`172.31.99.x`, RFC1918 LAN, và `26.0.0.0/8` khi bật cờ `RED_ALLOW_RADMIN_VPN=1`), chặn hoàn toàn IP public và dùng `subprocess.run(..., shell=False)` chống command injection.
 5. **"Trên máy Docker, làm sao trình duyệt Windows mở `:8088` mà Zeek không báo động giả?"**
-   - *Trả lời:* `victim-iot` gắn 2 mạng tách biệt: `iot_ui_bridge` (cho trình duyệt Windows xem UI `:8088`) và `iot_real_wire` (`172.31.99.0/24`, nơi `red-attacker` bắn sang `victim-iot`). Container `zeek-sensor` tự dò bằng `/usr/sbin/ifconfig` và **chỉ nghe duy nhất card mạng mang `172.31.99.10` (`eth1`)**.
+   - *Trả lời:* `victim-iot` gắn 2 mạng tách biệt: `iot_ui_bridge` (cho trình duyệt Windows xem UI `:8088`) và `iot_real_wire` (`172.31.99.0/24`, nơi `red-attacker` bắn sang `victim-iot`). Container `zeek-sensor` tự dò bằng `/usr/sbin/ifconfig` và **chỉ nghe duy nhất card mạng mang `172.31.99.10` (`eth0` hoặc `eth1` tùy Docker gán)**.
 6. **"Nếu chỉ dùng bộ dữ liệu IoT-23, liệu mô hình có bền vững khi chuyển sang môi trường thực tế khác capture?"**
    - *Trả lời:* Nhóm đã tự kiểm chứng và báo cáo trung thực trong báo cáo chính: khi chia **capture-disjoint** (khác hẳn chia ngẫu nhiên 80/20 có 83,89% dòng trùng đặc trưng), Macro F1 đa lớp tụt từ `98,59%` xuống `62,31%`, và mô hình nhị phân gặp suy giảm rõ rệt khi gặp hành vi mới. Vì vậy hệ thống cần thu thập/huấn luyện bổ sung từ lưu lượng thật trước khi triển khai sản xuất.
