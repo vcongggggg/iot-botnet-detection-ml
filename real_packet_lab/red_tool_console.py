@@ -18,6 +18,7 @@ PORT = 9092
 DEFAULT_HTTP_PORT = 8088
 DEFAULT_TELNET_PORT = 2323
 _RADMIN_VPN_NET = ipaddress.ip_network("26.0.0.0/8")
+LAST_RESULT = {}
 
 
 def _parse_port(val, default: int) -> int:
@@ -60,8 +61,8 @@ TOOL_ACTIONS = {
     "benign_http": {
         "title": "Benign HTTP (curl)",
         "group": "benign",
-        "desc": "Gửi GET HTTP thật tới /api/status (kiểm tra 200 OK, 403 hay timeout iptables DROP).",
-        "preview": "curl -sS -i --max-time 3 http://{ip}:{hp}/api/status",
+        "desc": "Gửi GET HTTP thật tới / (kiểm tra 200 OK, 403 hay timeout iptables DROP).",
+        "preview": "curl -sS -i --max-time 3 http://{ip}:{hp}/",
     },
     "benign_dns": {
         "title": "Benign DNS (dig)",
@@ -107,7 +108,7 @@ def build_action_steps(action: str, target_ip: str, http_port: int = DEFAULT_HTT
     hp = _parse_port(http_port, DEFAULT_HTTP_PORT)
     tp = _parse_port(telnet_port, DEFAULT_TELNET_PORT)
     if action == "benign_http":
-        return [(["curl", "-sS", "-i", "--max-time", "3", f"http://{ip}:{hp}/api/status"], None)]
+        return [(["curl", "-sS", "-i", "--max-time", "3", f"http://{ip}:{hp}/"], None)]
     if action == "benign_dns":
         return [(["dig", f"@{ip}", "-p", "53", "iot.local", "+short", "+time=2", "+tries=1"], None)]
     if action == "nmap_connect":
@@ -153,7 +154,7 @@ def run_tool_action(action: str, target_ip: str = TARGET_IP, http_port: int = DE
             rc_last = 124
             partial = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
             outputs.append(f"$ {cmd_str}\n[exit=124 TIMEOUT (>20s — co the da bi iptables DROP)]\n{partial.strip()}")
-    return {
+    res_obj = {
         "ok": True,
         "action": action,
         "title": spec["title"],
@@ -163,6 +164,9 @@ def run_tool_action(action: str, target_ip: str = TARGET_IP, http_port: int = DE
         "duration_ms": round((time.monotonic() - t0) * 1000, 1),
         "output": "\n\n".join(outputs),
     }
+    LAST_RESULT.clear()
+    LAST_RESULT.update(res_obj)
+    return res_obj
 
 
 def _render_html() -> str:
@@ -282,6 +286,18 @@ async function runAction(action, btn) {{
     all.forEach(b => b.disabled = false);
   }}
 }}
+async function loadLast() {{
+  try {{
+    const res = await fetch("/api/last");
+    const data = await res.json();
+    if (data && data.ok) {{
+      document.getElementById("meta").textContent = data.title + " -> " + data.target_ip + " | exit=" + data.exit_code;
+      document.getElementById("dur").textContent = data.duration_ms + " ms";
+      document.getElementById("out").textContent = data.output || "(no output)";
+    }}
+  }} catch (e) {{}}
+}}
+loadLast();
 </script>
 </body>
 </html>"""
@@ -302,6 +318,8 @@ class RedConsoleHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/actions":
             return self._send_json(200, {"target": TARGET_IP, "actions": list(TOOL_ACTIONS.keys())})
+        if self.path == "/api/last":
+            return self._send_json(200, LAST_RESULT or {"ok": False})
         raw = _render_html().encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")

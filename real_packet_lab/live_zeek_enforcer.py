@@ -51,6 +51,22 @@ def _apply_iptables(action_flag: str, ip: str) -> bool:
     return res.returncode == 0
 
 
+_unblock_lock = threading.Lock()
+_unblock_grace_until = {}
+
+
+def is_in_unblock_grace(ip_str: str, now_ts: float = None) -> bool:
+    now = time.monotonic() if now_ts is None else now_ts
+    with _unblock_lock:
+        exp = _unblock_grace_until.get(ip_str)
+        if exp is None:
+            return False
+        if now >= exp:
+            _unblock_grace_until.pop(ip_str, None)
+            return False
+        return True
+
+
 def sync_iptables_loop(guardian_url: str, stop_event: threading.Event):
     applied = set()
     status_url = guardian_url.rstrip("/") + "/api/stats"
@@ -70,10 +86,13 @@ def sync_iptables_loop(guardian_url: str, stop_event: threading.Event):
             for ip in sorted(applied - desired):
                 if _apply_iptables("-D", ip):
                     applied.discard(ip)
+                    # Suppress stale buffered Zeek lines for 4s right after Admin Unblock.
+                    with _unblock_lock:
+                        _unblock_grace_until[ip] = time.monotonic() + 4.0
                     print(f"[IPTABLES DROP REMOVED] {ip} -> inside {VICTIM_CONTAINER}")
         except Exception:
             pass
-        stop_event.wait(0.8)
+        stop_event.wait(0.25)
 
 
 def tail_and_forward(log_path: str, guardian_url: str, stop_event: threading.Event):
@@ -111,6 +130,8 @@ def tail_and_forward(log_path: str, guardian_url: str, stop_event: threading.Eve
             if not payload:
                 continue
             if not is_enforceable_lab_ip(payload["src_ip"]):
+                continue
+            if is_in_unblock_grace(payload["src_ip"]):
                 continue
             try:
                 res = forward_payload(guardian_url, payload)

@@ -23,6 +23,9 @@ PORT = 8088
 ALLOWED_ACTIONS = {"sync_ntp", "send_mqtt", "toggle_lock"}
 state_lock = threading.Lock()
 device_state = {
+    "device_name": "DUT-SmartCam-Pro-X1",
+    "firmware": "v2.4.1-lab",
+    "camera_mode": "1080p IR-Auto",
     "temperature": 26.8,
     "humidity": 61,
     "door_lock": "LOCKED",

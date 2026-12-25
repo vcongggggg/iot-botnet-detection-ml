@@ -581,7 +581,7 @@ def _cli_steps(scenario: str, ip: str, http_port: int, telnet_port: int):
     hp = _parse_port(http_port)
     tp = _parse_port(telnet_port)
     if scenario == "cli_curl":
-        return [(["curl", "-sS", "-i", "--max-time", "3", f"http://{ip}:{hp}/api/status"], None)]
+        return [(["curl", "-sS", "-i", "--max-time", "3", f"http://{ip}:{hp}/"], None)]
     if scenario == "cli_nmap_connect":
         return [(["nmap", "-sT", "-Pn", "-n", "--max-retries", "1", "-p", "22,23,80,443,1883,2323,4444,6667,8088,8443", ip], None)]
     if scenario == "cli_nmap_syn":
@@ -600,9 +600,10 @@ def _cli_steps(scenario: str, ip: str, http_port: int, telnet_port: int):
     raise ValueError(f"Unknown CLI scenario: {scenario!r}")
 
 
-def _resolve_cli_argv(argv: list, binary_name: str):
-    """Run native binary if present, else delegate to running Docker container iot-real-red."""
-    if binary_name != "hydra" and shutil.which(binary_name):
+def _resolve_cli_argv(argv: list, binary_name: str, target_ip: str = ""):
+    """Run inside iot-real-red for isolated 172.31.99.x targets or non-native tools; else run native."""
+    in_docker_lab = str(target_ip).startswith("172.31.99.")
+    if not in_docker_lab and binary_name != "hydra" and shutil.which(binary_name):
         return list(argv), "native"
     if shutil.which("docker"):
         chk = subprocess.run(
@@ -611,6 +612,8 @@ def _resolve_cli_argv(argv: list, binary_name: str):
         )
         if chk.returncode == 0 and chk.stdout.strip() == "true":
             return ["docker", "exec", "-i", "iot-real-red"] + list(argv), "docker:iot-real-red"
+    if not in_docker_lab and binary_name != "hydra" and shutil.which(binary_name):
+        return list(argv), "native"
     return None, "missing"
 
 
@@ -632,7 +635,7 @@ def run_cli_tool(
     mode_used = "missing"
     rc_last = 0
     for argv, stdin_text in steps:
-        run_argv, mode = _resolve_cli_argv(argv, binary)
+        run_argv, mode = _resolve_cli_argv(argv, binary, target_ip=ip)
         if run_argv is None:
             msg = f"{binary} chưa được cài trên máy và container iot-real-red chưa chạy (chạy .\\real_packet_lab\\start_real_lab.ps1)."
             rec = _make_record(scenario, f"{ip}:{http_port}", f"CLI {binary}", 0, 0, 0.0, "UNAVAILABLE", None, msg)
@@ -650,10 +653,27 @@ def run_cli_tool(
 
     rtt = (time.perf_counter() - t0) * 1000.0
     cli_output = "\n\n".join(outputs)
-    if rc_last == 0:
-        outcome = "ALLOWED" if scenario == "cli_curl" else "SENT (CLI)"
-    elif rc_last in (28, 124):
+    http_code = None
+    if scenario == "cli_curl" and rc_last == 0:
+        for ln in cli_output.splitlines():
+            s_ln = ln.strip()
+            if s_ln.startswith("HTTP/"):
+                parts = s_ln.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    http_code = int(parts[1])
+    if rc_last in (28, 124):
         outcome = "BLOCKED (TIMEOUT)"
+    elif scenario == "cli_curl" and http_code is not None:
+        if http_code == 403:
+            outcome = "BLOCKED (HTTP 403)"
+        elif http_code == 503:
+            outcome = "UNAVAILABLE (HTTP 503)"
+        elif 200 <= http_code < 400:
+            outcome = "ALLOWED"
+        else:
+            outcome = f"HTTP_{http_code}"
+    elif rc_last == 0:
+        outcome = "ALLOWED" if scenario == "cli_curl" else "SENT (CLI)"
     else:
         outcome = f"CLI_EXIT_{rc_last}"
     rec = _make_record(
@@ -664,8 +684,8 @@ def run_cli_tool(
         bytes_recv=len(cli_output.encode("utf-8", errors="ignore")),
         rtt_ms=rtt,
         outcome=outcome,
-        status_code=rc_last,
-        detail=f"{label} via {mode_used} (exit={rc_last})",
+        status_code=http_code if http_code is not None else rc_last,
+        detail=f"{label} via {mode_used} ({'HTTP ' + str(http_code) if http_code is not None else 'exit=' + str(rc_last)})",
     )
     _record_probes([rec])
     return [rec], cli_output

@@ -32,7 +32,7 @@ services:
       - -c
       - |
         cd /zeek_logs && rm -f *.log
-        IFACE=$$(ip -o -4 addr show | awk '/172\.31\.99\.10/{print $$2; exit}')
+        IFACE=$$(/usr/sbin/ifconfig 2>/dev/null | awk '/^[a-zA-Z0-9_-]+:/{sub(":","",$$1); cur=$$1} /172\.31\.99\.10/{print cur; exit}')
         [ -n "$$IFACE" ] || IFACE=eth0
         echo "[zeek] listening strictly on $$IFACE (172.31.99.10 wire)"
         exec zeek -C -i "$$IFACE" /etc/zeek_live/live_zeek.zeek
