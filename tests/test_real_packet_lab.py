@@ -109,7 +109,7 @@ def test_real_packet_lab_compose_portal_and_zeek_files():
     assert "internal: true" in ct
     assert "127.0.0.1:9092:9092" in ct
     assert "127.0.0.1:8088:8088" in ct
-    assert "RED_ALLOW_RADMIN_VPN" in ct
+    assert "RED_ALLOW_RADMIN_VPN=${RED_ALLOW_RADMIN_VPN:-0}" in ct
     assert "zeek/zeek:latest" in ct
     pt = open(portal_path, encoding="utf-8").read()
     assert "render_iot_portal_html" in pt

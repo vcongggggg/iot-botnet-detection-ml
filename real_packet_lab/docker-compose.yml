@@ -46,7 +46,7 @@ services:
     depends_on:
       - victim-iot
     environment:
-      - RED_ALLOW_RADMIN_VPN=${RED_ALLOW_RADMIN_VPN:-1}
+      - RED_ALLOW_RADMIN_VPN=${RED_ALLOW_RADMIN_VPN:-0}
     ports:
       - "127.0.0.1:9092:9092"
     command: ["python3", "/lab/red_tool_console.py"]

@@ -3,7 +3,7 @@
 - **Nhánh Git kiểm thử:** `feat/roadmap-9-10-eval`
 - **Ngày thực hiện:** `25/12/2026`
 - **Chế độ kiểm thử:** Chạy thật 100% (**Docker + Zeek 9.0.2 + kernel `iptables DROP`** cho Phần A; **Native Python trên Windows** cho Phần B) — **không dùng fallback giả lập**.
-- **Bộ test tự động sau khi sửa lỗi:** `pytest -q` -> **`54 passed in 56.54s`**; `python test_quick_audit.py` -> **PASS**.
+- **Bộ test tự động sau khi sửa lỗi:** `pytest -q` -> **`54 passed in 45.21s`**; `python test_quick_audit.py` -> **PASS**.
 
 ---
 
@@ -81,7 +81,7 @@ Hệ thống được kiểm thử toàn diện qua **2 giai đoạn độc lậ
 | Kiểm tra `curl` khi bị khóa | `:9092 benign_http` | `exit=28` (`Connection timed out`, `3015.8 ms`) | PASS |
 | Kiểm tra `:9091` khi bị khóa | `cli_curl` + `cli_nmap_connect` qua `docker:iot-real-red` | `cli_curl -> BLOCKED (TIMEOUT, exit=28)`; `nmap -> 10/10 filtered` | PASS |
 | Chặn IP public sai phạm | `:9092 nmap_connect` -> `8.8.8.8` | HTTP `400` (từ chối đúng chuẩn an toàn) | PASS |
-| **Gỡ khóa (Admin Unblock)** | `POST /api/admin/unblock_ip` (đã fix grace 4s) | Lần chạy đầu `FAIL` do race `conn.log` tồn đọng; **sau khi vá**, tái kiểm chứng độc lập -> xóa sạch rule `DROP`, `:9092 curl` hồi phục `200 OK (48.8 ms)`, `:9091 cli_curl` -> `ALLOWED (200 OK)` | PASS (sau vá) |
+| **Gỡ khóa (Admin Unblock)** | `POST /api/admin/unblock_ip` (đã fix grace 4s) | **Xác minh lại toàn bộ Phần A sau bản vá (`23/23 PASS`, `part_a_docker_results_post_fix.json`):** xóa sạch rule `DROP`, `:9092 curl` hồi phục `200 OK (8.8 ms)`, `:9091 cli_curl` -> `ALLOWED (200 OK)`. | PASS |
 
 ### 3.2. Phần B — Native Windows (`:5050`, `:8088/:2323`, `:9091`, `:9090`)
 
@@ -141,7 +141,7 @@ DROP       0    --  172.31.99.30         0.0.0.0/0
 | 2 | `real_packet_lab/docker-compose.yml` | Container `zeek/zeek:latest` không có lệnh `ip`, rơi về mặc định `eth0` trong khi Docker gán `172.31.99.10` cho `eth1`. | Đổi auto-detect sang `/usr/sbin/ifconfig` + `awk`. | Zeek bắt đúng `eth1` (`172.31.99.10`), 0 báo giả từ traffic Windows. |
 | 3 | `red_team/blackbox_attacker.py` | `cli_curl` chạy `curl.exe` trên Windows (không tới được mạng nội bộ `172.31.99.x`), nhắm vào `/api/status` (vốn được miễn chặn) và không parse mã `HTTP 403`. | Định tuyến `172.31.99.x` qua `docker exec -i iot-real-red`, đổi đường dẫn sang `/`, parse mã trạng thái `403/503/2xx/timeout`. | `:9091 cli_curl` trả đúng `ALLOWED`, `BLOCKED (HTTP 403)` (Native), và `BLOCKED (TIMEOUT)` (Docker). |
 | 4 | `real_packet_lab/red_tool_console.py` | Không lưu/tải lại kết quả lệnh gần nhất khi mở trang và `benign_http` trỏ vào `/api/status` (miễn chặn). | Thêm `LAST_RESULT` + `GET /api/last` tự hiển thị khi mở trang; đổi `benign_http` sang đường dẫn được bảo vệ `/`. | Mở `:9092` thấy ngay output `nmap -sT` mới nhất; kiểm tra chặn `403`/`timeout` chuẩn xác. |
-| 5 | `real_packet_lab/live_zeek_enforcer.py` | Khi Admin bấm Unblock, các dòng cũ còn tồn đọng trong buffer `conn.log` ngay lập tức khóa lại IP vừa mở (race condition). | Thêm cửa sổ ân hạn 4 giây sau unblock (`_unblock_grace_until`, `is_in_unblock_grace()`) và rút chu kỳ sync `iptables` từ `0.8s` -> `0.25s`. | Gỡ sạch rule `iptables DROP`, `curl` hồi phục `200 OK` trong `48.8 ms`. |
+| 5 | `real_packet_lab/live_zeek_enforcer.py` | Khi Admin bấm Unblock, các dòng cũ còn tồn đọng trong buffer `conn.log` ngay lập tức khóa lại IP vừa mở (race condition). | Thêm cửa sổ ân hạn 4 giây sau unblock (`_unblock_grace_until`, `is_in_unblock_grace()`) và rút chu kỳ sync `iptables` từ `0.8s` -> `0.25s`. *(Giới hạn: trong 4s sau unblock, cả luồng cũ lẫn tấn công mới từ IP đó tạm thời được bỏ qua; hết 4s sẽ chặn lại bình thường — chỉ dùng cho lab demo.)* | Gỡ sạch rule `iptables DROP`, `curl` hồi phục `200 OK (8.8 ms)` trong `part_a_docker_results_post_fix.json` (`23/23 PASS`). |
 
 ---
 
@@ -149,7 +149,7 @@ DROP       0    --  172.31.99.30         0.0.0.0/0
 
 ```text
 pytest -q
--> 54 passed in 56.54s
+-> 54 passed in 45.21s
 
 python test_quick_audit.py
 -> PASS

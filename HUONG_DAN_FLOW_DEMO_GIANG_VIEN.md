@@ -5,9 +5,9 @@ Tài liệu này giúp bạn tự tin vận hành và giải thích trôi chảy
 > **Chuẩn bị trước khi lên bảo vệ (mất 1 phút):**
 > - Trên máy Windows có cài Docker Desktop đang chạy PBL6 hoặc dịch vụ khác chiếm cổng **`5000`**, **luôn dùng cổng `5050` cho Guardian SOC**.
 > - Mở sẵn **3 tab trình duyệt** (Blue SOC, Victim SmartCam, Red Team) xếp cạnh nhau để giảng viên thấy hiệu ứng thời gian thực ngay trên 1 màn hình.
-> - **Token mặc định của lab:**
->   - Blue Team SOC (`X-SOC-Token`): `nhom4-real-lab-2026`
->   - Red Team Black-Box `:9091` (`X-Red-Console-Token`): đặt qua biến môi trường `RED_CONSOLE_TOKEN` (ví dụ `red-token-2026`).
+> - **Token xác thực của lab (không ghi cứng trong tài liệu):**
+>   - Blue Team SOC (`X-SOC-Token`): lấy từ biến môi trường `$env:SOC_ADMIN_TOKEN` (hoặc đặt giá trị ngẫu nhiên cục bộ trước khi chạy script; ký hiệu `<SOC_ADMIN_TOKEN>` bên dưới).
+>   - Red Team Black-Box `:9091` (`X-Red-Console-Token`): lấy từ biến môi trường `$env:RED_CONSOLE_TOKEN` (ký hiệu `<RED_CONSOLE_TOKEN>` bên dưới).
 
 ---
 
@@ -17,7 +17,7 @@ Tài liệu này giúp bạn tự tin vận hành và giải thích trôi chảy
 | :--- | :--- | :--- | :--- |
 | **Chế độ 1 — Real-Packet Docker Lab (Khuyên dùng chính)** | Demo 1 máy có Docker Desktop bật | `:5050` + `:8088` + `:9092` (hoặc gộp `:9091`) | Bắn gói tin thật (`nmap`, `hydra`, `hping3`, `nc`), Zeek `9.0.2` bắt sống, chặn thật bằng `iptables DROP` trong kernel Linux. |
 | **Chế độ 2 — 1 máy Native Black-Box (Không Docker)** | Máy yếu / Docker trục trặc | `:5050` + `:8088` + `:9091` | Bật nhanh bằng Python thuần, thấy ngay `200 OK -> 403 Forbidden` và cô lập TCP RST. |
-| **Chế độ 3 — JSON Simulator (`:9090`)** | Cần đối chiếu con số Chương 3 trong 20 giây | `:5050` + `:9090` | Tái tạo chính xác **ML đơn `23/28` -> +IP-Blacklist `27/28` -> Hybrid-L2 `28/28` (`0/4` báo giả)**. |
+| **Chế độ 3 — JSON Simulator (`:9090`)** | Cần đối chiếu con số Chương 3 trong 20 giây | `:5050` + `:9090` | Tái tạo khoảng **ML đơn khoảng `23/28` -> +IP-Blacklist `27/28` -> Hybrid-L2 `28/28` (`0/4` báo giả)** *(lệch ±1 luồng ở ML đơn do nhiễu ngẫu nhiên của bộ sinh `:9090`)*. |
 | **Chế độ 4 — 2 máy qua LAN / Radmin VPN (`26.x.x.x`)** | Demo tách biệt 2 laptop thật khác mạng | Máy 1: `:5050/:8088`; Máy 2: `:9091` hoặc `:9092` | Tách biệt hoàn toàn IP nguồn (`26.x.x.x`), chứng minh cổng `:5000`/`:5050` không lộ ra ngoài. |
 
 ---
@@ -29,7 +29,7 @@ Tài liệu này giúp bạn tự tin vận hành và giải thích trôi chảy
 .\real_packet_lab\start_real_lab.ps1
 ```
 Mở 3 tab:
-- Tab 1 (Blue Team SOC): `http://127.0.0.1:5050` *(nhập token `nhom4-real-lab-2026` khi bấm nút admin)*
+- Tab 1 (Blue Team SOC): `http://127.0.0.1:5050` *(nhập `<SOC_ADMIN_TOKEN>` từ `$env:SOC_ADMIN_TOKEN` khi bấm nút admin)*
 - Tab 2 (SmartCam Victim): `http://127.0.0.1:8088`
 - Tab 3 (Red Team CLI): `http://127.0.0.1:9092` *(giữ nguyên Target IP = `172.31.99.10`)*
 
@@ -54,9 +54,10 @@ Mở 3 tab:
 - **Lời nói gợi ý:** *"Mặc dù em chỉ gửi lại `curl` hợp lệ, vì IP nguồn `172.31.99.30` đã vào Blacklist nên kernel nạn nhân lập tức `DROP` ở tầng mạng — toàn bộ 10 cổng đều chuyển thành `filtered`."*
 
 ### Bước 4 — Gỡ khóa (Admin Unblock) & xác nhận hồi phục
-- **Thao tác:** Trên Tab 1 (`:5050`), bấm nút **`Unblock`** cạnh `172.31.99.30` (nhập token `nhom4-real-lab-2026`). Chờ 2 giây rồi qua Tab 3 (`:9092`) bấm lại **`Run Benign HTTP (curl)`**.
+- **Thao tác:** Trên Tab 1 (`:5050`), bấm nút **`Unblock`** cạnh `172.31.99.30` (nhập `<SOC_ADMIN_TOKEN>`). Chờ 2 giây rồi qua Tab 3 (`:9092`) bấm lại **`Run Benign HTTP (curl)`**.
 - **Kết quả kỳ vọng:** Dòng `DROP` biến mất khỏi `iptables`, `curl` lập tức quay về **`HTTP/1.0 200 OK` (~48 ms)**.
 - **Lời nói gợi ý:** *"Quản trị viên xác thực bằng `X-SOC-Token` có thể gỡ khóa ngay trên giao diện SOC; hệ thống tự đồng bộ xóa luật `iptables` và có cửa sổ ân hạn 4 giây để log cũ không vô tình khóa lại IP vừa mở."*
+- **Lưu ý giới hạn kỹ thuật:** Trong 4 giây sau `Unblock`, `live_zeek_enforcer.py` bỏ qua toàn bộ luồng của IP đó (kể cả lưu lượng tấn công mới nếu kẻ tấn công đánh ngay trong 4 giây). Hết 4 giây, cơ chế chặn tự động kích hoạt lại bình thường. Đây là cửa sổ chống race buffer phục vụ lab, không dùng cho môi trường production.
 
 ### Bước 5 — Dừng lab gọn gàng
 ```powershell
@@ -70,20 +71,20 @@ Mở 3 tab:
 Dùng khi không bật Docker hoặc muốn demo giao diện **Red Team hợp nhất `:9091`**:
 
 ```powershell
-# Cửa sổ 1 (Blue Team SOC + Inline Sensor)
-$env:SOC_ADMIN_TOKEN = "nhom4-real-lab-2026"
+# Cửa sổ 1 (Blue Team SOC + Inline Sensor) — tự đặt chuỗi bí mật cục bộ
+$env:SOC_ADMIN_TOKEN = "<SOC_ADMIN_TOKEN>"
 python live_demo/ai_nids_guardian_server.py --port 5050
 
 # Cửa sổ 2 (SmartCam :8088 + Telnet :2323)
 python blue_team/iot_network_sensor.py --guardian-url http://127.0.0.1:5050
 
-# Cửa sổ 3 (Red Team Black-Box Hợp Nhất :9091)
-$env:RED_CONSOLE_TOKEN = "red-token-2026"
+# Cửa sổ 3 (Red Team Black-Box Hợp Nhất :9091) — tự đặt chuỗi bí mật cục bộ
+$env:RED_CONSOLE_TOKEN = "<RED_CONSOLE_TOKEN>"
 $env:RED_ALLOW_RADMIN_VPN = "1"
 python red_team/blackbox_attacker.py --port 9091 --target-ip 127.0.0.1
 ```
 
-**Thứ tự bấm trên `:9091` (nhập `CONSOLE TOKEN` = `red-token-2026`):**
+**Thứ tự bấm trên `:9091` (nhập `CONSOLE TOKEN` = giá trị `$env:RED_CONSOLE_TOKEN`):**
 1. `Run Benign Probe` -> `ALLOWED` (`HTTP 200 OK`).
 2. `Run Port Scan` (Mirai) hoặc `Run Okiru Scan` -> chặn IP (`127.0.0.1`).
 3. `Run Benign Probe` lại -> **`BLOCKED (HTTP 403)`**.
@@ -125,7 +126,7 @@ python red_team/red_team_attacker_server.py --port 9090 --guardian-url http://12
 | Triệu chứng | Nguyên nhân | Cách xử lý 10 giây |
 | :--- | :--- | :--- |
 | Lỗi `port 5000 already allocated` / Guardian không lên | Container dự án khác (PBL6) đang giữ `:5000` | Chạy Guardian với `--port 5050` (và truyền `--guardian-url http://127.0.0.1:5050`). |
-| Bấm nút trên `:5050` hoặc `:9091` báo `403` | Chưa nhập token hoặc lệch biến môi trường | Nhập đúng `nhom4-real-lab-2026` (SOC `:5050`) và giá trị `RED_CONSOLE_TOKEN` (`:9091`). |
+| Bấm nút trên `:5050` hoặc `:9091` báo `403` | Chưa nhập token hoặc lệch biến môi trường | Nhập đúng giá trị từ `$env:SOC_ADMIN_TOKEN` (SOC `:5050`) và `$env:RED_CONSOLE_TOKEN` (`:9091`). |
 | `nmap -sT` trên `:9092` báo `filtered` ngay từ đầu | Quên gỡ khóa IP `172.31.99.30` từ lần test trước | Bấm `Unblock` trên `:5050` hoặc chạy `docker exec iot-real-victim iptables -F INPUT`. |
 | Vừa gỡ khóa xong lại bị khóa lại ngay | Lưu lượng `conn.log` cũ đang chờ xử lý | Bản hiện tại đã có **grace 4s**; nếu bấm quá sát khi vừa bắn `hping3`, chờ 3s rồi bấm `Unblock` lại. |
 | Red `:9092` trả lỗi `400` khi nhập IP | Nhập IP public (`8.8.8.8`), `127.0.0.1` hoặc hostname | Đúng thiết kế an toàn! Chỉ dùng `172.31.99.10`, dải LAN RFC1918, hoặc `26.x.x.x`. |
