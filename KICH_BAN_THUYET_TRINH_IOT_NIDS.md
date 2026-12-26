@@ -11,7 +11,7 @@
 ## LỜI THOẠI TỪNG SLIDE (`Slide 1 -> Slide 10`, ĐỌC TỰ NHIÊN LÀ ĐỦ)
 
 ### Slide 1 — Trang Bìa (`~20s` — Minh / Công)
-> Kính chào Thầy và các bạn. Hôm nay Nhóm 4 gồm Nguyễn Công Minh và Ngô Văn Công xin trình bày đề tài **Phát hiện và Phân loại Hành vi Botnet IoT bằng Machine Learning** trên đủ `23` kịch bản dữ liệu chuẩn **IoT-23**. Bài trình bày gọn trong `10` slide khoảng `6–7` phút, sau đó nhóm chuyển thẳng sang **demo trực tiếp trên 2 máy**.
+> Kính chào TS. Nguyễn Năng Hùng Vân và các bạn. Hôm nay Nhóm 4 gồm Nguyễn Công Minh và Ngô Văn Công xin trình bày đề tài **Phát hiện và Phân loại Hành vi Botnet IoT bằng Machine Learning** trên đủ `23` kịch bản dữ liệu chuẩn **IoT-23**. Bài trình bày gọn trong `10` slide khoảng `6–7` phút, sau đó nhóm chuyển thẳng sang **demo trực tiếp trên 2 máy**.
 
 ### Slide 2 — Mục Lục (`~15s` — Công)
 > Nội dung gồm `5` phần ngắn: bài toán & mục tiêu, dữ liệu & kiến trúc phòng thủ `2` tầng, chọn mô hình LightGBM & `7` hành vi, kiểm chứng thực tế trên mạng mới & gói tin thật, cuối cùng là kết luận và demo trực tiếp. Phần phụ lục ở cuối chỉ mở khi Thầy cô hỏi sâu.

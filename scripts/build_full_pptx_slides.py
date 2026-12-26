@@ -525,7 +525,7 @@ def build_presentation() -> None:
         s1, 7.68, 4.32, 4.77, 1.42,
         [
             ("GIẢNG VIÊN HƯỚNG DẪN & ĐƠN VỊ", {"font": FONT_BODY, "size": 13.5, "bold": True, "color": TEAL_BRIGHT, "space_after": 6}),
-            ("• GVHD: ThS. Nguyễn Thế Xuân Ly", {"font": FONT_BODY, "size": 15.0, "bold": True, "color": WHITE, "space_after": 4}),
+            ("• GVHD: TS. Nguyễn Năng Hùng Vân", {"font": FONT_BODY, "size": 15.0, "bold": True, "color": WHITE, "space_after": 4}),
             ("• Khoa CNTT — Trường ĐH Bách khoa, ĐH Đà Nẵng", {"font": FONT_BODY, "size": 14.0, "color": ICE_BLUE, "space_after": 0}),
         ],
         anchor=MSO_ANCHOR.MIDDLE,
@@ -542,7 +542,7 @@ def build_presentation() -> None:
     )
 
     set_notes(s1, (
-        "Kính chào ThS. Nguyễn Thế Xuân Ly cùng các bạn. Hôm nay Nhóm 4 gồm Nguyễn Công Minh và Ngô Văn Công "
+        "Kính chào TS. Nguyễn Năng Hùng Vân cùng các bạn. Hôm nay Nhóm 4 gồm Nguyễn Công Minh và Ngô Văn Công "
         "xin trình bày đồ án cuối kỳ học phần Kiểm thử Xâm nhập với đề tài Phát hiện và Phân loại Hành vi Mã độc Botnet IoT "
         "sử dụng Machine Learning trên toàn bộ 23 kịch bản Stratosphere IoT-23 (lấy mẫu luồng chuẩn hóa 3,18 triệu luồng sạch từ hơn 325 triệu luồng thô). "
         "Bài trình bày đi qua bốn phần chính: bối cảnh bài toán và quy trình làm sạch chống rò rỉ dữ liệu, "
@@ -995,7 +995,7 @@ def build_presentation() -> None:
     tx11d, ty11d, tw11d = add_card_shell(
         s11, 7.03, 3.82, 5.75, 3.00, fill=TINT_BLUE, border=BORDER_BLUE,
         badge_text="02", badge_color=NAVY,
-        title="6 lớp bảo vệ tự kiểm thử (44/44 PyTest)", title_size=15.5,
+        title="6 lớp bảo vệ tự kiểm thử (55/55 PyTest)", title_size=15.5,
     )
     add_bullets(s11, tx11d, ty11d + 0.04, tw11d, 2.30, [
         ("Chống lách & chèn mã", "Kiểm tra IP-Blacklist trước; lọc mã độc XSS trên giao diện SOC."),

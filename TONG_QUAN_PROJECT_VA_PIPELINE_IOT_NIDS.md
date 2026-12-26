@@ -193,7 +193,7 @@ sequenceDiagram
 ## 8. Bước 7 & 8: Xuất Bản Tài Liệu, Kiểm Thử Tự Động & Lệnh Tái Lập
 
 - [build_full_docx_report.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_docx_report.py) & [build_full_pptx_slides.py](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/scripts/build_full_pptx_slides.py): Dựng [Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx) (**56 trang PDF**, 48 caption hội tụ chính xác) và [Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx](file:///c:/Study/HocKy6/IoT_NIDS_Pipeline/Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx) (**14 slide PDF**).
-- **44/44 PyTest PASSED** (`tests/test_nids_full_suite.py` + `tests/test_blue_red_separation.py` + `tests/test_minh_features.py`), `python test_quick_audit.py` **PASS**, và `python scripts/verify_report_numbers.py --check-git-clean` **7/7 PASS 100%**.
+- **55/55 PyTest PASSED** (`29` full-suite + `7` tách Blue/Red + `8` `test_minh_features` + `8` `test_real_packet_lab` + `3` `test_roadmap_experiments`), `python test_quick_audit.py` **PASS**, và `python scripts/verify_report_numbers.py --check-git-clean` **7/7 PASS 100%**.
 
 ```powershell
 cd c:\Study\HocKy6\IoT_NIDS_Pipeline

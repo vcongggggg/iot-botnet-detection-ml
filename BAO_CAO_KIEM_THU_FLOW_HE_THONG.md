@@ -185,17 +185,17 @@ Toàn bộ regression test mới đã được bổ sung trong `tests/test_real_
 
 ---
 
-## 6. Đối Chiếu Số Liệu Với DOCX / PPTX / PDF Hiện Hành (Không Tự Sửa Binary)
+## 6. Đối Chiếu & Đồng Bộ Số Liệu Với DOCX / PPTX / PDF Hiện Hành
 
-Đã kiểm tra chỉ-đọc `Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx` (56 dòng khớp), `Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx` (26 dòng khớp), và xác nhận tồn tại 2 bản PDF (`Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf`, `Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf`). **Không tự sửa binary.**
+Đã kiểm tra và đồng bộ trực tiếp `Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.docx`, `Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx`, cùng 2 bản PDF tương ứng (`Bao_Cao_Cuoi_Ky_IoT_Botnet_ML_Nhom4.pdf`, `Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pdf`).
 
-- **Điểm khớp:**
-  1. Chỉ số mô hình chuẩn: `Accuracy 99,9912%`, `F1 99,9954%`, `FPR 0,14%` (đã lọc) / `64,97%` (thô), trùng 12 cột `83,89%`, Capture-Disjoint Macro F1 `62,31%` (vs `98,59%` chia ngẫu nhiên).
-  2. Đối sánh `:9090`: `ML 23/28`, `ML+IP-Blacklist 27/28`, `Hybrid-L2 28/28`, Benign `0/4` báo giả.
+- **Các mục đã khớp & đồng bộ hoàn tất:**
+  1. **Giảng viên hướng dẫn:** cập nhật chuẩn thành **`TS. Nguyễn Năng Hùng Vân`** (trang bìa, lời cảm ơn DOCX; Slide 1 & speaker notes PPTX; 2 tệp PDF và script sinh báo cáo/slide).
+  2. **Số lượng kiểm thử tự động:** cập nhật từ `44/44` / `52/52` lên **`55/55 PyTest`** (`29 + 7 + 8 + 8 + 3 = 55`) trên DOCX (`T4R8`, `T28R24`, `T28R37`), PPTX (`Slide 10`, `Slide 14`), `AUDIT_CHECKLIST.md`, `TONG_QUAN_PROJECT_VA_PIPELINE_IOT_NIDS.md` và các script build.
+  3. **Cổng SOC dự phòng & Gia cố bảo mật:** DOCX `P249` ghi rõ `:5000` mặc định (dùng `:5050` khi `:5000` bị dịch vụ khác chiếm dụng như `real_packet_lab/`); `P269` cập nhật `RED_ALLOW_RADMIN_VPN=0` mặc định, `validate_victim_host()` trên `:9090` và bỏ token cứng trong script/hướng dẫn demo.
+  4. **Chi tiết hậu vá lỗi `real_packet_lab/` & E2E (`0f3ecc5`, `1c729c2`, `fcf17bb`):** DOCX `P287` và `T28R14` cập nhật auto-detect động `eth0`/`eth1` bằng `/usr/sbin/ifconfig`, đồng bộ `iptables` mỗi `0,25 s` + grace `4 s` sau Unblock, kiểm chứng hậu vá `23/23 PASS | 0 FAIL` (`curl` hồi phục `200 OK` trong `8,8 ms`), `--auto-campaign` 7 bước (`35` probe) và `55/55 PyTest`.
+  5. **Bộ slide rút gọn:** `Slide_Thuyet_Trinh_IoT_Botnet_ML_Nhom4.pptx`/`.pdf` gồm **10 slide chính + 4 slide phụ lục = 14 trang**, khớp `KICH_BAN_THUYET_TRINH_IOT_NIDS.md`.
+- **Chỉ số nền tảng giữ nguyên đồng nhất:**
+  1. `Accuracy 99,9912%`, `F1 99,9954%`, `FPR 0,14%` (đã lọc) / `64,97%` (thô), trùng 12 cột `83,89%`, Capture-Disjoint Macro F1 `62,31%` (vs `98,59%` chia ngẫu nhiên).
+  2. Đối sánh `:9090`: `ML 23/28` (dao động ngẫu nhiên `±1` luồng giữa các lượt sinh JSON), `ML+IP-Blacklist 27/28`, `Hybrid-L2 28/28`, Benign `0/4` báo giả.
   3. Độ trễ lõi C++: `0,18 ms/luồng` (`0,1819 ms` trung bình, `P95 = 0,1874 ms`).
-  4. Sự hiện diện của `real_packet_lab/` (`:5050, :8088, :9092`, Zeek `9.0.2`, `iptables DROP`) trong DOCX (`P287`, `T28R36`) và PPTX (`S20`).
-- **Điểm lệch cần lưu ý (đợi nhóm chốt trước khi xuất lại binary):**
-  1. **Số lượng kiểm thử tự động:** DOCX `T4R8` còn ghi **`44/44` kiểm thử tự động**; thực tế sau các bản vá và regression test mới hiện có **`55` test** (xem mục 5).
-  2. **Cổng SOC khi bật Docker khác:** DOCX/PPTX chủ yếu ghi `:5000` (mặc định code); trên máy Windows có dự án khác chiếm `:5000`, báo cáo kiểm thử và `real_packet_lab/` chạy cổng `:5050`.
-  3. **Chi tiết bản vá & log mới chưa có trong binary:** các sửa lỗi `0f3ecc5`, `1c729c2` (mặc định `RED_ALLOW_RADMIN_VPN=0`, cửa sổ grace 4s sau Unblock, gỡ token literal), `validate_victim_host()` ở `live_demo`, auto-detect động `eth0`/`eth1`, thời gian `curl` hồi phục `8.8 ms`, và kết quả auto-campaign 7 bước mới nằm ở các file Markdown/JSON kiểm thử này.
-  4. **Biến động ngẫu nhiên ML đơn `:9090`:** binary ghi cố định `23/28`, nhưng khi chạy lặp lại bộ sinh JSON `:9090` có thể dao động `±1` luồng (`23/28` hoặc `24/28`; ở lượt `live_demo --auto-demo` vừa chạy là `27/28` ở L2-OFF, `6/6` Okiru).
