@@ -176,11 +176,12 @@ def _render_html() -> str:
     for key, spec in TOOL_ACTIONS.items():
         cls = "btn-ok" if spec["group"] == "benign" else "btn-atk"
         pv = spec["preview"].format(ip=TARGET_IP, hp=DEFAULT_HTTP_PORT, tp=DEFAULT_TELNET_PORT)
+        preview_template = spec["preview"]
         cards.append(
             f'<div class="card">'
             f'<h3>{spec["title"]}</h3>'
             f'<p>{spec["desc"]}</p>'
-            f'<code>{pv}</code>'
+            f'<code class="command-preview" data-preview="{preview_template}">{pv}</code>'
             f'<button class="btn {cls}" onclick="runAction(\'{key}\', this)">Run {spec["title"]}</button>'
             f'</div>'
         )
@@ -256,6 +257,21 @@ def _render_html() -> str:
 function escapeHtml(s) {{
   return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 }}
+function updateCommandPreviews() {{
+  const ip = document.getElementById("targetIp").value.trim() || "<target-ip>";
+  const hp = document.getElementById("httpPort").value || "{DEFAULT_HTTP_PORT}";
+  const tp = document.getElementById("telnetPort").value || "{DEFAULT_TELNET_PORT}";
+  document.querySelectorAll(".command-preview").forEach((el) => {{
+    el.textContent = el.dataset.preview
+      .replaceAll("{{ip}}", ip)
+      .replaceAll("{{hp}}", hp)
+      .replaceAll("{{tp}}", tp);
+  }});
+}}
+document.getElementById("targetIp").addEventListener("input", updateCommandPreviews);
+document.getElementById("httpPort").addEventListener("input", updateCommandPreviews);
+document.getElementById("telnetPort").addEventListener("input", updateCommandPreviews);
+updateCommandPreviews();
 async function runAction(action, btn) {{
   const all = document.querySelectorAll(".btn");
   all.forEach(b => b.disabled = true);
